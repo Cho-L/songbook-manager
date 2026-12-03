@@ -245,3 +245,20 @@ test("legacy bracket-stripped search remains reachable while the requested Live 
   assert.equal(entry.outcome, "synced");
   assert.equal(entry.candidate?.id, "mock-live");
 });
+
+test("LRCLIB cooldown suppresses different uncached queries while permitting cached results", async () => {
+  let calls = 0;
+  const provider = new LrclibProvider("https://lyrics.invalid", async () => {
+    calls++;
+    return calls === 1
+      ? Response.json([original])
+      : new Response(null, { status: 429, headers: { "Retry-After": "120" } });
+  });
+  await provider.search("cached", "artist");
+  const started = Date.now();
+  await assert.rejects(provider.search("limited", "artist"), { status: 429 });
+  await assert.rejects(provider.search("another song", "artist"), (error: unknown) =>
+    error instanceof Error && "retryAt" in error && Number(error.retryAt) >= started + 120_000);
+  assert.equal((await provider.search("cached", "artist")).length, 1);
+  assert.equal(calls, 2);
+});

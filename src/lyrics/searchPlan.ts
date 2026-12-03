@@ -1,5 +1,5 @@
 import { getSongAliases } from "../utils/songAliases";
-import { splitTranslatedName } from "./versions";
+import { lyricsVersionKey, splitTranslatedName } from "./versions";
 import { reportRequest } from "./diagnostics";
 import { canonicalArtistQuery, splitArtists } from "./artist";
 import { isAutoAccept, rankCandidates } from "./matching";
@@ -72,6 +72,18 @@ export function buildSearchPlan(title: string, artist: string, known?: KnownAlia
     steps.push({ title: t, artist: a, label });
   };
   add(title.trim(), artist.trim(), "exact");
+  // Query explicit Japanese spelling before generic variants. Keep it out of trusted aliases.
+  if (hasHangul(title) && artist.trim()) {
+    for (const [, annotation] of title.matchAll(/[（(【[]([^）)】\]]+)[）)】\]]/gu)) {
+      const native = annotation.split(/[,、]/u).map((part) => part.trim()).find((part) =>
+        /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー・\s]+$/u.test(part) &&
+        /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(part));
+      if (native && lyricsVersionKey(native) === "original") {
+        add(native, artist.trim(), "annotated-native-title");
+        break;
+      }
+    }
+  }
   for (const t of titles.slice(1)) add(t, canonicalArtistQuery(artist), "symbols+spacing");
   // Try confirmed cross-script spellings before broad title-only searches consume the budget.
   const alternatives = prioritizeArtistAliases(artists).filter((a) => spelling(a) !== spelling(artist));
@@ -100,7 +112,7 @@ export interface SearchOutcome {
   budgetExhausted?: boolean;
   /** 모든 요청이 실패했을 때만 채워진다 (이 경우 searchCandidates 는 throw 한다) */
   error?: unknown;
-  diagnostics: { requests: number; records: number; withLyrics: number; failures: number; budgetExhausted: boolean };
+  diagnostics: { stopReason: LyricsSearchStopReason; retryAt?: number; requests: number; records: number; withLyrics: number; failures: number; budgetExhausted: boolean };
 }
 
 /**
@@ -128,6 +140,7 @@ export async function searchCandidates(
   let budgetExhausted = false;
   let stop = false;
   let stopReason: LyricsSearchStopReason | undefined;
+  let retryAt: number | undefined;
   let recoveryLeft: number | undefined;
   let serverErrors = 0;
   const done = (reason?: LyricsSearchStopReason) => {
@@ -135,7 +148,7 @@ export async function searchCandidates(
     reportRequest(observe, { endpoint: "plan", outcome: "stopped", stopReason: finalReason });
     return { candidates: [...byId.values()], steps, aliases, budgetExhausted,
     error: successes ? undefined : firstError,
-    diagnostics: { stopReason: finalReason, requests, records: byId.size, withLyrics: [...byId.values()].filter((c) => !c.instrumental && (c.syncedLyrics || c.plainLyrics)).length, failures, budgetExhausted } };
+    diagnostics: { stopReason: finalReason, retryAt, requests, records: byId.size, withLyrics: [...byId.values()].filter((c) => !c.instrumental && (c.syncedLyrics || c.plainLyrics)).length, failures, budgetExhausted } };
   };
   const accepted = () => {
     const ranked = rankCandidates(input, [...byId.values()], aliases);
@@ -163,6 +176,7 @@ export async function searchCandidates(
       // Never retry the same URL. One transient 5xx permits at most two other
       // combinations; a second 5xx, rate-limit, auth/network/invalid response stops.
       if (e instanceof LyricsApiError) {
+        retryAt = e.retryAt ?? retryAt;
         if (e.kind === "rate-limit") { stop = true; stopReason = "rate-limit"; }
         else if (e.retryAfterRequested) { stop = true; stopReason = "retry-after"; }
         else if (e.kind === "server" && [500, 502, 503, 504].includes(e.status ?? 0)) {

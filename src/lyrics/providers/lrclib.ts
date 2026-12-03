@@ -6,6 +6,14 @@ import type { LyricsCandidate, LyricsProvider, LyricsLookupMetadata, LyricsReque
 /** 같은 검색을 짧은 시간 안에 반복하지 않는다 (진행 중인 요청 공유 + 성공 결과 5분 보관) */
 const CACHE_TTL_MS = 5 * 60 * 1000;
 const CACHE_MAX = 60;
+const DEFAULT_COOLDOWN_MS = 60_000;
+
+function retryDeadline(header: string | null, now: number): number {
+  if (!header) return now + DEFAULT_COOLDOWN_MS;
+  const value = header.trim();
+  const deadline = /^\d+$/u.test(value) ? now + Number(value) * 1000 : Date.parse(value);
+  return Number.isFinite(deadline) ? Math.max(now, deadline) : now + DEFAULT_COOLDOWN_MS;
+}
 
 /**
  * LRCLIB (https://lrclib.net) — 공개 API, API 키 없음, 커뮤니티가 기여한 싱크 가사(LRC) 데이터베이스.
@@ -64,6 +72,8 @@ export class LrclibProvider implements LyricsProvider {
     return this.fetchCandidates(url, signal, observe);
   }
 
+  private cooldown: LyricsApiError | undefined;
+
   private fetchCandidates(url: URL, signal?: AbortSignal, observe?: LyricsRequestObserver): Promise<LyricsCandidate[]> {
     if (signal?.aborted) return Promise.reject(new DOMException("Aborted", "AbortError"));
     const key = url.toString();
@@ -71,6 +81,7 @@ export class LrclibProvider implements LyricsProvider {
     const hit = this.memo.get(key);
     const cached = Boolean(hit && now - hit.at < CACHE_TTL_MS);
     let pending = cached ? hit!.p : undefined;
+    if (!pending && (this.cooldown?.retryAt ?? 0) > now) return Promise.reject(this.cooldown);
     if (!pending) {
       // Share the transport, but cancellation and diagnostics belong to each caller.
       pending = this.doFetch(url).catch((e) => {
@@ -114,7 +125,12 @@ export class LrclibProvider implements LyricsProvider {
     if (url.pathname === "/api/get" && res.status === 404) return { candidates: [], status: 404 };
     if (!res.ok) {
       const error = classifyHttpStatus("LRCLIB", res.status);
-      error.retryAfterRequested = res.headers.has("Retry-After");
+      const retryAfter = res.headers.get("Retry-After");
+      error.retryAfterRequested = retryAfter !== null;
+      if (error.kind === "rate-limit" || (error.kind === "server" && retryAfter !== null)) {
+        error.retryAt = retryDeadline(retryAfter, Date.now());
+        if (!this.cooldown || error.retryAt > (this.cooldown.retryAt ?? 0)) this.cooldown = error;
+      }
       throw error;
     }
     let data: unknown;

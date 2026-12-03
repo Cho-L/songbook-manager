@@ -67,6 +67,16 @@ export function describeStatus(args: {
   if (!enabled && !entry) return { kind: "off", text: "", notes: [] };
   if (!entry) return { kind: "off", text: "", notes: [] };
   const notes = [...entry.warnings];
+  const limited = entry.discovery?.stopReason === "rate-limit" || entry.discovery?.stopReason === "retry-after";
+  if (limited) {
+    const seconds = Math.ceil(((entry.discovery?.retryAt ?? 0) - Date.now()) / 1000);
+    const message = seconds > 0 ? `가사 서비스 요청 제한 · 약 ${seconds}초 뒤에 다시 시도해 주세요` : "가사 서비스 요청 제한으로 검색이 중단됐어요";
+    if (entry.outcome === "not-found") return { kind: "failed", text: message, notes };
+    notes.push(message);
+  }
+  if (entry.outcome === "not-found" && entry.discovery?.budgetExhausted) {
+    notes.push("일부 표기는 검색 횟수 상한에 도달해 확인하지 못했어요.");
+  }
   const detail = [entry.source ? `출처 ${entry.source}` : "", entry.confidence !== undefined ? `일치 근거 ${entry.confidence >= 0.75 ? "충분" : entry.confidence >= 0.5 ? "확인 필요" : "부족"}` : ""].filter(Boolean).join(" · ") || undefined;
   if (entry.outcome === "synced" || entry.outcome === "partial") {
     const cmp = compareDurations(entry.candidate?.duration, mrDuration);
@@ -141,6 +151,7 @@ export function useAutoLyrics(rawSong: Song | undefined, hookOpts: AutoLyricsOpt
   const [error, setError] = useState<string | null>(null);
   const [enabled, setEnabled] = useState(isAutoLyricsEnabled());
   const reqRef = useRef(0);
+  const controller = useRef<AbortController | null>(null);
 
   const rawLyrics = rawSong?.lyrics ?? "";
   // 발음/번역 보조 줄은 가사 줄 정렬·캐시 키에서 제외한다 (원문 기준)
@@ -166,6 +177,9 @@ export function useAutoLyrics(rawSong: Song | undefined, hookOpts: AutoLyricsOpt
   const run = useCallback(
     async (opts: { candidateId?: string } = {}) => {
       if (!songId) return;
+      controller.current?.abort();
+      const active = new AbortController();
+      controller.current = active;
       const id = ++reqRef.current;
       setSearching(true);
       setError(null);
@@ -173,7 +187,7 @@ export function useAutoLyrics(rawSong: Song | undefined, hookOpts: AutoLyricsOpt
         const { entry: result, pool: found } = await resolveLyricsDetailed(
           { songId, title, artist, ownLyrics, titleAliases: known.titles, artistAliases: known.artists },
           provider,
-          { candidateId: opts.candidateId, aliasProvider, observe: beginDiagnostics(), pool: opts.candidateId ? poolRef.current : undefined }
+          { candidateId: opts.candidateId, signal: active.signal, aliasProvider, observe: beginDiagnostics(), pool: opts.candidateId ? poolRef.current : undefined }
         );
         if (id !== reqRef.current) return; // 곡이 바뀌었거나 더 새로운 요청이 있음 → 이 결과는 버린다
         poolRef.current = found;
@@ -191,6 +205,11 @@ export function useAutoLyrics(rawSong: Song | undefined, hookOpts: AutoLyricsOpt
     },
     [songId, title, artist, ownLyrics, known, beginDiagnostics]
   );
+
+  useEffect(() => () => {
+    ++reqRef.current;
+    controller.current?.abort();
+  }, [songId, title, artist, ownLyrics, ownSynced, enabled]);
 
   // 곡이 바뀌면: 캐시 확인 → 없거나 무효면 검색
   useEffect(() => {

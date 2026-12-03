@@ -197,3 +197,9 @@ test("503 Retry-After cooldown stops rather than trying more combinations", asyn
   assert.ok(last?.endpoint === "plan");
   assert.equal(last.stopReason, "retry-after");
 });
+
+test("Japanese spelling inside a Korean annotation is searched early", () => {
+  const plan = buildSearchPlan("마음짓기(마음탓,心做し)", "GUMI");
+  assert.equal(plan[1].title, "心做し");
+  assert.equal(plan[1].artist, "GUMI");
+});

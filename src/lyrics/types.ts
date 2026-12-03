@@ -65,6 +65,7 @@ export const LYRICS_SEARCH_REVISION = 4;
 export type LyricsSearchStopReason = "matched" | "completed" | "rate-limit" | "retry-after" | "server-error-limit" | "server-recovery-limit" | "network" | "invalid" | "unauthorized" | "service-error" | "request-limit" | "aborted";
 export interface DiscoverySummary {
   stopReason?: LyricsSearchStopReason;
+  retryAt?: number;
   requests: number;
   records: number;
   withLyrics: number;

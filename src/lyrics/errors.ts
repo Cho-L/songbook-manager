@@ -15,6 +15,7 @@ export class LyricsApiError extends Error {
   readonly status?: number;
   /** Provider requested a cooldown. Do not retain raw response headers. */
   retryAfterRequested?: boolean;
+  retryAt?: number;
   constructor(kind: LyricsErrorKind, message: string, status?: number) {
     super(message);
     this.name = "LyricsApiError";
@@ -43,6 +44,10 @@ export function toLyricsError(e: unknown, service = "가사 서비스"): LyricsA
 /** 사용자에게 보여 줄 문장 */
 export function describeLyricsError(e: unknown): string {
   const err = toLyricsError(e);
+  if (err.retryAt !== undefined) {
+    const seconds = Math.ceil((err.retryAt - Date.now()) / 1000);
+    return seconds > 0 ? `가사 서비스 요청을 잠시 멈췄어요. 약 ${seconds}초 뒤에 다시 시도해 주세요` : "가사 서비스 요청을 잠시 멈췄어요. 이제 다시 시도할 수 있어요";
+  }
   switch (err.kind) {
     case "rate-limit":
       return "가사 서비스가 요청 제한을 걸었어요. 1~2분 뒤에 다시 시도해 주세요";
