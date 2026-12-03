@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Check, ChevronLeft, Copy, ExternalLink, RotateCcw, Save } from "lucide-react";
 import { OverlayView } from "../components/overlay/OverlayView";
+import { PreviewContrastNotice } from "../components/ui/PreviewContrastNotice";
+import { hasLowTextContrast } from "../utils/color";
 import { QueueOverlayView } from "../components/overlay/QueueOverlayView";
 import { confirmAsync, notify } from "../components/ui/feedback";
 import { adminOverlayConfigs, type SaveResult } from "../services/overlayConfigRepository";
@@ -174,6 +176,12 @@ export function OverlayStudioPage() {
   const previewH = Math.round(draft.box.h * scale);
   const inset = draft.box.padding + draft.box.borderW;
   const ov = draft.overlay;
+  const overlayText = ov.textColor || "ffffff";
+  const overlayBackground = ov.bgColor || "000000";
+  const overlayWarnings = ov.background !== "solid" || kind === "queue" ? [] : [
+    ...((kind === "song" || ov.showTitle || ov.showArtist) && hasLowTextContrast(overlayText, overlayBackground) ? ["기본 글자"] : []),
+    ...(kind === "lyrics" && hasLowTextContrast(ov.lyricAccent ? ov.accent : overlayText, overlayBackground) ? ["현재 가사"] : []),
+  ];
 
   return (
     <div className="settings-editor book-focus max-w-md lg:max-w-6xl mx-auto pb-16 min-h-screen px-5 pt-5" data-testid="studio-page">
@@ -221,6 +229,8 @@ export function OverlayStudioPage() {
             </div>
           </div>
           <p className="text-[11.5px] mt-1.5" style={muted}>샘플 데이터로 그린 모습이에요. 실제 OBS 화면은 브라우저 소스 크기 전체를 사용해요.</p>
+
+          <PreviewContrastNotice labels={overlayWarnings} />
 
           {/* 주소 */}
           <div className="rounded-xl border px-4 py-3 mt-4" style={box}>

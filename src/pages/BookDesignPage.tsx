@@ -4,9 +4,10 @@ import { useAuth } from "../hooks/useAuth";
 import { useBookDesign } from "../hooks/useBookDesign";
 import { getBookAppearance } from "../utils/bookAppearance";
 import { canManageBook } from "../utils/permissions";
-import { getChromeCssVars } from "../utils/color";
+import { getChromeCssVars, hasLowTextContrast } from "../utils/color";
 import { BOOK_DESIGN_PRESETS, KARAOKE_BOOK_LOOK } from "../types/bookDesign";
 import type { BookBackdrop, BookDesignPreset, BookFont, SongDisplayMode } from "../types/bookDesign";
+import { PreviewContrastNotice } from "../components/ui/PreviewContrastNotice";
 import { SongListItem } from "../components/song/SongListItem";
 import type { Song } from "../types/song";
 
@@ -217,6 +218,7 @@ export function BookDesignPage() {
         {/* 실시간 미리보기: 실제 HomePage와 동일한 SongListItem을 그대로 재사용 */}
         <div className="order-1 lg:order-2 mb-8 lg:mb-0 lg:sticky lg:top-8">
           <p className="text-[11px] text-[#b7bccb] mb-2">미리보기</p>
+          <PreviewContrastNotice labels={hasLowTextContrast(design.textColor, design.backgroundColor) ? ["노래책 글자"] : []} />
           <div
             className="rounded-2xl border overflow-hidden p-4"
             style={
