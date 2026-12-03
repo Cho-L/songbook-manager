@@ -52,13 +52,14 @@ export function LyricsCandidatePanel({ auto, mrDuration, ids }: { auto: Auto; mr
                 setOpenId(openId === c.id ? null : c.id);
               }}
             >
-              {c.title} — {c.artist || "가수 미상"}
-              <span className="opacity-60">
-                {" "}· {c.syncedLyrics ? "싱크 있음" : "가사만 (싱크 없음)"}
+              <span className="block font-semibold break-words">{c.title}</span>
+              <span className="block text-[12px] opacity-80 break-words">제공처 가수 · {c.artist || "미상"}</span>
+              <span className="block text-[12px] opacity-70">
+                {c.syncedLyrics ? "싱크 있음" : "가사만 (싱크 없음)"}
                 {c.duration ? ` · ${mmss(c.duration)}` : ""}
               </span>
               <span className="block text-[11.5px] opacity-70" data-testid="cand-evidence" data-level={c.evidence?.level}>
-                {c.evidence ? `${c.evidence.label} · ${LEVEL_LABEL[c.evidence.level]}` : ""}
+                {c.evidence ? `${c.evidence.label} · ${c.confirmationOnly ? "직접 확인 필요" : LEVEL_LABEL[c.evidence.level]}` : ""}
               </span>
             </button>
             {openId === c.id && preview && <CandidateDetail key={c.id} auto={auto} preview={preview} candId={c.id} mrDuration={mrDuration} ownerId={ownerId} />}
@@ -114,7 +115,7 @@ function CandidateDetail({ auto, preview, candId, mrDuration, ownerId }: { auto:
                 </div>
                 <div className="text-[12px] opacity-75 mt-0.5" data-testid="cand-meta">
                   {preview.synced ? `싱크 있음 · ${preview.lineCount}줄` : `싱크 없음 · ${preview.lineCount}줄`}
-                  {preview.duration ? ` · 원곡 ${mmss(preview.duration)}` : ""}
+                  {preview.duration ? ` · 후보 길이 ${mmss(preview.duration)}` : ""}
                   {mrDuration ? ` · MR ${mmss(mrDuration)}` : ""}
                   {preview.durationDiff !== undefined ? ` · 길이 차이 ${preview.durationDiff > 0 ? "+" : ""}${Math.round(preview.durationDiff)}초` : ""}
                   {preview.lastTime !== undefined ? ` · 마지막 줄 ${mmss(preview.lastTime)}` : ""}

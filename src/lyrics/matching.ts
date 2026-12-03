@@ -1,9 +1,9 @@
 import type { CandidateSummary, MatchEvidence, LyricsCandidate, ScoredCandidate, SyncedLyricLine, TitleArtistAliases } from "./types";
-import { matchArtists } from "./artist";
+import { matchArtists, normalizeArtistList } from "./artist";
 import { normalizeText, similarity, titleSimilarityScore } from "./text";
 import { hasHangul, hasLatin } from "./phonetic";
 import { loanwordScore } from "./loanword";
-import { lyricsVersionsMatch } from "./versions";
+import { annotatedJapaneseTitle, lyricsVersionsMatch } from "./versions";
 
 // ---------------------------------------------------------------- 후보 점수
 
@@ -44,8 +44,17 @@ export function scoreCandidate(song: { title: string; artist: string }, c: Lyric
   let confidence = 0.55 * titleSimilarity + 0.3 * artistSimilarity + 0.1 * (c.syncedLyrics ? 1 : 0) + 0.05 * (hasLyrics ? 1 : 0);
   if (versionMismatch) confidence -= 0.15;
   confidence = Math.max(0, Math.min(1, confidence));
-  const evidence = buildEvidence(song, c, { titleSimilarity, artistSimilarity, confidence, aliasUsed, loan: loan.score > 0 && titleSimilarity === loan.score ? loan.matches : [], versionMismatch });
-  return { ...c, confidence, titleSimilarity, artistSimilarity, versionMismatch, evidence };
+  const native = annotatedJapaneseTitle(song.title);
+  const artistCredits = normalizeArtistList(song.artist);
+  const providerCredits = normalizeArtistList(c.artist);
+  const confirmationOnly = Boolean(native && normalizeText(native) === normalizeText(c.title) &&
+    !versionMismatch && artistCredits.length && providerCredits.length > artistCredits.length &&
+    artistCredits.every((credit) => providerCredits.includes(credit)));
+  const evidence: MatchEvidence = confirmationOnly
+    ? { title: "exact", artist: "close", level: "medium", label: "원제 일치 · 공동 가수 표기",
+      notes: ["제공처에는 다른 가수도 함께 표기돼 있어요. 미리보기로 녹음을 확인해 주세요."] }
+    : buildEvidence(song, c, { titleSimilarity, artistSimilarity, confidence, aliasUsed, loan: loan.score > 0 && titleSimilarity === loan.score ? loan.matches : [], versionMismatch });
+  return { ...c, confidence, titleSimilarity, artistSimilarity, versionMismatch, confirmationOnly, evidence };
 }
 
 function scriptFamily(s: string): "ko" | "ja" | "en" | "other" {
@@ -86,7 +95,7 @@ export const LEVEL_LABEL: Record<MatchEvidence["level"], string> = { high: "일�
 /** high confidence: 점수 + 제목/가수 각각의 최소 조건까지 충족해야 사용자 확인 없이 자동 선택한다 */
 export function isAutoAccept(c: ScoredCandidate, songHasArtist: boolean): boolean {
   return (
-    !c.versionMismatch &&
+    !c.confirmationOnly && !c.versionMismatch &&
     c.confidence >= AUTO_ACCEPT_CONFIDENCE &&
     c.titleSimilarity >= AUTO_ACCEPT_MIN_TITLE &&
     (!songHasArtist || c.artistSimilarity >= AUTO_ACCEPT_MIN_ARTIST)
