@@ -19,6 +19,7 @@ body {
    ::placeholder를 지정할 수 없어 유틸 클래스로 뺀다. */
 .book-input::placeholder {
   color: var(--book-chrome-muted, rgba(255, 255, 255, 0.3));
+  opacity: 1;
 }
 
 /* 키보드 포커스 링 — 노래책 accent 색을 따라가며, 마우스 클릭/hover에는 나타나지 않는다(:focus-visible).

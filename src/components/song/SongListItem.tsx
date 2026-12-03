@@ -30,7 +30,7 @@ export function SongListHeader({ selectionMode = false }: { selectionMode?: bool
   return (
     <div
       className="hidden lg:flex items-center gap-3 px-4 pb-0.5 text-[11px] tracking-wide border border-transparent"
-      style={{ color: "color-mix(in srgb, var(--book-chrome-text, #ffffff) 32%, transparent)" }}
+      style={{ color: "var(--book-chrome-muted, rgba(255,255,255,0.7))" }}
       aria-hidden="true"
     >
       {selectionMode && <span className="w-5 shrink-0" />}
