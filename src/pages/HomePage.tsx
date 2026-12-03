@@ -16,7 +16,7 @@ import {
   ListPlus,
   Palette,
   Info, Radio, Send, Video } from "lucide-react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import type { SortOption } from "../types/song";
 
 const SONG_SORT_OPTIONS: { value: SortOption; label: string }[] = [
@@ -114,6 +114,8 @@ export function HomePage({
   const [bookOwner, setBookOwner] = useState<Profile | null>(null);
   // 검색어/정렬/즐겨찾기/페이지는 URL 쿼리(?q=&sort=&fav=1&page=)가 단일 출처다.
   // 예전에는 컴포넌트 state라서, 곡 상세로 갔다가 뒤로 가기를 하면 HomePage가 새로 마운트되며 1페이지로 초기화됐다.
+  const { search: bookListSearch } = useLocation();
+  const listOrigin = { state: { bookListOwner: ownerId, bookListSearch } };
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get("q") ?? "";
   const favOnly = searchParams.get("fav") === "1";
@@ -617,7 +619,7 @@ export function HomePage({
           query={songs.length > 0 ? emptyQueryLabel : ""}
           onAddClick={
             songs.length === 0 && isOwner
-              ? () => navigate(`/books/${ownerId}/songs/new`)
+              ? () => navigate(`/books/${ownerId}/songs/new`, listOrigin)
               : undefined
           }
           // 한 번에 지운다 — setSearchParams를 연달아 두 번 부르면 앞의 변경이 사라질 수 있다
@@ -638,12 +640,12 @@ export function HomePage({
                 key={song.id}
                 song={song}
                 isFavorite={favoriteIds.has(song.id)}
-                onClick={() => navigate(`/books/${ownerId}/songs/${song.id}`)}
+                onClick={() => navigate(`/books/${ownerId}/songs/${song.id}`, listOrigin)}
                 selectionMode={selectionMode}
                 selected={selectedIds.has(song.id)}
                 onToggleSelect={() => toggleSelect(song.id)}
                 displayMode={design.songDisplay}
-                onPlayClick={() => navigate(`/books/${ownerId}/songs/${song.id}/sing`)}
+                onPlayClick={() => navigate(`/books/${ownerId}/songs/${song.id}/sing`, listOrigin)}
                 onFavoriteClick={() => handleFavoriteClick(song.id)}
               />
             ))}
@@ -797,7 +799,7 @@ export function HomePage({
       {isOwner && !selectionMode && (
         <button
           type="button"
-          onClick={() => navigate(`/books/${ownerId}/songs/new`)}
+          onClick={() => navigate(`/books/${ownerId}/songs/new`, listOrigin)}
           aria-label="노래 추가"
           className="fixed bottom-20 right-5 h-12 pl-4 pr-5 flex items-center justify-center gap-1.5 rounded-full text-[#14161F] text-[14px] font-semibold shadow-lg z-40 transition-[filter] hover:brightness-110 active:brightness-95"
           style={{ backgroundColor: design.accentColor, maxWidth: "28rem" }}
