@@ -3,6 +3,8 @@ import { ChevronLeft } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { usePreferences } from "../hooks/usePreferences";
 import type { FontFamily, FontSize, PageSize, Theme } from "../types/preferences";
+import { hasLowTextContrast } from "../utils/color";
+import { PreviewContrastNotice } from "../components/ui/PreviewContrastNotice";
 import { THEME_PRESETS } from "../types/preferences";
 
 const FONT_SIZE_OPTIONS: { value: FontSize; label: string }[] = [
@@ -179,24 +181,16 @@ export function SettingsPage() {
           </div>
         </div>
 
-        {/* 즉시 미리보기 */}
-        <div
-          className="rounded-xl border border-white/10 p-4 lg:col-span-2"
-          style={{ backgroundColor: preferences.backgroundColor }}
-        >
-          <p
-            className="text-[11px] mb-2 opacity-50"
-            style={{ color: preferences.lyricsColor }}
-          >
-            미리보기
-          </p>
-          <p
-            className="font-mono text-sm mb-1"
-            style={{ color: preferences.chordsColor }}
-          >
-            C  G  Am  F
-          </p>
-          <p style={{ color: preferences.lyricsColor }}>이 밤 그날의 반딧불을</p>
+        <div className="lg:col-span-2">
+          <p className="text-[11px] text-[#b7bccb] mb-2">미리보기</p>
+          <PreviewContrastNotice labels={[
+            ...(hasLowTextContrast(preferences.lyricsColor, preferences.backgroundColor) ? ["가사"] : []),
+            ...(hasLowTextContrast(preferences.chordsColor, preferences.backgroundColor) ? ["코드"] : []),
+          ]} />
+          <div className="rounded-xl border border-white/10 p-4" style={{ backgroundColor: preferences.backgroundColor }}>
+            <p className="font-mono text-sm mb-1" style={{ color: preferences.chordsColor }}>C  G  Am  F</p>
+            <p style={{ color: preferences.lyricsColor }}>이 밤 그날의 반딧불을</p>
+          </div>
         </div>
 
         <div>
