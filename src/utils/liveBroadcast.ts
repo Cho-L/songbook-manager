@@ -254,7 +254,10 @@ export function publishLive(input: LiveStateInput, kind: "state" | "heartbeat" =
 
 export function clearLive(): void {
   try {
-    localStorage.removeItem(LIVE_STORAGE_KEY);
+    const current = parseStoredLive(localStorage.getItem(LIVE_STORAGE_KEY));
+    if (current?.sid === SESSION_ID && current.state.bookId === lastBookId) {
+      localStorage.removeItem(LIVE_STORAGE_KEY);
+    }
   } catch {
     // ignore
   }
@@ -274,14 +277,23 @@ export function clearLive(): void {
 
 // ---------------- 구독 ----------------
 
-/** 저장된 최신 상태를 읽는다. 없거나 깨졌거나 오래됐으면 null. */
-export function readLive(now = Date.now()): LiveState | null {
+function parseStoredLive(raw: string | null): { sid?: string; state: LiveState } | null {
+  if (!raw) return null;
   try {
-    const raw = localStorage.getItem(LIVE_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed: unknown = JSON.parse(raw);
-    const state = (parsed as { state?: unknown } | null)?.state;
-    if (!isLiveState(state) || now - state.ts > LIVE_STALE_MS) return null;
+    const parsed = JSON.parse(raw) as { sid?: unknown; state?: unknown } | null;
+    return isLiveState(parsed?.state)
+      ? { sid: typeof parsed.sid === "string" ? parsed.sid : undefined, state: parsed.state }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 저장된 최신 상태를 읽는다. 요청한 노래책과 다르거나 오래됐으면 null. */
+export function readLive(now = Date.now(), bookId?: string | null): LiveState | null {
+  try {
+    const state = parseStoredLive(localStorage.getItem(LIVE_STORAGE_KEY))?.state;
+    if (!state || (bookId && state.bookId !== bookId) || now - state.ts > LIVE_STALE_MS) return null;
     return state;
   } catch {
     return null;
@@ -290,18 +302,16 @@ export function readLive(now = Date.now()): LiveState | null {
 
 /**
  * 상태 변화를 구독한다. state=null 은 "곡 없음/종료". 반환값은 구독 해제 함수.
- * target을 주면 그 노래책만 받고 Realtime 채널도 함께 듣는다. 주지 않으면 같은 브라우저 안에서 오는 모든 상태를 받는다.
+ * bookId로 같은 브라우저의 상태를 거르고, target이 있으면 Realtime 채널도 듣는다.
  * 같은 메시지가 두 전송 경로로 오면 (발신자 세션, ts)로 중복을 걸러낸다.
  */
-export function subscribeLive(onChange: (state: LiveState | null) => void, target?: LiveTarget): () => void {
+export function subscribeLive(onChange: (state: LiveState | null) => void, target?: LiveTarget, bookId = target?.bookId): () => void {
   const seen = new Map<string, number>();
 
   const handle = (env: LiveEnvelope) => {
     if (env.type !== "state" && env.type !== "heartbeat" && env.type !== "clear") return;
-    if (target) {
-      const bookId = env.type === "clear" ? env.bookId : env.state.bookId;
-      if (bookId !== target.bookId) return;
-    }
+    const sourceBook = env.type === "clear" ? env.bookId : env.state.bookId;
+    if (bookId && sourceBook !== bookId) return;
     const last = seen.get(env.sid) ?? -1;
     if (env.ts <= last) return;
     seen.set(env.sid, env.ts);
@@ -314,9 +324,16 @@ export function subscribeLive(onChange: (state: LiveState | null) => void, targe
   };
   const onStorage = (e: StorageEvent) => {
     if (e.key !== LIVE_STORAGE_KEY) return;
-    const state = readLive();
-    if (state) handle({ type: "state", sid: `ls:${state.bookId}`, ts: state.ts, state });
-    else onChange(null);
+    if (e.newValue === null) {
+      const previous = parseStoredLive(e.oldValue);
+      if (!bookId || previous?.state.bookId === bookId) onChange(null);
+      return;
+    }
+    const stored = parseStoredLive(e.newValue);
+    if (stored && Date.now() - stored.state.ts <= LIVE_STALE_MS) {
+      const { state, sid } = stored;
+      handle({ type: "state", sid: sid ?? `ls:${state.bookId}`, ts: state.ts, state });
+    }
   };
   ch?.addEventListener("message", onLocal);
   window.addEventListener("storage", onStorage);

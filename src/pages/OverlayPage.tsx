@@ -62,9 +62,9 @@ export function OverlayPage({ kind }: { kind?: "song" | "lyrics" } = {}) {
   const settings = kind ? constrainOverlay(kind, saved.config ? saved.config.overlay : urlSettings) : fixed ? urlSettings : applied.settings;
   const box = useSaved ? saved.config?.box : undefined;
   const verRef = useRef(applied.ver);
-  const [live, setLive] = useState<LiveState | null>(() => readLive());
+  const [live, setLive] = useState<LiveState | null>(() => readLive(Date.now(), bookFilter));
   const [stale, setStale] = useState(false);
-  const [everConnected, setEverConnected] = useState(() => readLive() !== null);
+  const [everConnected, setEverConnected] = useState(() => readLive(Date.now(), bookFilter) !== null);
   const [size, setSize] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }));
   const liveRef = useRef<LiveState | null>(live);
   // 마지막으로 무언가를 "받은" 시각 — 발신자 시계가 아니라 내 시계 기준이라 기기 간 시계 차이의 영향을 받지 않는다
@@ -103,8 +103,8 @@ export function OverlayPage({ kind }: { kind?: "song" | "lyrics" } = {}) {
         ackedRef.current.add(next.song.id);
         sendLiveAck({ bookId: next.bookId, key: target?.key }, next.song.id);
       }
-    }, target);
-  }, [target]);
+    }, target, bookFilter ?? undefined);
+  }, [target, bookFilter]);
 
   // 설정 동기화: 설정 화면(또는 방송 중인 화면)이 보내는 최신 설정을 받는다. 버전이 더 큰 것만 적용해서 오래된 설정이 최신 설정을 덮지 못한다.
   useEffect(() => {
