@@ -98,6 +98,27 @@ function FavoriteStar({ isFavorite, onFavoriteClick, size }: FavoriteStarProps) 
   );
 }
 
+function SongPlayButton({ onPlay }: { onPlay: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={(event) => {
+        event.stopPropagation();
+        onPlay();
+      }}
+      aria-label="노래 부르기"
+      title="노래 부르기 화면으로"
+      className="flex size-11 shrink-0 items-center justify-center rounded-full transition-[filter] duration-150 hover:brightness-110 active:brightness-95 lg:size-7"
+      style={{
+        backgroundColor: "var(--book-accent, #fbbf24)",
+        color: "var(--book-accent-foreground, #14161f)",
+      }}
+    >
+      <Play className="size-4 lg:size-3.5" fill="currentColor" aria-hidden="true" />
+    </button>
+  );
+}
+
 export function SongListItem({
   song,
   isFavorite,
@@ -117,9 +138,12 @@ export function SongListItem({
         }
       : undefined;
 
-  function handlePlayClick(e: React.MouseEvent) {
-    e.stopPropagation();
-    onPlayClick?.();
+  const activate = selectionMode ? onToggleSelect : onClick;
+
+  function handleRowKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
+    event.preventDefault();
+    activate?.();
   }
 
   // 카드형: 세로로 쌓인 독립된 표면 — 정보 밀도보다 개별 곡의 존재감을 우선한다.
@@ -127,10 +151,10 @@ export function SongListItem({
   if (displayMode === "card") {
     return (
       <div
-        onClick={selectionMode ? onToggleSelect : onClick}
+        onClick={activate}
         role="button"
         tabIndex={0}
-        onKeyDown={(e) => e.key === "Enter" && (selectionMode ? onToggleSelect?.() : onClick())}
+        onKeyDown={handleRowKeyDown}
         aria-pressed={selectionMode ? selected : undefined}
         className="text-left rounded-2xl border flex flex-col gap-4 transition-[filter] duration-150 hover:brightness-110 active:brightness-95 w-full h-full p-5 cursor-pointer"
         style={
@@ -156,7 +180,7 @@ export function SongListItem({
 
         {/* 제목/아티스트 영역 */}
         <div>
-          <div className="text-[17px] font-semibold leading-snug break-words">{song.title}</div>
+          <div className="text-[17px] font-semibold leading-snug [overflow-wrap:anywhere]">{song.title}</div>
           <div
             className="text-[13px] truncate mt-1"
             style={{ color: "var(--book-chrome-muted, rgba(255,255,255,0.5))" }}
@@ -184,30 +208,19 @@ export function SongListItem({
           ) : (
             <span />
           )}
-          {onPlayClick && (
-            <button
-              type="button"
-              onClick={handlePlayClick}
-              aria-label="노래 부르기"
-              title="노래 부르기 화면으로"
-              className="h-7 w-7 rounded-full flex items-center justify-center transition-[filter] duration-150 hover:brightness-110 active:brightness-95"
-              style={{ backgroundColor: "var(--book-accent, #fbbf24)", color: "#14161F" }}
-            >
-              <Play className="h-3.5 w-3.5" fill="currentColor" />
-            </button>
-          )}
+          {onPlayClick && <SongPlayButton onPlay={onPlayClick} />}
         </div>
       </div>
     );
   }
 
-  // 리스트형: 한 줄, 정보 밀도 우선 — 제목/가수가 왼쪽, 난이도·즐겨찾기·재생이 오른쪽 액션 클러스터
+  // 리스트형: 제목은 좁은 화면에서 두 줄, 데스크톱에서는 한 줄로 표시한다.
   return (
     <div
-      onClick={selectionMode ? onToggleSelect : onClick}
+      onClick={activate}
       role="button"
       tabIndex={0}
-      onKeyDown={(e) => e.key === "Enter" && (selectionMode ? onToggleSelect?.() : onClick())}
+      onKeyDown={handleRowKeyDown}
       aria-pressed={selectionMode ? selected : undefined}
       className="text-left rounded-xl border px-4 py-3.5 flex items-center gap-3 transition-[filter] duration-150 hover:brightness-110 active:brightness-95 w-full cursor-pointer"
       style={
@@ -220,7 +233,7 @@ export function SongListItem({
       {selectionMode && <SelectCheckbox selected={selected} />}
       {/* 데스크톱(lg)에서는 제목/가수를 별도 컬럼으로 분리 — SongListHeader와 폭 상수를 공유해 수직 정렬 */}
       <div className="min-w-0 flex-1 lg:flex lg:items-center lg:gap-4">
-        <div className="text-[15px] font-medium truncate lg:flex-1 lg:min-w-0">{song.title}</div>
+        <div className="text-[15px] font-medium [overflow-wrap:anywhere] max-lg:line-clamp-2 lg:min-w-0 lg:flex-1 lg:truncate">{song.title}</div>
         <div
           className={`text-[12.5px] truncate mt-0.5 lg:mt-0 lg:shrink-0 ${LIST_COL.artist}`}
           style={{ color: "var(--book-chrome-muted, rgba(255,255,255,0.45))" }}
@@ -243,18 +256,7 @@ export function SongListItem({
           {!selectionMode && (
             <FavoriteStar isFavorite={isFavorite} onFavoriteClick={onFavoriteClick} size="sm" />
           )}
-          {onPlayClick && (
-            <button
-              type="button"
-              onClick={handlePlayClick}
-              aria-label="노래 부르기"
-              title="노래 부르기 화면으로"
-              className="h-7 w-7 rounded-full flex items-center justify-center transition-[filter] duration-150 hover:brightness-110 active:brightness-95"
-              style={{ backgroundColor: "var(--book-accent, #fbbf24)", color: "#14161F" }}
-            >
-              <Play className="h-3 w-3" fill="currentColor" />
-            </button>
-          )}
+          {onPlayClick && <SongPlayButton onPlay={onPlayClick} />}
         </div>
       </div>
     </div>
