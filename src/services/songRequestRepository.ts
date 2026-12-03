@@ -68,7 +68,7 @@ class HttpPublicClient implements PublicRequestClient {
     return {
       accepting: Boolean(d.accepting),
       pendingCount: Number(d.pendingCount) || 0,
-      pendingSongIds: Array.isArray(d.pendingSongIds) ? d.pendingSongIds.filter((x): x is string => typeof x === "string") : [],
+      pendingSongIds: Array.isArray(d.pendingSongIds) ? d.pendingSongIds.filter((x): x is string => typeof x === "string") : undefined,
       queue: Array.isArray(d.queue) ? d.queue : [],
     };
   }

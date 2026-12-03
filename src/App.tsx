@@ -80,7 +80,7 @@ function BookRoutes() {
         path="/songs/:id/sing"
         element={<SongModePage songs={songs} loading={loading} onUpdate={updateSong} />}
       />
-      <Route path="/request" element={<SongRequestPage songs={songs} loading={loading} />} />
+      <Route path="/request" element={<SongRequestPage key={ownerId} songs={songs} loading={loading} />} />
       <Route
         path="/requests"
         element={
