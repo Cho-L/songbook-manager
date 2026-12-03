@@ -53,6 +53,7 @@ export interface ScoredCandidate extends LyricsCandidate {
   /** 라이브/리믹스 등 다른 버전으로 보이는가 */
   versionMismatch: boolean;
   evidence?: MatchEvidence;
+  confirmationOnly?: boolean;
 }
 
 export interface LyricsLookupMetadata {
@@ -61,7 +62,7 @@ export interface LyricsLookupMetadata {
   album?: string;
 }
 
-export const LYRICS_SEARCH_REVISION = 4;
+export const LYRICS_SEARCH_REVISION = 5;
 export type LyricsSearchStopReason = "matched" | "completed" | "rate-limit" | "retry-after" | "server-error-limit" | "server-recovery-limit" | "network" | "invalid" | "unauthorized" | "service-error" | "request-limit" | "aborted";
 export interface DiscoverySummary {
   stopReason?: LyricsSearchStopReason;

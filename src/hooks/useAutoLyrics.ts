@@ -94,7 +94,7 @@ export function describeStatus(args: {
   }
   if (entry.outcome === "lyrics-only") return { kind: "lyrics-only", text: "가사만 찾았어요 — 싱크 정보가 없어 자동으로 따라가지는 않아요", notes };
   if (entry.outcome === "no-sync") return { kind: "no-sync", text: "싱크 정보를 찾지 못해 저장된 가사를 그대로 보여줘요", notes };
-  if (entry.outcome === "needs-choice") return { kind: "needs-choice", text: "후보가 여러 개예요 — 맞는 곡을 골라 주세요", notes };
+  if (entry.outcome === "needs-choice") return { kind: "needs-choice", text: "가사 후보를 확인하고 맞는 녹음을 골라 주세요", notes };
   if (entry.outcome === "mismatch") return { kind: "mismatch", text: "찾은 가사가 저장된 가사와 많이 달라서 적용하지 않았어요", notes };
   if (entry.discovery?.failures) return { kind: "failed", text: "일부 조회에 실패해 가사 검색을 완료하지 못했어요", notes: [...notes, "가사 미수록으로 판단할 수 없어요. 잠시 후 다시 찾아 주세요."] };
   return { kind: "not-found", text: "현재 연결된 가사 제공자에서 찾지 못했어요", notes: [...notes,
@@ -195,7 +195,7 @@ export function useAutoLyrics(rawSong: Song | undefined, hookOpts: AutoLyricsOpt
         writeEntry(result);
         setEntry(result);
         // 사용자가 직접 확인한 후보면 아티스트 표기(예: 아이유 ↔ IU)를 별칭으로 기억해 다음 검색부터 바로 맞춘다
-        if (opts.candidateId && result.candidate) learnArtistAliases(artist, result.candidate.artist);
+        if (opts.candidateId && result.candidate && !found.some((c) => c.id === opts.candidateId && c.confirmationOnly)) learnArtistAliases(artist, result.candidate.artist);
       } catch (e) {
         if (id !== reqRef.current || isAbort(e)) return;
         setError(describeLyricsError(e)); // 일시적 실패는 캐시하지 않는다 (오류 종류별 문구)

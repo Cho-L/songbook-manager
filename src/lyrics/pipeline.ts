@@ -103,10 +103,11 @@ async function decide(
       const medium = ranked.filter((c) => c.confidence >= MEDIUM_CONFIDENCE);
       // 가수는 확실히 같은데 제목만 한글↔영문이라 비교가 안 되는 후보(꽃길 ↔ Flower Way)는 자동으로 고르지 않고 목록으로만 보여 준다
       const crossScript = hasArtist ? ranked.filter((c) => !medium.includes(c) && isCrossScriptTitleChoice(input, c)) : [];
-      if (medium.length === 0 && crossScript.length === 0) {
+      const confirmation = ranked.filter((c) => c.confirmationOnly);
+      if (medium.length === 0 && crossScript.length === 0 && confirmation.length === 0) {
         return { ...base, outcome: "not-found", confidence: top.confidence, warnings: [...base.warnings, "비슷한 곡이 있었지만 일치도가 낮아 사용하지 않았어요"] };
       }
-      const options = dedupeCandidates([...medium, ...crossScript]).slice(0, 8);
+      const options = dedupeCandidates([...medium, ...confirmation, ...crossScript]).slice(0, 8);
       return {
         ...base,
         outcome: "needs-choice",

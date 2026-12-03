@@ -29,6 +29,19 @@ export function splitTranslatedName(raw: string): { primary: string; aliases: st
   return { primary: primary || text, aliases };
 }
 
+/** Extract an explicitly written Japanese title from a Korean title's annotation. */
+export function annotatedJapaneseTitle(title: string): string | undefined {
+  if (!/\p{Script=Hangul}/u.test(title)) return undefined;
+  for (const [, annotation] of title.normalize("NFKC").matchAll(/[(【[]([^)】\]]+)[)】\]]/gu)) {
+    for (const part of annotation.split(/[,、]/u)) {
+      const native = part.trim();
+      if (/^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー・\s]+$/u.test(native) &&
+        /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(native) && lyricsVersionKey(native) === "original") return native;
+    }
+  }
+  return undefined;
+}
+
 /** Includes recording qualifiers so Live at Tokyo and Live at Osaka are not assumed interchangeable. */
 export function lyricsVersionKey(title: string): string {
   const text = splitTranslatedName(title).primary;

@@ -1,5 +1,5 @@
 import { getSongAliases } from "../utils/songAliases";
-import { lyricsVersionKey, splitTranslatedName } from "./versions";
+import { annotatedJapaneseTitle, splitTranslatedName } from "./versions";
 import { reportRequest } from "./diagnostics";
 import { canonicalArtistQuery, splitArtists } from "./artist";
 import { isAutoAccept, rankCandidates } from "./matching";
@@ -72,18 +72,8 @@ export function buildSearchPlan(title: string, artist: string, known?: KnownAlia
     steps.push({ title: t, artist: a, label });
   };
   add(title.trim(), artist.trim(), "exact");
-  // Query explicit Japanese spelling before generic variants. Keep it out of trusted aliases.
-  if (hasHangul(title) && artist.trim()) {
-    for (const [, annotation] of title.matchAll(/[（(【[]([^）)】\]]+)[）)】\]]/gu)) {
-      const native = annotation.split(/[,、]/u).map((part) => part.trim()).find((part) =>
-        /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー・\s]+$/u.test(part) &&
-        /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(part));
-      if (native && lyricsVersionKey(native) === "original") {
-        add(native, artist.trim(), "annotated-native-title");
-        break;
-      }
-    }
-  }
+  const native = annotatedJapaneseTitle(title);
+  if (native && artist.trim()) add(native, artist.trim(), "annotated-native-title");
   for (const t of titles.slice(1)) add(t, canonicalArtistQuery(artist), "symbols+spacing");
   // Try confirmed cross-script spellings before broad title-only searches consume the budget.
   const alternatives = prioritizeArtistAliases(artists).filter((a) => spelling(a) !== spelling(artist));

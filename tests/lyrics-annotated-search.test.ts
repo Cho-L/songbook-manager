@@ -203,3 +203,22 @@ test("Japanese spelling inside a Korean annotation is searched early", () => {
   assert.equal(plan[1].title, "心做し");
   assert.equal(plan[1].artist, "GUMI");
 });
+
+test("an exact annotated Japanese title with shared artist credit requires explicit selection", async () => {
+  const provider = new LrclibProvider("https://lyrics.invalid", async () => Response.json([
+    { ...original, id: 910, trackName: "心做し", artistName: "蝶々P feat. GUMI" },
+    { ...original, id: 911, trackName: "心做し", artistName: "別の歌手" },
+    { ...original, id: 912, trackName: "心做し (Live)", artistName: "蝶々P feat. GUMI" },
+  ]));
+  const song = { songId: "annotation-credit", title: "마음짓기(마음탓,心做し)", artist: "GUMI", ownLyrics: "" };
+  const { entry, pool } = await resolveLyricsDetailed(song, provider);
+  assert.equal(entry.outcome, "needs-choice");
+  assert.deepEqual(entry.options?.map((candidate) => candidate.artist), ["蝶々P feat. GUMI"]);
+  assert.equal(entry.lines.length, 0);
+  const chosen = entry.options?.[0];
+  assert.ok(chosen);
+  const applied = await resolveLyricsDetailed(song, provider, { candidateId: chosen.id, pool });
+  assert.equal(applied.entry.outcome, "synced");
+  const translated = await resolveLyricsDetailed({ ...song, title: song.title + " 한국어ver" }, provider);
+  assert.equal(translated.entry.options?.some((candidate) => candidate.id === chosen.id) ?? false, false);
+});
