@@ -115,6 +115,13 @@ const VERTICAL: Record<Exclude<OverlayPosition, "auto">, "t" | "m" | "b"> = {
   tl: "t", tc: "t", tr: "t", c: "m", bl: "b", bc: "b", br: "b",
 };
 
+function availableHeightPercent(pos: Exclude<OverlayPosition, "auto">, offset: number): number {
+  const vertical = VERTICAL[pos];
+  if (vertical === "t") return 96 - Math.max(offset, -3);
+  if (vertical === "b") return 95 + Math.min(offset, 4);
+  return 98 - 2 * Math.abs(offset);
+}
+
 function Place({
   pos,
   ox,
@@ -152,20 +159,16 @@ function Place({
     tx = "-50%";
     availW = 2 * (Math.min(center, 100 - center) - MX);
   }
-  let availH: number;
   if (v === "t") {
     const top = 3 + Math.max(oy, -3);
     style.top = `${top}%`;
-    availH = 100 - top - 1;
   } else if (v === "b") {
     const bottom = 4 - Math.min(oy, 4);
     style.bottom = `${bottom}%`;
-    availH = 100 - bottom - 1;
   } else {
     const center = 50 + oy;
     style.top = `${center}%`;
     ty = "-50%";
-    availH = 2 * (Math.min(center, 100 - center) - 1);
   }
   if (width === "fit") {
     style.width = "fit-content";
@@ -173,7 +176,7 @@ function Place({
   } else {
     style.width = `min(${width}, ${availW}%)`;
   }
-  style.maxHeight = `${availH}%`;
+  style.maxHeight = `${availableHeightPercent(pos, oy)}%`;
   if (tx !== "0" || ty !== "0") style.transform = `translate(${tx}, ${ty})`;
   return <div style={style}>{children}</div>;
 }
@@ -253,12 +256,14 @@ function Lyrics({
   settings,
   pal,
   currentSize,
+  availableEm,
   align,
 }: {
   state: LiveState;
   settings: OverlaySettings;
   pal: Palette;
-  currentSize: string;
+  currentSize: number;
+  availableEm?: number;
   align: Exclude<OverlayAlign, "auto">;
 }) {
   if (!settings.showLyrics || !state.synced || state.lines.length === 0) return null;
@@ -288,41 +293,61 @@ function Lyrics({
     for (let i = Math.min(state.lines.length - 1, idx - 1); i >= 0; i--) if (state.lines[i].trim()) return i;
     return -1;
   })();
-  const pronRow = (text: string, size: string, opacity: number, testId: string): React.ReactNode =>
+  function displayPair(original: string, index: number) {
+    const pronunciation = original.trim() ? pronOf(index).trim() : "";
+    return settings.lyricsPronFirst && pronunciation
+      ? { main: pronunciation, secondary: original }
+      : { main: original, secondary: pronunciation };
+  }
+  const previous = displayPair(prev, prevIdx);
+  const active = displayPair(current, idx);
+  const upcoming = displayPair(next, nextIdx);
+  const compact = availableEm !== undefined;
+  const lineHeight = Math.max(1.3, settings.lineHeight / 100);
+  // Budget for two lines of the primary text, and one line of the secondary text.
+  // Neighboring lyrics only use the height left after the current pair.
+  const pairHeight = 2 * currentSize * lineHeight + (active.secondary ? 0.62 * lineHeight + 0.3 : 0);
+  const budget = Math.max(0, (availableEm ?? pairHeight) - 0.15);
+  const scale = compact ? Math.min(1, budget / pairHeight) : 1;
+  const neighborHeight = lineHeight + 0.3;
+  const fitsNext = !compact || budget >= pairHeight + neighborHeight;
+  const fitsPrev = !compact || budget >= pairHeight + neighborHeight * (showNext && upcoming.main ? 2 : 1);
+
+  const secondaryRow = (text: string, size: string, opacity: number, testId: string): React.ReactNode =>
     text ? (
-      <div data-testid={testId} style={{ ...rowClamp(2), fontSize: size, color: pal.sub, opacity, fontWeight: 400 }}>
+      <div data-testid={testId} style={{ ...rowClamp(compact ? 1 : 2), fontSize: size, color: pal.sub, opacity, fontWeight: 400 }}>
         {text}
       </div>
     ) : null;
   return (
-    <div data-testid="overlay-lyrics" style={{ display: "flex", flexDirection: "column", gap: "0.3em", width: "100%" }}>
-      {showPrev && (
-        <div data-testid="overlay-prev" style={{ ...rowClamp(2), fontSize: "0.95em", color: pal.sub, opacity: 0.5, fontWeight: 400 }}>
-          {prev}
+    <div data-testid="overlay-lyrics" style={{ display: "flex", flexDirection: "column", gap: "0.3em", width: "100%", fontSize: compact ? `${scale}em` : undefined }}>
+      {showPrev && fitsPrev && (!compact || previous.main) && (
+        <div data-testid="overlay-prev" style={{ ...rowClamp(compact ? 1 : 2), fontSize: "0.95em", color: pal.sub, opacity: 0.5, fontWeight: 400 }}>
+          {previous.main}
         </div>
       )}
-      {showPrev && pronRow(pronOf(prevIdx), "0.7em", 0.45, "overlay-prev-pron")}
+      {showPrev && !compact && secondaryRow(previous.secondary, "0.7em", 0.45, "overlay-prev-pron")}
       <div
         key={rowKey}
         data-testid="overlay-current"
         className={anim}
         style={{
-          ...rowClamp(3),
-          fontSize: currentSize,
+          ...rowClamp(compact ? 2 : 3),
+          fontSize: `${currentSize}em`,
           fontWeight: settings.fontWeight,
           color: settings.lyricAccent ? pal.accent : pal.text,
           textShadow: accentGlow,
         }}
       >
-        {current || "\u00A0"}
+        {active.main || "\u00A0"}
       </div>
-      {pronRow(pronOf(idx), "0.62em", 0.9, "overlay-current-pron")}
-      {showNext && (
-        <div data-testid="overlay-next" style={{ ...rowClamp(2), fontSize: "1em", color: pal.sub, opacity: 0.85, fontWeight: 400 }}>
-          {next || "\u00A0"}
+      {secondaryRow(active.secondary, "0.62em", 0.9, "overlay-current-pron")}
+      {showNext && fitsNext && (!compact || upcoming.main) && (
+        <div data-testid="overlay-next" style={{ ...rowClamp(compact ? 1 : 2), fontSize: "1em", color: pal.sub, opacity: 0.85, fontWeight: 400 }}>
+          {upcoming.main || "\u00A0"}
         </div>
       )}
-      {showNext && pronRow(pronOf(nextIdx), "0.7em", 0.6, "overlay-next-pron")}
+      {showNext && !compact && secondaryRow(upcoming.secondary, "0.7em", 0.6, "overlay-next-pron")}
     </div>
   );
 }
@@ -529,6 +554,7 @@ function Banner({
   const font = bs.h * 0.105 * (settings.size / 100); // 배너 높이에 비례 (180px → 약 19px)
   const gapEm = settings.gap / 10;
   const alignItems = flexAlign(align);
+  const lyricAreaEm = (bs.h / font - 2 * Math.max(0.3, gapEm * 0.6) - 2 / font) * settings.lyricsH / 100;
   const idx = state.queue.findIndex((q) => q.id === song.id);
   const curItem = idx >= 0 ? state.queue[idx] : undefined;
   const nextItem = idx >= 0 ? state.queue[idx + 1] : undefined;
@@ -591,7 +617,7 @@ function Banner({
           data-testid="overlay-lyrics-area"
           style={{ ...colStyle, flex: "1.6 1 0", height: `${settings.lyricsH}%`, overflow: "hidden", justifyContent: "center" }}
         >
-          <Lyrics state={state} settings={settings} pal={pal} currentSize="1.25em" align={align} />
+          <Lyrics state={state} settings={settings} pal={pal} currentSize={1.25} availableEm={lyricAreaEm < 8 ? lyricAreaEm : undefined} align={align} />
         </div>
       )}
       {showNext && nextItem && (
@@ -758,7 +784,13 @@ export function OverlayView({ state, status, settings, width, height = 0, minPx 
   );
   const metaEl = meta && <div style={{ fontSize: "0.8em", color: pal.sub, ...clampLines(2) }}>{meta}</div>;
   const progressEl = <Progress state={state2} settings={settings} pal={pal} />;
-  const lyricsEl = (size: string) => <Lyrics state={state2} settings={settings} pal={pal} currentSize={size} align={align} />;
+  const lyricPreset = settings.preset === "subtitle" || settings.preset === "lyrics" || settings.preset === "karaoke";
+  const hasLyrics = settings.showLyrics && state2.synced && state2.lines.length > 0;
+  const verticalEm = height * availableHeightPercent(pos, settings.offsetY) / 100 / fontSize;
+  const compactLyrics = lyricPreset && hasLyrics && height > 0 && verticalEm < 14;
+  const panelPaddingEm = settings.background === "transparent" ? 0 : settings.background === "translucent" ? 1.2 : 1.6;
+  const lyricsEl = (size: number) => <Lyrics state={state2} settings={settings} pal={pal} currentSize={size}
+    availableEm={compactLyrics ? verticalEm - panelPaddingEm - 2 / fontSize : undefined} align={align} />;
   const col = (gap = "0.2em"): React.CSSProperties => ({
     display: "flex",
     flexDirection: "column",
@@ -815,7 +847,7 @@ export function OverlayView({ state, status, settings, width, height = 0, minPx 
             {metaEl}
             {progressEl}
             <div style={{ height: "0.4em" }} />
-            {lyricsEl("1.5em")}
+            {lyricsEl(1.5)}
           </div>
         </div>
       );
@@ -891,30 +923,30 @@ export function OverlayView({ state, status, settings, width, height = 0, minPx 
     case "lyrics":
       body = place(
         <div style={{ ...col("0.3em"), ...panel }}>
-          {(titleEl || artistEl) && (
+          {!compactLyrics && (titleEl || artistEl) && (
             <div style={{ fontSize: "0.7em", textAlign: align, width: "100%" }}>
               {titleEl}
               {artistEl}
             </div>
           )}
-          {metaEl}
-          {progressEl}
-          {lyricsEl(settings.preset === "lyrics" ? "2.4em" : "1.9em")}
+          {!compactLyrics && metaEl}
+          {!compactLyrics && progressEl}
+          {lyricsEl(settings.preset === "lyrics" ? 2.4 : 1.9)}
         </div>
       );
       break;
     case "karaoke":
       body = place(
         <div style={{ ...col("1em"), ...panel }}>
-          {(titleEl || artistEl) && (
+          {!compactLyrics && (titleEl || artistEl) && (
             <div style={{ fontSize: "0.6em", textAlign: align, width: "100%" }}>
               {titleEl}
               {artistEl}
               {metaEl}
             </div>
           )}
-          {progressEl}
-          {lyricsEl("2.8em")}
+          {!compactLyrics && progressEl}
+          {lyricsEl(2.8)}
         </div>
       );
       break;
@@ -928,7 +960,7 @@ export function OverlayView({ state, status, settings, width, height = 0, minPx 
           {artistEl}
           {metaEl}
           <div style={{ height: "0.6em" }} />
-          {lyricsEl("1.9em")}
+          {lyricsEl(1.9)}
           <div style={{ height: "0.4em" }} />
           {progressEl}
         </div>
@@ -942,7 +974,7 @@ export function OverlayView({ state, status, settings, width, height = 0, minPx 
           {metaEl}
           {progressEl}
           <div style={{ height: "0.5em" }} />
-          {lyricsEl("1.7em")}
+          {lyricsEl(1.7)}
         </div>
       );
   }

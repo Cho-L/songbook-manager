@@ -46,6 +46,7 @@ export interface OverlaySettings {
   lyricsMode: OverlayLyricsMode;
   /** 한글 발음 줄 표시 (가사 데이터에 발음이 있을 때만 나타난다) */
   lyricsPron: "on" | "off";
+  lyricsPronFirst: boolean;
   background: OverlayBackground;
   /** 반투명/카드/단색 배경의 불투명도 (10~100) */
   opacity: number;
@@ -110,6 +111,7 @@ export const DEFAULT_OVERLAY_SETTINGS: OverlaySettings = {
   showQueue: false,
   lyricsMode: "next",
   lyricsPron: "on",
+  lyricsPronFirst: false,
   background: "transparent",
   opacity: 60,
   animation: true,
@@ -256,6 +258,7 @@ export function parseOverlaySettings(params: URLSearchParams): OverlaySettings {
     showQueue: bool(params.get("q"), d.showQueue),
     lyricsMode: pick(params.get("lm"), LYRIC_MODES, d.lyricsMode),
     lyricsPron: pick(params.get("lp"), ["on", "off"] as const, d.lyricsPron),
+    lyricsPronFirst: bool(params.get("lpf"), d.lyricsPronFirst),
     background: pick(params.get("bg"), BACKGROUNDS, d.background),
     opacity: num(params.get("op"), d.opacity, 10, 100),
     animation: bool(params.get("an"), d.animation),
@@ -313,6 +316,7 @@ export function serializeOverlaySettings(s: OverlaySettings, bookId?: string, li
   q.set("q", b(s.showQueue));
   q.set("lm", s.lyricsMode);
   q.set("lp", s.lyricsPron);
+  if (s.lyricsPronFirst) q.set("lpf", "1");
   q.set("bg", s.background);
   q.set("op", String(s.opacity));
   q.set("an", b(s.animation));
