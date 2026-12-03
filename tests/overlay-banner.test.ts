@@ -80,3 +80,13 @@ test("신청자 이름 같은 문구는 URL에 실리지 않는다 (설정 URL�
   const url = serializeOverlaySettings(DEFAULT_OVERLAY_SETTINGS, "book1", "a".repeat(24));
   assert.ok(!/token|auth|secret|password/i.test(url));
 });
+
+
+test("pronunciation-first is opt-in and survives saved settings and portable URLs", () => {
+  assert.equal(parseOverlaySettings(q("lp=on")).lyricsPronFirst, false);
+  assert.equal(sanitizeOverlaySettings({ lyricsPron: "on" }).lyricsPronFirst, false);
+  const custom = sanitizeOverlaySettings({ lyricsPronFirst: true });
+  assert.equal(custom.lyricsPronFirst, true);
+  assert.equal(parseOverlaySettings(q(serializeOverlaySettings(custom))).lyricsPronFirst, true);
+  assert.equal(parseOverlaySettings(q("lpf=other")).lyricsPronFirst, false);
+});
