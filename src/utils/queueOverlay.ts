@@ -105,9 +105,9 @@ export function toQueueView(queue: PublicQueue | null, n: number): QueueView {
   return { playing, upcoming: rest.slice(0, n), more: Math.max(0, rest.length - n) };
 }
 
-/** 재시도 간격(ms): 성공이면 기본 주기, 연속 실패면 2배씩 늘려 최대 20초 */
+/** 재시도 간격(ms): 성공이면 기본 주기, 연속 실패면 2배씩 늘려 최대 20초 (기본 주기가 더 길면 그 주기 유지) */
 export function nextPollDelay(failures: number, baseMs = 4000): number {
-  return failures <= 0 ? baseMs : Math.min(20000, baseMs * 2 ** Math.min(failures, 4));
+  return failures <= 0 ? baseMs : Math.min(Math.max(20000, baseMs), baseMs * 2 ** Math.min(failures, 4));
 }
 
 /**
