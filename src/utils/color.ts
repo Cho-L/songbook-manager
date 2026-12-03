@@ -14,6 +14,15 @@ function relativeLuminance(hex: string): number {
   return 0.2126 * rl + 0.7152 * gl + 0.0722 * bl;
 }
 
+/** 일반 크기 글씨에 필요한 4.5:1 대비를 검사한다. */
+export function hasLowTextContrast(foreground: string, background: string): boolean {
+  const hex = /^#?(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+  if (!hex.test(foreground) || !hex.test(background)) return false;
+  const a = relativeLuminance(foreground);
+  const b = relativeLuminance(background);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) < 4.5;
+}
+
 /** 배경색이 밝은 편(=크롬 UI에 어두운 글자를 써야 함)인지 판단 */
 export function isLightBackground(hex: string): boolean {
   try {
