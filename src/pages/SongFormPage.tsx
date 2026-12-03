@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Check, X } from "lucide-react";
 import type { Song, SongFormInput } from "../types/song";
 import { YouTubeSearchPicker } from "../components/song/YouTubeSearchPicker";
+import { bookListTarget } from "../utils/bookListNavigation";
 import { normalizeLyrics } from "../utils/lyrics";
 import { parseAliasInput } from "../utils/songAliases";
 
@@ -95,6 +96,7 @@ const labelCls = "text-xs text-white/45 mb-1.5 block";
 export function SongFormPage({ songs, onAdd, onUpdate }: SongFormPageProps) {
   const { ownerId, id } = useParams();
   const navigate = useNavigate();
+  const { state } = useLocation();
   const editingSong = id ? songs.find((s) => s.id === id) : undefined;
   const isEditing = Boolean(editingSong);
 
@@ -143,10 +145,10 @@ export function SongFormPage({ songs, onAdd, onUpdate }: SongFormPageProps) {
     try {
       if (isEditing && editingSong) {
         await onUpdate(editingSong.id, input);
-        navigate(`/books/${ownerId}/songs/${editingSong.id}`);
+        navigate(`/books/${ownerId}/songs/${editingSong.id}`, { state });
       } else {
         const created = await onAdd(input);
-        navigate(`/books/${ownerId}/songs/${created.id}`);
+        navigate(`/books/${ownerId}/songs/${created.id}`, { state });
       }
     } catch (e) {
       setSaveError(e instanceof Error ? e.message : "저장에 실패했어요.");
@@ -159,7 +161,8 @@ export function SongFormPage({ songs, onAdd, onUpdate }: SongFormPageProps) {
     navigate(
       isEditing && editingSong
         ? `/books/${ownerId}/songs/${editingSong.id}`
-        : `/books/${ownerId}`
+        : bookListTarget(ownerId, state),
+      { state }
     );
   }
 

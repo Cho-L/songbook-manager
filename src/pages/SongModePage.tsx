@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { notify } from "../components/ui/feedback";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { bookListTarget } from "../utils/bookListNavigation";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   ChevronLeft,
   ChevronRight,
@@ -67,6 +68,7 @@ function clampIndex(i: number): number {
 export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
   const { ownerId, id } = useParams();
   const navigate = useNavigate();
+  const { state } = useLocation();
   const [searchParams] = useSearchParams();
   const playlistId = searchParams.get("playlist") ?? undefined;
   const requestId = searchParams.get("request");
@@ -271,7 +273,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
       const url = `https://www.youtube.com/watch?v=${song.youtubeVideoId}`;
       const opened = window.open(url, "_blank", "noopener,noreferrer");
       if (opened) {
-        navigate(`/books/${ownerId}/songs/${song.id}`, { replace: true });
+        navigate(`/books/${ownerId}/songs/${song.id}`, { replace: true, state });
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -296,7 +298,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
       >
         <p className={`${tones.base} text-sm`}>곡을 찾을 수 없어요.</p>
         <button
-          onClick={() => navigate(`/books/${ownerId}`)}
+          onClick={() => navigate(bookListTarget(ownerId, state), { replace: true })}
           className="mt-3 text-amber-500 text-sm"
         >
           목록으로 돌아가기
@@ -320,7 +322,8 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
             navigate(
               playlistId
                 ? `/books/${ownerId}/playlists/${playlistId}`
-                : `/books/${ownerId}/songs/${song.id}`
+                : `/books/${ownerId}/songs/${song.id}`,
+              { state }
             )
           }
           className={`p-2 -ml-2 shrink-0 ${tones.base}`}
