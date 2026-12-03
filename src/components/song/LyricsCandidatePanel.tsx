@@ -13,7 +13,10 @@ type Auto = ReturnType<typeof useAutoLyrics>;
 
 const btn = "rounded-lg border px-3 min-h-[36px] text-[12.5px] transition-[filter] hover:brightness-125 active:brightness-95 disabled:opacity-40";
 const btnStyle = { borderColor: "rgba(128,128,128,0.35)", backgroundColor: "rgba(128,128,128,0.12)", color: "inherit" } as const;
-const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+function mmss(duration: number): string {
+  const seconds = Math.round(duration);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
 
 /**
  * 후보 목록 → 전체 가사 미리보기 → 적용.
@@ -54,6 +57,9 @@ export function LyricsCandidatePanel({ auto, mrDuration, ids }: { auto: Auto; mr
             >
               <span className="block font-semibold break-words">{c.title}</span>
               <span className="block text-[12px] opacity-80 break-words">제공처 가수 · {c.artist || "미상"}</span>
+              {c.album?.trim() && (
+                <span className="block text-[12px] opacity-80 break-words">앨범 · {c.album.trim()}</span>
+              )}
               <span className="block text-[12px] opacity-70">
                 {c.syncedLyrics ? "싱크 있음" : "가사만 (싱크 없음)"}
                 {c.duration ? ` · ${mmss(c.duration)}` : ""}
@@ -113,6 +119,9 @@ function CandidateDetail({ auto, preview, candId, mrDuration, ownerId }: { auto:
                   <b>{preview.title}</b> — {preview.artist || "가수 미상"}
                   <span className="opacity-60"> · 출처 {preview.source}</span>
                 </div>
+                {preview.album?.trim() && (
+                  <div className="text-[12px] opacity-75 mt-0.5 break-words">앨범 · {preview.album.trim()}</div>
+                )}
                 <div className="text-[12px] opacity-75 mt-0.5" data-testid="cand-meta">
                   {preview.synced ? `싱크 있음 · ${preview.lineCount}줄` : `싱크 없음 · ${preview.lineCount}줄`}
                   {preview.duration ? ` · 후보 길이 ${mmss(preview.duration)}` : ""}
