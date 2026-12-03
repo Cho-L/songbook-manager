@@ -26,6 +26,7 @@ test("재생 중 1곡 + 대기 n곡 + 나머지 수", () => {
 });
 test("재시도 간격: 성공 4초, 실패마다 2배, 최대 20초", () => {
   assert.deepEqual([0, 1, 2, 3, 9].map((f) => nextPollDelay(f)), [4000, 8000, 16000, 20000, 20000]);
+  assert.equal(nextPollDelay(1, 60000), 60000);
 });
 test("상태 전이: 승인→재생/취소, 완료·취소는 되돌릴 수 없음, 재생→대기(건너뛰기)", () => {
   assert.ok(canTransition("pending", "approved") && canTransition("approved", "canceled") && canTransition("playing", "approved") && canTransition("playing", "done"));

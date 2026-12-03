@@ -24,7 +24,7 @@ import {
 export type SubmitResult = { ok: true; id?: string; position?: number } | { ok: false; code: string; message: string };
 
 export interface PublicRequestClient {
-  getQueue(bookId: string): Promise<PublicQueue>;
+  getQueue(bookId: string, signal?: AbortSignal): Promise<PublicQueue>;
   submit(input: SubmitInput): Promise<SubmitResult>;
 }
 
@@ -60,15 +60,15 @@ export interface AdminRequestRepository {
 // ================================================================ 공개 클라이언트
 
 class HttpPublicClient implements PublicRequestClient {
-  async getQueue(bookId: string): Promise<PublicQueue> {
-    const res = await fetch(`/api/song-requests?book=${encodeURIComponent(bookId)}`);
+  async getQueue(bookId: string, signal?: AbortSignal): Promise<PublicQueue> {
+    const res = await fetch(`/api/song-requests?book=${encodeURIComponent(bookId)}`, { signal });
     const data = await res.json().catch(() => null);
     if (!res.ok || !data || typeof data !== "object") throw new Error("신청 현황을 불러오지 못했어요.");
     const d = data as Partial<PublicQueue>;
     return {
       accepting: Boolean(d.accepting),
       pendingCount: Number(d.pendingCount) || 0,
-      pendingSongIds: Array.isArray(d.pendingSongIds) ? d.pendingSongIds.filter((x): x is string => typeof x === "string") : [],
+      pendingSongIds: Array.isArray(d.pendingSongIds) ? d.pendingSongIds.filter((x): x is string => typeof x === "string") : undefined,
       queue: Array.isArray(d.queue) ? d.queue : [],
     };
   }

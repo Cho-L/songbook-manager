@@ -6,8 +6,8 @@ import { QueueOverlayView } from "../components/overlay/QueueOverlayView";
 import { useOverlayConfig } from "../hooks/useOverlayConfig";
 import { nextPollDelay, parseQueueOverlay } from "../utils/queueOverlay";
 
-/** 이 시간 이상 새 데이터를 못 받으면 화면 구석에 "연결 확인 중" 점을 보여준다 (목록 자체는 마지막 값을 유지) */
 const DEFAULT_POLL_MS = 4000;
+const QUEUE_TIMEOUT_MS = 8000;
 
 /**
  * OBS 브라우저 소스용 "신청곡 대기열" 오버레이 (/overlay/queue?book=<노래책 id>).
@@ -19,6 +19,10 @@ const DEFAULT_POLL_MS = 4000;
 export function QueueOverlayPage() {
   const [params] = useSearchParams();
   const book = params.get("book");
+  return <BookQueueOverlay key={book} book={book} params={params} />;
+}
+
+function BookQueueOverlay({ book, params }: { book: string | null; params: URLSearchParams }) {
   const urlSettings = useMemo(() => parseQueueOverlay(params), [params]);
   // cfg=1 (Overlay Studio 주소): 저장된 설정을 불러와 쓴다. 못 불러오는 동안/저장된 게 없으면 URL 설정(없으면 기본값)으로 보여준다.
   // cfg 가 없는 옛 주소는 예전과 똑같이 URL 만 쓰고, 설정 요청을 아예 하지 않는다.
@@ -53,27 +57,33 @@ export function QueueOverlayPage() {
     let stopped = false;
     let timer = 0;
     let failures = 0;
-    let inflight = false;
+    let active: AbortController | undefined;
+    let deadline = 0;
     const schedule = () => {
       window.clearTimeout(timer);
       if (!stopped) timer = window.setTimeout(() => void load(), nextPollDelay(failures, pollMs));
     };
     const load = async () => {
-      if (inflight || stopped) return;
-      inflight = true;
+      if (active || stopped) return;
+      window.clearTimeout(timer);
+      const request = new AbortController();
+      active = request;
+      deadline = window.setTimeout(() => request.abort(), QUEUE_TIMEOUT_MS);
       try {
-        const q = await client.getQueue(book);
+        const q = await client.getQueue(book, request.signal);
         if (stopped) return;
         failures = 0;
         okAtRef.current = Date.now();
         setQueue(q);
         setStale(false);
       } catch {
+        if (stopped) return;
         failures += 1;
-        if (okAtRef.current && Date.now() - okAtRef.current > staleMs) setStale(true);
-        else if (!okAtRef.current && failures >= 3) setStale(true);
+        const overdue = okAtRef.current ? Date.now() - okAtRef.current > staleMs : failures >= 3;
+        if (request.signal.aborted || overdue) setStale(true);
       } finally {
-        inflight = false;
+        window.clearTimeout(deadline);
+        active = undefined;
         schedule();
       }
     };
@@ -97,6 +107,8 @@ export function QueueOverlayPage() {
     }
     return () => {
       stopped = true;
+      window.clearTimeout(deadline);
+      active?.abort();
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", wake);
       window.removeEventListener("online", wake);

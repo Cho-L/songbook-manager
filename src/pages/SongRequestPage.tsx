@@ -53,6 +53,7 @@ export function SongRequestPage({ songs, loading }: Props) {
   const [msg, setMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [sentIds, setSentIds] = useState<Set<string>>(new Set());
+  const queueRequest = useRef(0);
   const busyRef = useRef(false); // 같은 순간의 중복 클릭 방지
   const honeypotRef = useRef<HTMLInputElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -69,11 +70,21 @@ export function SongRequestPage({ songs, loading }: Props) {
 
   const loadQueue = useCallback(async () => {
     if (!ownerId) return;
+    const requestId = ++queueRequest.current;
     try {
-      setQueue(await client.getQueue(ownerId));
+      const latest = await client.getQueue(ownerId);
+      if (requestId !== queueRequest.current) return;
+      setQueue(latest);
       setQueueError(false);
+      if (latest.pendingSongIds) {
+        const pending = new Set(latest.pendingSongIds);
+        setSentIds((sent) => {
+          const remaining = [...sent].filter((id) => pending.has(id));
+          return remaining.length === sent.size ? sent : new Set(remaining);
+        });
+      }
     } catch {
-      setQueueError(true);
+      if (requestId === queueRequest.current) setQueueError(true);
     }
   }, [client, ownerId]);
 
@@ -83,6 +94,7 @@ export function SongRequestPage({ songs, loading }: Props) {
       if (document.visibilityState === "visible") void loadQueue();
     }, POLL_MS);
     return () => {
+      ++queueRequest.current;
       window.clearTimeout(first);
       window.clearInterval(id);
     };
@@ -105,7 +117,7 @@ export function SongRequestPage({ songs, loading }: Props) {
     for (const q of queue?.queue ?? []) {
       const st = q.status === "playing" ? "playing" : "queued";
       if (q.songId) byId.set(q.songId, st);
-      byText.set(`${q.title}\u0000${q.artist}`, st);
+      else byText.set(`${q.title}\u0000${q.artist}`, st);
     }
     const pend = new Set(queue?.pendingSongIds ?? []);
     return (s: Song): "playing" | "queued" | "pending" | null =>
