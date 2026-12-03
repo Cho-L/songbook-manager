@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { notify } from "../components/ui/feedback";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Music2,
@@ -15,6 +16,7 @@ import {
   ArrowUp,
   GripHorizontal,
   RotateCcw,
+  SlidersHorizontal,
 } from "lucide-react";
 import type { Song, SongFormInput } from "../types/song";
 import { songToInput } from "../utils/songInput";
@@ -94,6 +96,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
   // 이 화면을 벗어나면 사라진다 — "내 설정"에서 바꾼 기본값 자체는 건드리지 않는다.
   const [fontStepOffset, setFontStepOffset] = useState(0);
   const [showChords, setShowChords] = useState(true);
+  const [showPlaybackSettings, setShowPlaybackSettings] = useState(false);
   const [transposeSteps, setTransposeSteps] = useState(0);
 
   const lyricLines = useMemo(() => parseLyrics(song?.lyrics), [song?.lyrics]);
@@ -336,101 +339,40 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
         </span>
       </div>
 
-      {/* 컨트롤 바: 자주 쓰는 것(글자크기/코드) 먼저, 보조 기능(transpose/화면유지)은 뒤로 */}
-      <div className="px-6 max-w-3xl mx-auto w-full flex flex-wrap items-center gap-2 pb-3">
-        <div
-          className={`flex items-center gap-1 rounded-full border px-1 py-1 ${tones.chipBg} ${tones.chipBorder}`}
-          title="글자 크기 (이 화면에서만 임시로 조정, 기본값은 '내 설정'에서 변경)"
-        >
-          <button
-            type="button"
-            onClick={() => setFontStepOffset((v) => v - 1)}
-            disabled={lyricsIndex === 0}
-            className={`p-2 disabled:opacity-30 ${tones.base}`}
-            aria-label="글자 작게"
-            title="글자 작게"
-          >
-            <Minus className="h-3.5 w-3.5" />
-          </button>
-          <span className={`text-[12px] px-1 w-6 text-center ${tones.muted}`} aria-live="polite">
-            {lyricsIndex + 1}/{FONT_SIZE_ORDER.length}
-          </span>
-          <button
-            type="button"
-            onClick={() => setFontStepOffset((v) => v + 1)}
-            disabled={lyricsIndex === FONT_SIZE_ORDER.length - 1}
-            className={`p-2 disabled:opacity-30 ${tones.base}`}
-            aria-label="글자 크게"
-            title="글자 크게"
-          >
-            <Plus className="h-3.5 w-3.5" />
-          </button>
+      <header className="mx-auto w-full max-w-3xl px-6 pb-3">
+        <div className="flex items-start justify-between gap-3 mb-1">
+          <h1 className={`text-[26px] font-semibold font-serif min-w-0 [overflow-wrap:anywhere] ${tones.strong}`}>
+            {song.title}
+          </h1>
+          <div className="shrink-0 -mt-1 -mr-2">
+            <FavoriteButton
+              active={currentUser ? favoriteIds.has(song.id) : false}
+              onToggle={() => {
+                if (!currentUser) {
+                  notify("즐겨찾기는 로그인 후에 쓸 수 있어요.", "info");
+                  return;
+                }
+                toggleFavorite(song.id);
+              }}
+              colorClassName={tones.base}
+            />
+          </div>
         </div>
+        <p className={`text-sm break-words ${tones.muted}`}>{song.artist}</p>
+      </header>
 
-        {isSynced && !auto.applied && (
-          <div
-            className={`flex items-center gap-1 rounded-full border px-1 py-1 ${tones.chipBg} ${tones.chipBorder}`}
-            role="group"
-            aria-label="가사 싱크 보정"
-            title="가사가 영상보다 빠르거나 느리면 맞춰 주세요 (이 곡의 보정값은 이 브라우저에 저장돼요)"
-            data-testid="lyric-offset"
-          >
-            <button type="button" onClick={() => lyricOffset.nudge(-1)} className={`px-2.5 py-1.5 text-[12px] ${tones.base}`} aria-label="가사 0.5초 빠르게" data-testid="offset-minus">
-              −0.5
-            </button>
-            <button
-              type="button"
-              onClick={lyricOffset.reset}
-              className={`px-1.5 py-1.5 text-[12px] min-w-[3.6rem] text-center ${lyricOffset.offset === 0 ? tones.muted : `${lightBg ? "text-amber-700" : "text-amber-500"} font-semibold`}`}
-              aria-label="보정 초기화 (0초)"
-              title="눌러서 0초로 초기화"
-              data-testid="offset-value"
-            >
-              {formatOffsetSec(lyricOffset.offset)}
-            </button>
-            <button type="button" onClick={() => lyricOffset.nudge(1)} className={`px-2.5 py-1.5 text-[12px] ${tones.base}`} aria-label="가사 0.5초 늦게" data-testid="offset-plus">
-              +0.5
-            </button>
-          </div>
-        )}
-
-        {isSynced && (
-          <button
-            type="button"
-            onClick={() => {
-              setAnchorMsg("");
-              setAnchorIdx(!anchorMode && currentLineIndex >= 0 ? currentLineIndex : null);
-              setAnchorMode((v) => !v);
-            }}
-            aria-pressed={anchorMode}
-            data-testid="anchor-toggle"
-            title="지금 부르는 가사 줄을 골라, 전체 가사 타이밍을 한 번에 맞춰요"
-            className={`text-[12px] px-3 py-1.5 rounded-full border ${anchorMode ? `${tones.chipBg} ${tones.chipBorder} ${tones.base}` : `${tones.muted} border-transparent`}`}
-          >
-            싱크 맞추기
-          </button>
-        )}
-        {isSynced && anchorMode && (
-          <div className={`basis-full flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 ${tones.chipBg} ${tones.chipBorder}`} data-testid="anchor-panel">
-            <span className={`text-[12px] ${tones.base}`}>지금 노래가 나오는 가사 줄을 눌러 고른 뒤, 아래 버튼을 눌러 주세요. 모든 줄이 같은 만큼 함께 움직여요.</span>
-            <button
-              type="button"
-              onClick={applyAnchor}
-              disabled={anchorIdx === null}
-              data-testid="anchor-apply"
-              className={`text-[12px] px-3 py-1.5 rounded-full border font-semibold disabled:opacity-40 ${lightBg ? "border-amber-700/60 bg-amber-500/15 text-amber-800" : "border-amber-400/70 bg-amber-400/20 text-amber-500"}`}
-            >
-              현재 부분이 싱크 시작
-            </button>
-            <span className={`text-[12px] ${tones.muted}`} data-testid="anchor-current">
-              현재 보정 {auto.applied ? formatOffsetSec(auto.warp.offset) : formatOffsetSec(lyricOffset.offset)}
-            </span>
-          </div>
-        )}
-        {anchorMsg && !anchorMode && (
-          <span role="status" className={`text-[12px] ${tones.muted}`} data-testid="anchor-msg">{anchorMsg}</span>
-        )}
-
+      <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center gap-2 px-6 pb-3">
+        <button
+          type="button"
+          onClick={() => setShowPlaybackSettings((open) => !open)}
+          aria-expanded={showPlaybackSettings}
+          aria-controls="song-playback-settings"
+          className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium lg:hidden ${tones.chipBg} ${tones.chipBorder} ${tones.strong}`}
+        >
+          <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+          가사·재생 설정
+          <ChevronDown className={`size-3.5 ${showPlaybackSettings ? "rotate-180" : ""}`} aria-hidden="true" />
+        </button>
         {hasPron && (
           <button
             type="button"
@@ -456,60 +398,6 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
           >
             {showChords ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
             코드
-          </button>
-        )}
-
-        {song.chords && (
-          <div
-            className={`flex items-center gap-1 rounded-full border px-1 py-1 ${tones.chipBg} ${tones.chipBorder}`}
-            title="코드 이조 (화면 표시만 바뀌고, MR 실제 음정은 그대로예요)"
-          >
-            <button
-              type="button"
-              onClick={() => setTransposeSteps((v) => Math.max(-6, v - 1))}
-              className={`p-2 ${tones.base}`}
-              aria-label="반키 내리기"
-              title="반키 내리기"
-            >
-              <Minus className="h-3.5 w-3.5" />
-            </button>
-            <span className={`text-[12px] px-1 w-8 text-center ${tones.muted}`} aria-live="polite">
-              {transposeSteps > 0 ? `+${transposeSteps}` : transposeSteps}
-            </span>
-            <button
-              type="button"
-              onClick={() => setTransposeSteps((v) => Math.min(6, v + 1))}
-              className={`p-2 ${tones.base}`}
-              aria-label="반키 올리기"
-              title="반키 올리기"
-            >
-              <Plus className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        )}
-
-        {wakeLock.isSupported && (
-          <button
-            type="button"
-            onClick={wakeLock.toggle}
-            aria-pressed={wakeLock.enabled}
-            title={
-              wakeLock.enabled
-                ? "화면 유지 중 — 노래 부르는 동안 화면이 꺼지지 않아요"
-                : "화면 유지 — 켜면 노래 부르는 동안 화면이 자동으로 꺼지지 않아요"
-            }
-            className={`flex items-center gap-1.5 text-[12px] px-3 py-1.5 rounded-full border ${
-              wakeLock.enabled
-                ? "bg-amber-400/15 border-amber-400/40 text-amber-500"
-                : `${tones.chipBg} ${tones.chipBorder} ${tones.base}`
-            }`}
-          >
-            {wakeLock.enabled ? (
-              <LockOpen className="h-3.5 w-3.5" />
-            ) : (
-              <Lock className="h-3.5 w-3.5" />
-            )}
-            {wakeLock.enabled ? "화면 유지 중" : "화면 유지"}
           </button>
         )}
 
@@ -550,29 +438,162 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
             </button>
           </div>
         )}
+        <div
+          id="song-playback-settings"
+          role="group"
+          aria-label="가사·재생 설정"
+          className={`basis-full flex-wrap items-center gap-2 ${showPlaybackSettings ? "flex" : "hidden"} lg:flex`}
+        >
+          <div
+            className={`flex items-center gap-1 rounded-full border px-1 py-1 ${tones.chipBg} ${tones.chipBorder}`}
+            title="글자 크기 (이 화면에서만 임시로 조정, 기본값은 '내 설정'에서 변경)"
+          >
+            <button
+              type="button"
+              onClick={() => setFontStepOffset((v) => v - 1)}
+              disabled={lyricsIndex === 0}
+              className={`p-2 disabled:opacity-30 ${tones.base}`}
+              aria-label="글자 작게"
+              title="글자 작게"
+            >
+              <Minus className="h-3.5 w-3.5" />
+            </button>
+            <span className={`text-[12px] px-1 w-6 text-center ${tones.muted}`} aria-live="polite">
+              {lyricsIndex + 1}/{FONT_SIZE_ORDER.length}
+            </span>
+            <button
+              type="button"
+              onClick={() => setFontStepOffset((v) => v + 1)}
+              disabled={lyricsIndex === FONT_SIZE_ORDER.length - 1}
+              className={`p-2 disabled:opacity-30 ${tones.base}`}
+              aria-label="글자 크게"
+              title="글자 크게"
+            >
+              <Plus className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          {isSynced && !auto.applied && (
+            <div
+              className={`flex items-center gap-1 rounded-full border px-1 py-1 ${tones.chipBg} ${tones.chipBorder}`}
+              role="group"
+              aria-label="가사 싱크 보정"
+              title="가사가 영상보다 빠르거나 느리면 맞춰 주세요 (이 곡의 보정값은 이 브라우저에 저장돼요)"
+              data-testid="lyric-offset"
+            >
+              <button type="button" onClick={() => lyricOffset.nudge(-1)} className={`px-2.5 py-1.5 text-[12px] ${tones.base}`} aria-label="가사 0.5초 빠르게" data-testid="offset-minus">
+                −0.5
+              </button>
+              <button
+                type="button"
+                onClick={lyricOffset.reset}
+                className={`px-1.5 py-1.5 text-[12px] min-w-[3.6rem] text-center ${lyricOffset.offset === 0 ? tones.muted : `${lightBg ? "text-amber-700" : "text-amber-500"} font-semibold`}`}
+                aria-label="보정 초기화 (0초)"
+                title="눌러서 0초로 초기화"
+                data-testid="offset-value"
+              >
+                {formatOffsetSec(lyricOffset.offset)}
+              </button>
+              <button type="button" onClick={() => lyricOffset.nudge(1)} className={`px-2.5 py-1.5 text-[12px] ${tones.base}`} aria-label="가사 0.5초 늦게" data-testid="offset-plus">
+                +0.5
+              </button>
+            </div>
+          )}
+
+          {isSynced && (
+            <button
+              type="button"
+              onClick={() => {
+                setAnchorMsg("");
+                setAnchorIdx(!anchorMode && currentLineIndex >= 0 ? currentLineIndex : null);
+                setAnchorMode((v) => !v);
+              }}
+              aria-pressed={anchorMode}
+              data-testid="anchor-toggle"
+              title="지금 부르는 가사 줄을 골라, 전체 가사 타이밍을 한 번에 맞춰요"
+              className={`text-[12px] px-3 py-1.5 rounded-full border ${anchorMode ? `${tones.chipBg} ${tones.chipBorder} ${tones.base}` : `${tones.muted} border-transparent`}`}
+            >
+              싱크 맞추기
+            </button>
+          )}
+          {song.chords && (
+            <div
+              className={`flex items-center gap-1 rounded-full border px-1 py-1 ${tones.chipBg} ${tones.chipBorder}`}
+              title="코드 이조 (화면 표시만 바뀌고, MR 실제 음정은 그대로예요)"
+            >
+              <button
+                type="button"
+                onClick={() => setTransposeSteps((v) => Math.max(-6, v - 1))}
+                className={`p-2 ${tones.base}`}
+                aria-label="반키 내리기"
+                title="반키 내리기"
+              >
+                <Minus className="h-3.5 w-3.5" />
+              </button>
+              <span className={`text-[12px] px-1 w-8 text-center ${tones.muted}`} aria-live="polite">
+                {transposeSteps > 0 ? `+${transposeSteps}` : transposeSteps}
+              </span>
+              <button
+                type="button"
+                onClick={() => setTransposeSteps((v) => Math.min(6, v + 1))}
+                className={`p-2 ${tones.base}`}
+                aria-label="반키 올리기"
+                title="반키 올리기"
+              >
+                <Plus className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+
+          {wakeLock.isSupported && (
+            <button
+              type="button"
+              onClick={wakeLock.toggle}
+              aria-pressed={wakeLock.enabled}
+              title={
+                wakeLock.enabled
+                  ? "화면 유지 중 — 노래 부르는 동안 화면이 꺼지지 않아요"
+                  : "화면 유지 — 켜면 노래 부르는 동안 화면이 자동으로 꺼지지 않아요"
+              }
+              className={`flex items-center gap-1.5 text-[12px] px-3 py-1.5 rounded-full border ${
+                wakeLock.enabled
+                  ? "bg-amber-400/15 border-amber-400/40 text-amber-500"
+                  : `${tones.chipBg} ${tones.chipBorder} ${tones.base}`
+              }`}
+            >
+              {wakeLock.enabled ? (
+                <LockOpen className="h-3.5 w-3.5" />
+              ) : (
+                <Lock className="h-3.5 w-3.5" />
+              )}
+              {wakeLock.enabled ? "화면 유지 중" : "화면 유지"}
+            </button>
+          )}
+        </div>
+        {isSynced && anchorMode && (
+          <div className={`basis-full flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 ${tones.chipBg} ${tones.chipBorder}`} data-testid="anchor-panel">
+            <span className={`text-[12px] ${tones.base}`}>지금 노래가 나오는 가사 줄을 눌러 고른 뒤, 아래 버튼을 눌러 주세요. 모든 줄이 같은 만큼 함께 움직여요.</span>
+            <button
+              type="button"
+              onClick={applyAnchor}
+              disabled={anchorIdx === null}
+              data-testid="anchor-apply"
+              className={`text-[12px] px-3 py-1.5 rounded-full border font-semibold disabled:opacity-40 ${lightBg ? "border-amber-700/60 bg-amber-500/15 text-amber-800" : "border-amber-400/70 bg-amber-400/20 text-amber-500"}`}
+            >
+              현재 부분이 싱크 시작
+            </button>
+            <span className={`text-[12px] ${tones.muted}`} data-testid="anchor-current">
+              현재 보정 {auto.applied ? formatOffsetSec(auto.warp.offset) : formatOffsetSec(lyricOffset.offset)}
+            </span>
+          </div>
+        )}
+        {anchorMsg && !anchorMode && (
+          <span role="status" className={`text-[12px] ${tones.muted}`} data-testid="anchor-msg">{anchorMsg}</span>
+        )}
+
       </div>
 
       <div className="px-6 pt-1 pb-24 max-w-3xl mx-auto w-full">
-        <div className="flex items-start justify-between gap-3 mb-1">
-          <h1 className={`text-[26px] font-semibold font-serif break-words min-w-0 ${tones.strong}`}>
-            {song.title}
-          </h1>
-          <div className="shrink-0 -mt-1 -mr-2">
-            <FavoriteButton
-              active={currentUser ? favoriteIds.has(song.id) : false}
-              onToggle={() => {
-                if (!currentUser) {
-                  notify("즐겨찾기는 로그인 후에 쓸 수 있어요.", "info");
-                  return;
-                }
-                toggleFavorite(song.id);
-              }}
-              colorClassName={tones.base}
-            />
-          </div>
-        </div>
-        <p className={`text-sm mb-6 break-words ${tones.muted}`}>{song.artist}</p>
-
         {song.youtubeVideoId ? (
           playbackError ? (
             <div
@@ -663,7 +684,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
           )
         ) : (
           <div
-            className={`aspect-video w-full max-w-2xl mx-auto rounded-lg mb-6 border flex items-center justify-center ${tones.panelBg} ${tones.panelBorder}`}
+            className={`w-full max-w-2xl mx-auto rounded-lg mb-6 border flex items-center justify-center py-4 lg:aspect-video ${tones.panelBg} ${tones.panelBorder}`}
           >
             <div className="flex flex-col items-center text-center px-6">
               <Video className={`h-6 w-6 mb-2 ${tones.muted}`} strokeWidth={1.5} />
