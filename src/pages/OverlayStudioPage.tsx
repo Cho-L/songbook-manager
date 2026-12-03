@@ -148,7 +148,7 @@ export function OverlayStudioPage() {
       const r = await adminOverlayConfigs.save(ownerId, kind, draft);
       setSaveInfo(r);
       setSavedJson(JSON.stringify(toStoredConfig(draft)));
-      notify(r.serverIssue === null ? "저장했어요. OBS 화면에 곧 반영돼요." : "이 브라우저에 저장했어요 (서버 저장은 안 됨).", r.serverIssue === null ? "success" : "info");
+      notify(r.serverIssue === null ? "서버에 저장했어요. 열린 OBS 소스는 보통 15초 안에 새 설정을 가져와요." : "이 브라우저에 저장했어요 (서버 저장은 안 됨).", r.serverIssue === null ? "success" : "info");
     } catch {
       notify("저장하지 못했어요. 잠시 후 다시 시도해주세요.", "error");
     } finally {
@@ -268,7 +268,7 @@ export function OverlayStudioPage() {
           </div>
           {saveInfo && (
             <div role="status" data-testid="studio-save-info" className="rounded-xl border px-3 py-2 text-[12px]" style={box}>
-              {saveInfo.serverIssue === null && "서버에 저장했어요. 다른 브라우저/기기의 OBS 에도 반영돼요."}
+              {saveInfo.serverIssue === null && "서버에 저장했어요. 열린 OBS 소스는 보통 15초 안에 새 설정을 가져와요."}
               {saveInfo.serverIssue === "missing_table" && "서버에 설정 저장 공간이 아직 없어요(마이그레이션 20261013 미적용). 이 브라우저에만 저장했어요. 다른 기기의 OBS 에는 '독립형 주소'를 쓰세요."}
               {saveInfo.serverIssue === "not_configured" && "이 환경은 서버 연결이 없어서 이 브라우저에만 저장했어요."}
               {saveInfo.serverIssue === "error" && `서버 저장에 실패해서 이 브라우저에만 저장했어요. ${saveInfo.message ?? ""}`}
