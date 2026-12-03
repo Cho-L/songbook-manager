@@ -42,6 +42,7 @@ import { useFavorites } from "../hooks/useFavorites";
 import { usePreferences } from "../hooks/usePreferences";
 import { usePlaylists } from "../hooks/usePlaylists";
 import { useBookDesign } from "../hooks/useBookDesign";
+import { getBookAppearance } from "../utils/bookAppearance";
 import { profileRepository } from "../services/profileRepository";
 import { playlistRepository } from "../services/playlistRepository";
 import { canManageBook } from "../utils/permissions";
@@ -421,7 +422,7 @@ export function HomePage({
           "--book-surface": design.surfaceColor,
           "--book-text": design.textColor,
           ...getChromeCssVars(design.backgroundColor),
-          backgroundColor: design.backgroundColor,
+          ...getBookAppearance(design),
           color: design.textColor,
         } as React.CSSProperties
       }

@@ -1,4 +1,6 @@
 export type BookDesignPreset = "default" | "light" | "dark" | "minimal" | "modern";
+export type BookBackdrop = "none" | "karaoke";
+export type BookFont = "default" | "clean" | "serif";
 export type SongDisplayMode = "list" | "card";
 
 export interface BookDesign {
@@ -7,6 +9,8 @@ export interface BookDesign {
   backgroundColor: string;
   surfaceColor: string;
   textColor: string;
+  backdrop: BookBackdrop;
+  font: BookFont;
   title: string | null; // null이면 "OO의 노래책" 기본값 사용
   description: string | null;
   songDisplay: SongDisplayMode;
@@ -18,6 +22,8 @@ export const DEFAULT_BOOK_DESIGN: BookDesign = {
   backgroundColor: "#14161F", // 기존 기본 배경
   surfaceColor: "#ffffff", // 카드 배경 - 항상 낮은 불투명도(surfaceOpacity)와 함께 사용
   textColor: "#f2f0ea",
+  backdrop: "none",
+  font: "default",
   title: null,
   description: null,
   songDisplay: "list",
@@ -66,3 +72,13 @@ export const BOOK_DESIGN_PRESETS: Record<BookDesignPreset, BookDesignPresetValue
     textColor: "#e8f6fa",
   },
 };
+
+/** Apply the lobby look as a starting point without changing the book's content or layout. */
+export const KARAOKE_BOOK_LOOK = {
+  accentColor: "#ab3b78",
+  backgroundColor: "#fbf4f5",
+  surfaceColor: "#8a4e75",
+  textColor: "#352134",
+  backdrop: "karaoke",
+  font: "clean",
+} satisfies Partial<BookDesign>;
