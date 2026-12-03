@@ -86,9 +86,9 @@ export const adminOverlayConfigs = {
 };
 
 /** OBS/공개 화면용: 저장된 설정을 읽는다. 없으면 null (호출한 쪽이 URL 설정/기본값으로 대체). 네트워크 실패는 throw → 호출한 쪽이 마지막 정상값 유지. */
-export async function fetchPublicOverlayConfig(book: string, kind: OverlayKind): Promise<{ config: StudioConfig | null; rev: number }> {
+export async function fetchPublicOverlayConfig(book: string, kind: OverlayKind, signal?: AbortSignal): Promise<{ config: StudioConfig | null; rev: number }> {
   if (!isSupabaseConfigured) return { config: readLocal(book, kind), rev: 0 };
-  const res = await fetch(`/api/overlay-config?book=${encodeURIComponent(book)}&kind=${kind}`);
+  const res = await fetch(`/api/overlay-config?book=${encodeURIComponent(book)}&kind=${kind}`, { signal });
   const data: unknown = await res.json().catch(() => null);
   if (!res.ok || !data || typeof data !== "object") throw new Error("overlay-config unavailable");
   const d = data as { config?: unknown; rev?: unknown };
