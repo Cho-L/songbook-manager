@@ -9,6 +9,8 @@ interface BookDesignRow {
   background_color: string;
   surface_color: string;
   text_color: string;
+  backdrop?: string;
+  font?: string;
   title: string | null;
   description: string | null;
   song_display: string;
@@ -21,6 +23,8 @@ function rowToDesign(row: BookDesignRow): BookDesign {
     backgroundColor: row.background_color,
     surfaceColor: row.surface_color,
     textColor: row.text_color,
+    backdrop: row.backdrop === "karaoke" ? "karaoke" : "none",
+    font: row.font === "clean" || row.font === "serif" ? row.font : "default",
     title: row.title,
     description: row.description,
     songDisplay: row.song_display as BookDesign["songDisplay"],
@@ -34,6 +38,8 @@ function designToRow(design: Partial<BookDesign>) {
   if (design.backgroundColor !== undefined) row.background_color = design.backgroundColor;
   if (design.surfaceColor !== undefined) row.surface_color = design.surfaceColor;
   if (design.textColor !== undefined) row.text_color = design.textColor;
+  if (design.backdrop !== undefined) row.backdrop = design.backdrop;
+  if (design.font !== undefined) row.font = design.font;
   if (design.title !== undefined) row.title = design.title;
   if (design.description !== undefined) row.description = design.description;
   if (design.songDisplay !== undefined) row.song_display = design.songDisplay;

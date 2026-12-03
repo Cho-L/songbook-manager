@@ -7,6 +7,7 @@ import { usePlaylistSongIds } from "../hooks/usePlaylists";
 import { useSongs } from "../hooks/useSongs";
 import { useAuth } from "../hooks/useAuth";
 import { useBookDesign } from "../hooks/useBookDesign";
+import { getBookAppearance } from "../utils/bookAppearance";
 import { canManageBook } from "../utils/permissions";
 import { getChromeCssVars } from "../utils/color";
 import { playlistRepository } from "../services/playlistRepository";
@@ -31,7 +32,7 @@ export function PlaylistDetailPage() {
     "--book-surface": design.surfaceColor,
     "--book-text": design.textColor,
     ...getChromeCssVars(design.backgroundColor),
-    backgroundColor: design.backgroundColor,
+    ...getBookAppearance(design),
     color: design.textColor,
   } as React.CSSProperties;
 

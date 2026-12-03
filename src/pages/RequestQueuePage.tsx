@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { ArrowDown, ArrowUp, Check, ChevronLeft, Copy, Play, RefreshCw, SkipForward, X } from "lucide-react";
 import { confirmAsync, notify } from "../components/ui/feedback";
 import { useBookDesign } from "../hooks/useBookDesign";
+import { getBookAppearance } from "../utils/bookAppearance";
 import { getChromeCssVars } from "../utils/color";
 import {
   RequestConflictError,
@@ -39,7 +40,7 @@ export function RequestQueuePage() {
     "--book-surface": design.surfaceColor,
     "--book-text": design.textColor,
     ...getChromeCssVars(design.backgroundColor),
-    backgroundColor: design.backgroundColor,
+    ...getBookAppearance(design),
     color: design.textColor,
   } as React.CSSProperties;
 

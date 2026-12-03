@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import { Send } from "lucide-react";
 import type { Song } from "../types/song";
 import { useBookDesign } from "../hooks/useBookDesign";
+import { getBookAppearance } from "../utils/bookAppearance";
 import { getChromeCssVars } from "../utils/color";
 import { searchSongs } from "../utils/search";
 import { useImeSafeInput } from "../hooks/useImeSafeInput";
@@ -62,7 +63,7 @@ export function SongRequestPage({ songs, loading }: Props) {
     "--book-surface": design.surfaceColor,
     "--book-text": design.textColor,
     ...getChromeCssVars(design.backgroundColor),
-    backgroundColor: design.backgroundColor,
+    ...getBookAppearance(design),
     color: design.textColor,
   } as React.CSSProperties;
 

@@ -13,6 +13,7 @@ import { useAuth } from "../hooks/useAuth";
 import { useFavorites } from "../hooks/useFavorites";
 import { usePlaylists } from "../hooks/usePlaylists";
 import { useBookDesign } from "../hooks/useBookDesign";
+import { getBookAppearance } from "../utils/bookAppearance";
 import { playlistRepository } from "../services/playlistRepository";
 import { canManageBook } from "../utils/permissions";
 import { getChromeCssVars, isLightBackground } from "../utils/color";
@@ -50,7 +51,7 @@ export function SongDetailPage({ songs, onRemove, onUpdate }: SongDetailPageProp
     "--book-surface": design.surfaceColor,
     "--book-text": design.textColor,
     ...getChromeCssVars(design.backgroundColor),
-    backgroundColor: design.backgroundColor,
+    ...getBookAppearance(design),
     color: design.textColor,
   } as React.CSSProperties;
 

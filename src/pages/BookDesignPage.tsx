@@ -2,10 +2,11 @@ import { useNavigate, useParams } from "react-router-dom";
 import { ChevronLeft } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { useBookDesign } from "../hooks/useBookDesign";
+import { getBookAppearance } from "../utils/bookAppearance";
 import { canManageBook } from "../utils/permissions";
 import { getChromeCssVars } from "../utils/color";
-import { BOOK_DESIGN_PRESETS } from "../types/bookDesign";
-import type { BookDesignPreset, SongDisplayMode } from "../types/bookDesign";
+import { BOOK_DESIGN_PRESETS, KARAOKE_BOOK_LOOK } from "../types/bookDesign";
+import type { BookBackdrop, BookDesignPreset, BookFont, SongDisplayMode } from "../types/bookDesign";
 import { SongListItem } from "../components/song/SongListItem";
 import type { Song } from "../types/song";
 
@@ -48,7 +49,7 @@ export function BookDesignPage() {
   const { ownerId } = useParams();
   const navigate = useNavigate();
   const { profile: currentUser } = useAuth();
-  const { design, error, update } = useBookDesign(ownerId);
+  const { design, loading, error, update } = useBookDesign(ownerId);
 
   if (!canManageBook(currentUser, ownerId)) {
     return (
@@ -107,6 +108,34 @@ export function BookDesignPage() {
               자유롭게 다시 조정할 수 있어요.
             </p>
           </div>
+
+          <fieldset disabled={loading} className="rounded-xl border border-white/10 bg-white/[0.04] p-4 disabled:opacity-60">
+            <legend className="px-1 text-sm font-semibold">배경과 글꼴</legend>
+            <button type="button"
+              className="mb-3 min-h-[44px] rounded-lg border border-fuchsia-300/30 bg-fuchsia-300/10 px-3 text-sm font-semibold text-fuchsia-100"
+              onClick={() => void update(KARAOKE_BOOK_LOOK)}>
+              코인노래방 스타일 적용
+            </button>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="text-sm">
+                배경 이미지
+                <select className={`${selectCls} mt-1`} value={design.backdrop}
+                  onChange={(e) => void update({ backdrop: e.target.value as BookBackdrop })}>
+                  <option value="none" className="bg-[#14161F]">없음</option>
+                  <option value="karaoke" className="bg-[#14161F]">코인노래방 로비</option>
+                </select>
+              </label>
+              <label className="text-sm">
+                노래책 글꼴
+                <select className={`${selectCls} mt-1`} value={design.font}
+                  onChange={(e) => void update({ font: e.target.value as BookFont })}>
+                  <option value="default" className="bg-[#14161F]">기본</option>
+                  <option value="clean" className="bg-[#14161F]">깔끔한 고딕</option>
+                  <option value="serif" className="bg-[#14161F]">차분한 명조</option>
+                </select>
+              </label>
+            </div>
+          </fieldset>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>
@@ -192,7 +221,7 @@ export function BookDesignPage() {
             className="rounded-2xl border overflow-hidden p-4"
             style={
               {
-                backgroundColor: design.backgroundColor,
+                ...getBookAppearance(design),
                 borderColor: "rgba(255,255,255,0.1)",
                 "--book-accent": design.accentColor,
                 "--book-background": design.backgroundColor,

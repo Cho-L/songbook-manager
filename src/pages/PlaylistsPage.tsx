@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Plus, Trash2, ListMusic } from "lucide-react
 import { usePlaylists } from "../hooks/usePlaylists";
 import { useAuth } from "../hooks/useAuth";
 import { useBookDesign } from "../hooks/useBookDesign";
+import { getBookAppearance } from "../utils/bookAppearance";
 import { canManageBook } from "../utils/permissions";
 import { getChromeCssVars } from "../utils/color";
 import { EmptyNotice } from "../components/song/EmptyState";
@@ -23,7 +24,7 @@ export function PlaylistsPage() {
     "--book-surface": design.surfaceColor,
     "--book-text": design.textColor,
     ...getChromeCssVars(design.backgroundColor),
-    backgroundColor: design.backgroundColor,
+    ...getBookAppearance(design),
     color: design.textColor,
   } as React.CSSProperties;
 

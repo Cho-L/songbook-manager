@@ -12,7 +12,7 @@ body {
 }
 
 .font-serif {
-  font-family: Georgia, "Noto Serif KR", serif;
+  font-family: var(--book-heading-font, Georgia, "Noto Serif KR", serif);
 }
 
 /* book-chrome 색상 체계를 쓰는 입력창의 placeholder 색 — 인라인 style로는
