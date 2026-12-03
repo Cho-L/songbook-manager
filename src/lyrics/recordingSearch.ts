@@ -1,13 +1,17 @@
 import { searchRankedDetailed, type ResolveInput } from "./pipeline";
 import { describeLyricsError, isAbort } from "./errors";
+import { lyricsVersionsMatch } from "./versions";
 import type { LyricsProvider, LyricsRequestObserver, RecordingLyricsResult, ScoredCandidate } from "./types";
 
 /** Preserve empty/error/incomplete states instead of turning every failure into []. */
-export async function searchRecordingLyrics(input: ResolveInput, provider: LyricsProvider, observe?: LyricsRequestObserver): Promise<{
+export async function searchRecordingLyrics(input: ResolveInput, provider: LyricsProvider, observe?: LyricsRequestObserver,
+  options: { signal?: AbortSignal; originalTitle?: string } = {}): Promise<{
   result: RecordingLyricsResult; candidates: ScoredCandidate[];
 }> {
   try {
-    const { candidates, diagnostics } = await searchRankedDetailed(input, provider, { observe });
+    const { candidates: ranked, diagnostics } = await searchRankedDetailed(input, provider, { observe, signal: options.signal });
+    const { originalTitle } = options;
+    const candidates = originalTitle ? ranked.filter((candidate) => lyricsVersionsMatch(originalTitle, candidate.title)) : ranked;
     const ids = candidates.map((c) => c.id);
     const incomplete = diagnostics.failures > 0 || diagnostics.budgetExhausted;
     return { candidates, result: {

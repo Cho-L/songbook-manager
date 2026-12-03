@@ -222,3 +222,18 @@ test("an exact annotated Japanese title with shared artist credit requires expli
   const translated = await resolveLyricsDetailed({ ...song, title: song.title + " 한국어ver" }, provider);
   assert.equal(translated.entry.options?.some((candidate) => candidate.id === chosen.id) ?? false, false);
 });
+
+test("manual lookup uses the entered spelling and preserves the original version gate", async () => {
+  const queries: string[][] = [];
+  const provider = new LrclibProvider("https://lyrics.invalid", async (url) => {
+    const request = new URL(String(url));
+    queries.push([request.searchParams.get("track_name") ?? "", request.searchParams.get("artist_name") ?? ""]);
+    return Response.json([{ ...original, trackName: "心做し", artistName: "蝶々P feat. GUMI" }]);
+  });
+  const input = { songId: "manual", title: "心做し", artist: "蝶々P feat. GUMI", ownLyrics: "" };
+  const normal = await searchRecordingLyrics(input, provider, undefined, { originalTitle: "마음짓기(心做し)" });
+  assert.deepEqual(queries[0], [input.title, input.artist]);
+  assert.equal(normal.result.ids.length, 1);
+  const translated = await searchRecordingLyrics(input, provider, undefined, { originalTitle: "마음짓기(心做し) 한국어ver" });
+  assert.deepEqual(translated.result.ids, []);
+});

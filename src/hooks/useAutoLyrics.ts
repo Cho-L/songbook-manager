@@ -152,6 +152,8 @@ export function useAutoLyrics(rawSong: Song | undefined, hookOpts: AutoLyricsOpt
   const [enabled, setEnabled] = useState(isAutoLyricsEnabled());
   const reqRef = useRef(0);
   const controller = useRef<AbortController | null>(null);
+  const recordingController = useRef<AbortController | null>(null);
+  const manualCandidates = useRef(new Set<string>());
 
   const rawLyrics = rawSong?.lyrics ?? "";
   // 발음/번역 보조 줄은 가사 줄 정렬·캐시 키에서 제외한다 (원문 기준)
@@ -195,7 +197,7 @@ export function useAutoLyrics(rawSong: Song | undefined, hookOpts: AutoLyricsOpt
         writeEntry(result);
         setEntry(result);
         // 사용자가 직접 확인한 후보면 아티스트 표기(예: 아이유 ↔ IU)를 별칭으로 기억해 다음 검색부터 바로 맞춘다
-        if (opts.candidateId && result.candidate && !found.some((c) => c.id === opts.candidateId && c.confirmationOnly)) learnArtistAliases(artist, result.candidate.artist);
+        if (opts.candidateId && result.candidate && !manualCandidates.current.has(opts.candidateId) && !found.some((c) => c.id === opts.candidateId && c.confirmationOnly)) learnArtistAliases(artist, result.candidate.artist);
       } catch (e) {
         if (id !== reqRef.current || isAbort(e)) return;
         setError(describeLyricsError(e)); // 일시적 실패는 캐시하지 않는다 (오류 종류별 문구)
@@ -209,6 +211,7 @@ export function useAutoLyrics(rawSong: Song | undefined, hookOpts: AutoLyricsOpt
   useEffect(() => () => {
     ++reqRef.current;
     controller.current?.abort();
+    recordingController.current?.abort();
   }, [songId, title, artist, ownLyrics, ownSynced, enabled]);
 
   // 곡이 바뀌면: 캐시 확인 → 없거나 무효면 검색
@@ -220,6 +223,8 @@ export function useAutoLyrics(rawSong: Song | undefined, hookOpts: AutoLyricsOpt
     setDiagnostics([]);
     setDiagnosticStopReason(undefined);
     poolRef.current = [];
+    manualCandidates.current.clear();
+    setListing(false);
     setPool([]);
     setApplyMsg(null);
     if (!songId || ownSynced) {
@@ -284,27 +289,38 @@ export function useAutoLyrics(rawSong: Song | undefined, hookOpts: AutoLyricsOpt
    * 후보 id와 완료/빈 결과/미완료/실패 상태를 함께 돌려줘 오류를 가사 없음으로 표시하지 않는다.
    */
   const searchForRecording = useCallback(
-    async (rec: { title: string; altTitles: string[]; artist: string; artistAliases: string[]; referenceDuration?: number }): Promise<RecordingLyricsResult> => {
-      if (!songId) return { status: "failed", ids: [], message: "검색할 곡이 없어요" };
+    async (rec: { title: string; altTitles?: string[]; artist: string; artistAliases?: string[]; referenceDuration?: number },
+      manual = false): Promise<RecordingLyricsResult> => {
+      if (!songId || !rec.title.trim()) return { status: "failed", ids: [], message: "검색할 곡 제목을 입력해 주세요" };
+      recordingController.current?.abort();
+      const active = new AbortController();
+      recordingController.current = active;
       setListing(true);
-      setError(null);
+      if (!manual) setError(null);
       try {
         const { candidates: ranked, result } = await searchRecordingLyrics(
-          { songId, title: rec.title, artist: rec.artist, ownLyrics, titleAliases: rec.altTitles, artistAliases: rec.artistAliases, referenceDuration: rec.referenceDuration },
-          provider, beginDiagnostics()
+          { songId, title: rec.title.trim(), artist: rec.artist.trim(), ownLyrics, titleAliases: rec.altTitles, artistAliases: rec.artistAliases, referenceDuration: rec.referenceDuration },
+          provider, beginDiagnostics(), { signal: active.signal, originalTitle: manual ? title : undefined }
         );
-        poolRef.current = ranked;
-        setPool(ranked);
-        if (result.status === "failed") setError(result.message ?? "가사 검색에 실패했어요");
+        if (active.signal.aborted) return { status: "failed", ids: [], message: "검색을 취소했어요" };
+        if (manual) {
+          for (const id of result.ids) manualCandidates.current.add(id);
+          const ids = new Set(result.ids);
+          poolRef.current = [...poolRef.current.filter((candidate) => !ids.has(candidate.id)), ...ranked];
+        } else {
+          poolRef.current = ranked;
+        }
+        setPool(poolRef.current);
+        if (!manual && result.status === "failed") setError(result.message ?? "가사 검색에 실패했어요");
         return result;
       } catch (e) {
-        if (!isAbort(e)) setError(describeLyricsError(e));
+        if (!manual && !isAbort(e) && !active.signal.aborted) setError(describeLyricsError(e));
         return { status: "failed", ids: [], message: isAbort(e) ? "검색을 취소했어요" : describeLyricsError(e) };
       } finally {
-        setListing(false);
+        if (recordingController.current === active && !active.signal.aborted) setListing(false);
       }
     },
-    [songId, ownLyrics, beginDiagnostics]
+    [songId, title, ownLyrics, beginDiagnostics]
   );
 
   const previewOf = useCallback(

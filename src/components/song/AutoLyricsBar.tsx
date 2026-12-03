@@ -4,6 +4,7 @@ import type { useAutoLyrics } from "../../hooks/useAutoLyrics";
 import { describeStatus } from "../../hooks/useAutoLyrics";
 import { setAutoLyricsEnabled } from "../../lyrics/cache";
 import { LyricsCandidatePanel } from "./LyricsCandidatePanel";
+import { ManualLyricsSearch } from "./ManualLyricsSearch";
 import { ArtistSongBrowser } from "./ArtistSongBrowser";
 import { LyricsSearchDiagnostics } from "./LyricsSearchDiagnostics";
 import { PronunciationPanel } from "./PronunciationPanel";
@@ -79,6 +80,10 @@ export function AutoLyricsBar({ auto, currentTime, mrDuration, showManage }: Aut
         <LyricsCandidatePanel auto={auto} mrDuration={mrDuration} ids={auto.entry.options.map((o) => o.id)} />
       )}
       {showMore && status.kind !== "needs-choice" && <LyricsCandidatePanel auto={auto} mrDuration={mrDuration} />}
+
+      {auto.rawSong && status.kind !== "off" && (
+        <ManualLyricsSearch key={`manual-${auto.rawSong.id}`} auto={auto} mrDuration={mrDuration} />
+      )}
 
       {(showMore || status.kind === "needs-choice" || status.kind === "not-found") && !auto.ownSynced && <ArtistSongBrowser key={auto.rawSong?.id} auto={auto} mrDuration={mrDuration} />}
 
