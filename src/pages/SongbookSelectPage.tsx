@@ -8,7 +8,7 @@ import { bookDesignRepository } from "../services/bookDesignRepository";
 import { useAuth } from "../hooks/useAuth";
 import { isSuperAdmin } from "../utils/permissions";
 import { SortSelect } from "../components/layout/SortSelect";
-import { EmptyNotice, EmptyActionButton } from "../components/song/EmptyState";
+import "./SongbookSelectPage.css";
 
 interface BookCardData {
   profile: Profile;
@@ -118,33 +118,33 @@ export function SongbookSelectPage() {
   }, [books, query, sortBy]);
 
   return (
-    <div className="min-h-screen bg-[#0b0c12]">
-      <div className="max-w-md lg:max-w-6xl mx-auto px-5 lg:px-8 pt-6 pb-14">
+    <div className="karaoke-lobby min-h-screen">
+      <div className="mx-auto max-w-6xl px-4 pt-4 pb-14 sm:px-6 lg:px-8">
         {/* 앱 헤더: 브랜드 + 로그인/계정 */}
-        <div className="flex items-center justify-between gap-3 pb-5 lg:pb-6 border-b border-white/[0.06]">
+        <header className="flex items-center justify-between gap-3 pb-4 sm:pb-5">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="h-7 w-7 shrink-0 rounded-lg bg-amber-400/10 flex items-center justify-center" aria-hidden="true">
-              <Music2 className="h-3.5 w-3.5 text-amber-400" />
+            <span className="h-9 w-9 shrink-0 rounded-xl bg-[#f0dce5] flex items-center justify-center" aria-hidden="true">
+              <Music2 className="h-[17px] w-[17px] text-[#843c69]" />
             </span>
-            <span className="text-[14px] font-semibold text-white/80 tracking-tight truncate">Songbook Manager</span>
+            <span className="text-[14px] font-bold text-[#352134] tracking-tight truncate">Songbook Manager</span>
           </div>
           {currentUser ? (
             <div className="flex items-center gap-2 sm:gap-3 shrink-0">
               {isSuperAdmin(currentUser) && (
                 <button
                   onClick={() => navigate("/admin")}
-                  className="flex items-center gap-1.5 text-[13px] text-amber-300 hover:text-amber-200 transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-400/50 rounded-full px-1"
+                  className="flex items-center gap-1.5 text-[13px] text-[#73375e] hover:text-[#51253e] transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-400/50 rounded-full px-1"
                 >
                   <ShieldCheck className="h-3.5 w-3.5" /> <span className="hidden sm:inline">관리자 페이지</span>
                   <span className="sm:hidden">관리자</span>
                 </button>
               )}
-              <span className="hidden sm:inline text-[13px] text-white/40 truncate max-w-[10rem]">
+              <span className="hidden sm:inline text-[13px] text-[#765c6d] truncate max-w-[10rem]">
                 {currentUser.name}님
               </span>
               <button
                 onClick={() => logout()}
-                className="flex items-center gap-1.5 text-[13px] text-white/55 hover:text-white/80 px-3 py-1.5 rounded-full border border-white/10 bg-white/[0.03] transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-400/50"
+                className="flex items-center gap-1.5 text-[13px] text-[#59334f] hover:text-[#331729] px-3 min-h-[44px] rounded-full border border-[#dfcbd7] bg-white/70 transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-400/50"
               >
                 <LogOut className="h-3.5 w-3.5" /> 로그아웃
               </button>
@@ -152,109 +152,100 @@ export function SongbookSelectPage() {
           ) : (
             <button
               onClick={() => navigate("/admin/login")}
-              className="shrink-0 flex items-center gap-1.5 text-[13px] font-medium px-3.5 py-1.5 rounded-full border transition-[filter,border-color] duration-150 hover:brightness-110 active:brightness-95 focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-400/50"
-              style={{
-                color: "#fbbf24",
-                borderColor: "rgba(251,191,36,0.4)",
-                backgroundColor: "rgba(251,191,36,0.08)",
-              }}
+              className="lobby-action shrink-0 inline-flex items-center gap-1.5 rounded-full px-4 min-h-[44px] text-sm font-semibold"
             >
               <LogIn className="h-3.5 w-3.5" /> 로그인
             </button>
           )}
-        </div>
+        </header>
 
-        {/* 페이지 제목 */}
-        <div className="max-w-xl pt-8 lg:pt-10">
-          <p className="text-[11px] tracking-[0.2em] text-amber-400/80 uppercase">
-            Personal Music Library
-          </p>
-          <h1 className="text-3xl lg:text-4xl font-semibold font-serif mt-2 text-white">
-            MY SONGBOOK
+        <section className="lobby-hero flex flex-col justify-end gap-3 p-6 sm:p-10 lg:p-12" aria-labelledby="lobby-title">
+          <h1 id="lobby-title" className="text-[clamp(2rem,6vw,4.25rem)] font-extrabold leading-[1.12] tracking-[-0.055em] text-[#fff8f2]">
+            오늘은 무슨 노래?
           </h1>
-          <p className="text-white/45 text-[14px] lg:text-[15px] mt-2 leading-relaxed">
-            나만의 노래를 모으고, 부르고, 기록하세요.
+          <p className="max-w-sm text-sm leading-relaxed text-[#f8e3eb] sm:text-base">
+            노래책을 열고 부르고 싶은 곡을 골라보세요.
           </p>
-          {!loading && !error && books.length > 0 && (
-            <p className="text-white/30 text-[12.5px] mt-4">노래책 {books.length}개</p>
-          )}
-        </div>
+        </section>
 
-        {loading && <p className="text-white/40 text-sm mt-10">불러오는 중...</p>}
-        {error && <p className="text-red-400 text-sm mt-10">{error}</p>}
+        <section className="mt-7 sm:mt-9" aria-labelledby="lobby-books">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h2 id="lobby-books" className="text-xl font-bold tracking-tight sm:text-2xl">노래책</h2>
+            {!loading && !error && books.length > 0 && (
+              <p className="text-sm text-[#6e5468]">{books.length}개</p>
+            )}
+          </div>
+          {loading && <p role="status" className="mt-5 text-sm text-[#6e5468]">불러오는 중...</p>}
+          {error && <p role="alert" className="mt-5 text-sm text-[#9e2c50]">{error}</p>}
 
-        {/* 검색 + 정렬 — 노래책이 여러 개일 때만 노출 */}
-        {!loading && !error && books.length > 1 && (
-          <div className="mt-6 flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3">
-            <div className="relative flex-1 sm:max-w-xs">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-white/30" />
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="노래책 검색"
-                className="w-full rounded-lg bg-white/[0.05] border border-white/10 pl-8 pr-3 py-2 text-[13px] text-white/80 placeholder-white/30 outline-none transition-colors focus:border-amber-400/60"
-              />
+          {!loading && !error && books.length > 1 && (
+            <div className="lobby-controls mt-4 flex flex-wrap items-center gap-2.5">
+              <div className="relative min-w-[10rem] grow sm:max-w-xs">
+                <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#845976]" />
+                <input
+                  type="search"
+                  aria-label="노래책 검색"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="노래책 검색"
+                  className="min-h-[44px] w-full rounded-xl border border-[#dfcbd7] bg-white pl-9 pr-3 text-base text-[#352134] placeholder:text-[#7a6074] sm:text-sm"
+                />
+              </div>
+              <SortSelect value={sortBy} onChange={setSortBy} options={BOOK_SORT_OPTIONS} ariaLabel="노래책 정렬 기준" />
             </div>
-            <SortSelect value={sortBy} onChange={setSortBy} options={BOOK_SORT_OPTIONS} ariaLabel="노래책 정렬 기준" />
-          </div>
-        )}
+          )}
 
-        {/* 노래책이 없을 때 */}
-        {!loading && !error && books.length === 0 && (
-          <EmptyNotice
-            className="py-20"
-            icon={<Music2 className="h-5 w-5" strokeWidth={1.5} />}
-            title="아직 등록된 노래책이 없어요"
-            description="관리자 계정이 만들어지면 노래책이 이곳에 표시돼요"
-            action={
-              !currentUser && <EmptyActionButton onClick={() => navigate("/admin/login")}>로그인</EmptyActionButton>
-            }
-          />
-        )}
+          {!loading && !error && visibleBooks.length === 0 && (
+            <div className="lobby-empty mt-5 p-6" role="status">
+              <p className="font-semibold">
+                {books.length ? `“${query}”에 맞는 노래책을 찾지 못했어요` : "아직 등록된 노래책이 없어요"}
+              </p>
+              {books.length > 0 ? (
+                <button type="button" onClick={() => setQuery("")} className="lobby-action mt-3 min-h-[44px] rounded-full px-4 text-sm font-semibold">
+                  검색 초기화
+                </button>
+              ) : !currentUser && (
+                <button type="button" onClick={() => navigate("/admin/login")} className="lobby-action mt-3 min-h-[44px] rounded-full px-4 text-sm font-semibold">
+                  로그인
+                </button>
+              )}
+            </div>
+          )}
 
-        {/* 검색 결과 없음 */}
-        {!loading && !error && books.length > 0 && visibleBooks.length === 0 && (
-          <EmptyNotice
-            icon={<Search className="h-5 w-5" strokeWidth={1.5} />}
-            title={`"${query}"에 맞는 노래책을 찾지 못했어요`}
-            description="노래책 이름을 다시 확인해보세요"
-            action={<EmptyActionButton onClick={() => setQuery("")}>검색 초기화</EmptyActionButton>}
-          />
-        )}
-
-        {/* 노래책 카드 그리드 */}
-        {!loading && !error && visibleBooks.length > 0 && (
-          <div className="mt-8 lg:mt-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {visibleBooks.map((book) => (
-              <button
-                key={book.profile.id}
-                onClick={() => navigate(`/books/${book.profile.id}`)}
-                className="group text-left rounded-2xl border border-white/[0.07] bg-white/[0.03] hover:bg-white/[0.045] hover:border-[color:color-mix(in_srgb,var(--book-accent,#fbbf24)_35%,transparent)] transition-colors duration-150 p-5 flex flex-col gap-5 min-h-[9.5rem] focus:outline-none focus-visible:border-[color:var(--book-accent,#fbbf24)]"
-                style={{ "--book-accent": book.accentColor } as React.CSSProperties}
-              >
-                <div className="flex items-center justify-between">
-                  <span
-                    className="h-10 w-10 rounded-full flex items-center justify-center"
-                    style={{ backgroundColor: `color-mix(in srgb, ${book.accentColor} 16%, transparent)` }}
-                  >
-                    <Music2 className="h-[18px] w-[18px]" style={{ color: book.accentColor }} />
-                  </span>
-                  <ChevronRight className="h-4 w-4 text-white/20 group-hover:text-white/60 transition-colors" />
-                </div>
-                <div className="min-w-0 flex-1 flex flex-col">
-                  <div className="text-[17px] font-semibold text-white truncate leading-snug">{displayName(book)}</div>
-                  {book.description && (
-                    <div className="text-[13px] text-white/50 truncate mt-1">{book.description}</div>
-                  )}
-                  <div className="text-[12px] text-white/35 mt-auto pt-3 tabular-nums">
-                    {book.songCount}곡
-                    {book.lastUpdatedAt && ` · 최근 수정 ${formatDate(book.lastUpdatedAt)}`}
+          {/* 노래책 카드 그리드 */}
+          {!loading && !error && visibleBooks.length > 0 && (
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+              {visibleBooks.map((book) => (
+                <button
+                  key={book.profile.id}
+                  onClick={() => navigate(`/books/${book.profile.id}`)}
+                  className="lobby-room group flex min-h-[9rem] min-w-0 flex-col gap-3 p-4 text-left sm:p-5"
+                  style={{ "--book-accent": book.accentColor } as React.CSSProperties}
+                >
+                  <div className="flex items-center justify-between">
+                    <span
+                      className="size-9 rounded-xl flex items-center justify-center"
+                      style={{ backgroundColor: `color-mix(in srgb, ${book.accentColor} 16%, transparent)` }}
+                    >
+                      <Music2 className="h-[18px] w-[18px]" style={{ color: book.accentColor }} />
+                    </span>
+                    <ChevronRight className="size-5 text-[#78536d] group-hover:text-[#552441] transition-colors" />
                   </div>
-                </div>
-              </button>
-            ))}
-          </div>
-        )}
+                  <div className="min-w-0 flex-1 flex flex-col">
+                    <div className="text-[17px] font-bold text-[#382237] break-words leading-snug">{displayName(book)}</div>
+                    {book.description && (
+                      <div className="text-[13px] text-[#674b60] line-clamp-2 mt-1">{book.description}</div>
+                    )}
+                    <div className="text-[12px] text-[#73596b] mt-auto pt-2 tabular-nums">
+                      {book.songCount}곡
+                      {book.lastUpdatedAt && ` · 최근 수정 ${formatDate(book.lastUpdatedAt)}`}
+                    </div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
       </div>
     </div>
   );

@@ -1,0 +1,85 @@
+.karaoke-lobby {
+  color: #352134;
+  font-family: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  background: radial-gradient(ellipse at 88% 4%, #f0ddf4 0, transparent 42%),
+    radial-gradient(ellipse at 8% 32%, #f7e4df 0, transparent 55%), #fbf4f5;
+}
+
+.lobby-hero {
+  min-height: clamp(15rem, 34vw, 23rem);
+  border-radius: clamp(1.25rem, 3vw, 2rem);
+  background: linear-gradient(90deg, #241327 0%, #30162bd9 28%, #341a3860 67%, #26142720 100%),
+    linear-gradient(0deg, #2310249c, transparent 68%),
+    url("/karaoke-lobby.webp") right 52% / cover no-repeat, #482a50;
+  box-shadow: 0 14px 35px #5b294a22, inset 0 0 0 1px #ffddf154;
+}
+
+.lobby-action {
+  color: #653153;
+  border: 1px solid #dfcbd7;
+  background: #fffafc;
+}
+
+.lobby-action:hover {
+  background: #f5e4ef;
+}
+
+.lobby-controls {
+  --book-chrome-surface: #fff;
+  --book-chrome-border: #dfcbd7;
+  --book-chrome-text: #59334f;
+  --book-background: #fff;
+  --book-text: #352134;
+  --book-accent: #98527c;
+}
+
+.lobby-controls select {
+  min-height: 44px;
+  border-radius: 0.75rem;
+}
+
+.lobby-room,
+.lobby-empty {
+  border: 1px solid #e8d4e0;
+  border-radius: 1.1rem;
+  background: #fffbfc;
+}
+
+.lobby-room {
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 5px 14px #5220440c;
+  transition: border-color 160ms, box-shadow 160ms;
+}
+
+.lobby-room::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: color-mix(in srgb, var(--book-accent, #ab5085) 55%, #cf80ac);
+}
+
+.lobby-room:hover {
+  border-color: #bf91ac;
+  box-shadow: 0 8px 20px #72445f24;
+}
+
+.karaoke-lobby :is(button, input, select):focus-visible {
+  outline: 2px solid #93366f;
+  outline-offset: 2px;
+}
+
+@media (max-width: 639px) {
+  .lobby-hero {
+    background-position: center, center, 65% center;
+    background-image: linear-gradient(0deg, #251228f2 1%, #30162b99 48%, #30162b22 100%),
+      linear-gradient(90deg, #311a3766, transparent 90%), url("/karaoke-lobby.webp");
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lobby-room {
+    transition: none;
+  }
+}
