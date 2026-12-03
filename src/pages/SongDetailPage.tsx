@@ -1,10 +1,10 @@
 import { useCallback } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { confirmAsync, notify } from "../components/ui/feedback";
 import { DifficultyDots } from "../components/song/DifficultyDots";
 import { useAutoLyrics } from "../hooks/useAutoLyrics";
 import { AutoLyricsBar } from "../components/song/AutoLyricsBar";
-import { ChevronLeft, Mic, Pencil, Trash2, ListPlus } from "lucide-react";
+import { ChevronLeft, Mic, Pencil, Trash2, ListPlus, Send } from "lucide-react";
 import type { Song, SongFormInput } from "../types/song";
 import { songToInput } from "../utils/songInput";
 import { FavoriteButton } from "../components/song/FavoriteButton";
@@ -200,6 +200,16 @@ export function SongDetailPage({ songs, onRemove, onUpdate }: SongDetailPageProp
           >
             <Mic className="size-[18px]" aria-hidden="true" /> 노래 부르기
           </button>
+
+          {ownerId === song.ownerId && (
+            <Link
+              to={{ pathname: `/books/${encodeURIComponent(song.ownerId)}/request`, search: new URLSearchParams({ song: song.id }).toString() }}
+              className="mt-3 flex min-h-11 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-medium hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+              style={{ backgroundColor: "var(--book-chrome-surface)", borderColor: "var(--book-chrome-border)", color: "var(--book-chrome-text)" }}
+            >
+              <Send className="size-4" aria-hidden="true" /> 이 곡 신청하기
+            </Link>
+          )}
 
           {song.youtubeVideoId && (
             <div className="mt-5 aspect-video rounded-lg overflow-hidden bg-black">
