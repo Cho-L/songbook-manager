@@ -288,7 +288,16 @@ function Lyrics({
     for (let i = Math.min(state.lines.length - 1, idx - 1); i >= 0; i--) if (state.lines[i].trim()) return i;
     return -1;
   })();
-  const pronRow = (text: string, size: string, opacity: number, testId: string): React.ReactNode =>
+  function displayPair(original: string, index: number) {
+    const pronunciation = original.trim() ? pronOf(index).trim() : "";
+    return settings.lyricsPronFirst && pronunciation
+      ? { main: pronunciation, secondary: original }
+      : { main: original, secondary: pronunciation };
+  }
+  const previous = displayPair(prev, prevIdx);
+  const active = displayPair(current, idx);
+  const upcoming = displayPair(next, nextIdx);
+  const secondaryRow = (text: string, size: string, opacity: number, testId: string): React.ReactNode =>
     text ? (
       <div data-testid={testId} style={{ ...rowClamp(2), fontSize: size, color: pal.sub, opacity, fontWeight: 400 }}>
         {text}
@@ -298,10 +307,10 @@ function Lyrics({
     <div data-testid="overlay-lyrics" style={{ display: "flex", flexDirection: "column", gap: "0.3em", width: "100%" }}>
       {showPrev && (
         <div data-testid="overlay-prev" style={{ ...rowClamp(2), fontSize: "0.95em", color: pal.sub, opacity: 0.5, fontWeight: 400 }}>
-          {prev}
+          {previous.main}
         </div>
       )}
-      {showPrev && pronRow(pronOf(prevIdx), "0.7em", 0.45, "overlay-prev-pron")}
+      {showPrev && secondaryRow(previous.secondary, "0.7em", 0.45, "overlay-prev-pron")}
       <div
         key={rowKey}
         data-testid="overlay-current"
@@ -314,15 +323,15 @@ function Lyrics({
           textShadow: accentGlow,
         }}
       >
-        {current || "\u00A0"}
+        {active.main || "\u00A0"}
       </div>
-      {pronRow(pronOf(idx), "0.62em", 0.9, "overlay-current-pron")}
+      {secondaryRow(active.secondary, "0.62em", 0.9, "overlay-current-pron")}
       {showNext && (
         <div data-testid="overlay-next" style={{ ...rowClamp(2), fontSize: "1em", color: pal.sub, opacity: 0.85, fontWeight: 400 }}>
-          {next || "\u00A0"}
+          {upcoming.main || "\u00A0"}
         </div>
       )}
-      {showNext && pronRow(pronOf(nextIdx), "0.7em", 0.6, "overlay-next-pron")}
+      {showNext && secondaryRow(upcoming.secondary, "0.7em", 0.6, "overlay-next-pron")}
     </div>
   );
 }

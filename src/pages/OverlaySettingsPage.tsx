@@ -64,7 +64,8 @@ const SAMPLE_STATE: LiveState = {
   bookId: "sample",
   mode: "concert",
   song: { id: "s3", title: "샘플 곡 제목", artist: "샘플 가수", key: "Bb", bpm: 87, difficulty: 3, requester: "샘플시청자" },
-  lines: ["첫 번째 가사가 여기에 표시돼요", "지금 부르는 가사가 가장 크게 보여요", "다음 가사는 조금 작게 보여요", "그 다음 가사"],
+  lines: ["夜空を見上げて", "きみの声が聞こえる", "風がそっと歌う", "その先へ"],
+  pron: ["요조라오 미아게테", "키미노 코에가 키코에루", "", "소노 사키에"],
   lineIndex: 1,
   synced: true,
   index: 2,
@@ -1021,6 +1022,9 @@ export function OverlaySettingsPage() {
               <div className="mt-2">
                 <Toggle label="현재 가사를 강조색으로" checked={settings.lyricAccent} onChange={(v) => update("lyricAccent", v)} />
                 <Toggle label="한글 발음 줄 (가사에 발음이 있을 때)" checked={settings.lyricsPron === "on"} onChange={(v) => update("lyricsPron", v ? "on" : "off")} />
+                {settings.lyricsPron === "on" && (
+                  <Toggle label="한글 발음 우선" checked={settings.lyricsPronFirst} onChange={(v) => update("lyricsPronFirst", v)} />
+                )}
               </div>
               <p className="text-[11.5px] mt-1.5" style={muted}>
                 곡이 바뀔 때는 화면이 잠깐 사라졌다 새 곡으로 나타나요 (애니메이션 &quot;부드럽게&quot;일 때).

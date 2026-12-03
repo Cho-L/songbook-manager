@@ -34,7 +34,8 @@ import type { PublicQueue } from "../utils/songRequest";
 const SAMPLE_LIVE: LiveState = {
   v: 1, bookId: "sample", mode: "concert",
   song: { id: "s3", title: "샘플 곡 제목 — 아주 길어서 줄바꿈이 필요한 한글 노래 제목 예시", artist: "샘플 가수", key: "Bb", bpm: 87, difficulty: 3, requester: "샘플시청자" },
-  lines: ["첫 번째 가사가 여기에 표시돼요", "지금 부르는 가사가 가장 크게 보여요", "다음 가사는 조금 작게 보여요", "그 다음 가사"],
+  lines: ["夜空を見上げて", "きみの声が聞こえる", "風がそっと歌う", "その先へ"],
+  pron: ["요조라오 미아게테", "키미노 코에가 키코에루", "", "소노 사키에"],
   lineIndex: 1, synced: true, index: 2, total: 8,
   queue: [
     { id: "s3", title: "샘플 곡 제목", artist: "샘플 가수" },
@@ -396,6 +397,9 @@ function OverlayControls({ kind, s, onChange, onPreset, field }: { kind: "song" 
           {kind === "song" && <Toggle label="다음 곡" checked={s.showNext} onChange={(v) => onChange({ showNext: v })} testId="o-next" />}
           {kind === "lyrics" && <Toggle label="현재 가사 강조색" checked={s.lyricAccent} onChange={(v) => onChange({ lyricAccent: v })} testId="o-lyricaccent" />}
           {kind === "lyrics" && <Toggle label="한글 발음 줄 (있을 때)" checked={s.lyricsPron === "on"} onChange={(v) => onChange({ lyricsPron: v ? "on" : "off" })} testId="o-lyricpron" />}
+          {kind === "lyrics" && s.lyricsPron === "on" && (
+            <Toggle label="한글 발음 우선" checked={s.lyricsPronFirst} onChange={(v) => onChange({ lyricsPronFirst: v })} testId="o-pron-first" />
+          )}
         </div>
         {kind === "lyrics" && (
           <div className="mt-2">
