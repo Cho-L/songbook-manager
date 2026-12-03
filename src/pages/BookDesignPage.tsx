@@ -53,27 +53,27 @@ export function BookDesignPage() {
 
   if (!canManageBook(currentUser, ownerId)) {
     return (
-      <div className="max-w-md mx-auto px-5 pt-10 text-center text-white/50 text-sm">
+      <div className="max-w-md mx-auto px-5 pt-10 text-center text-[#b7bccb] text-sm">
         이 노래책을 관리할 권한이 없어요.
       </div>
     );
   }
 
-  const labelCls = "text-xs text-white/45 mb-1.5 block";
+  const labelCls = "text-xs text-[#b7bccb] mb-1.5 block";
   const inputCls =
     "w-full rounded-lg bg-white/[0.06] border border-white/10 px-3 py-2.5 text-[14px] text-white outline-none focus:border-amber-400/50";
   const selectCls = inputCls;
 
   return (
-    <div className="max-w-md lg:max-w-5xl mx-auto min-h-screen px-5 lg:px-8 pt-8 pb-16">
+    <div className="settings-editor max-w-md lg:max-w-5xl mx-auto min-h-screen px-5 lg:px-8 pt-8 pb-16">
       <button
         onClick={() => navigate(`/books/${ownerId}`)}
-        className="flex items-center gap-1 py-1.5 text-[13px] text-white/40 hover:text-white/70"
+        className="flex items-center gap-1 py-1.5 text-[13px] text-[#b7bccb] hover:text-white/70"
       >
         <ChevronLeft className="h-4 w-4" /> 노래책으로
       </button>
       <h1 className="text-xl font-semibold font-serif mt-4">노래책 꾸미기</h1>
-      <p className="text-white/40 text-[13px] mt-1.5 max-w-xl">
+      <p className="text-[#b7bccb] text-[13px] mt-1.5 max-w-xl">
         여기서 바꾼 디자인은 이 노래책을 보는 모든 사람에게 똑같이 보여요 (SongMode
         개인 설정과는 별개예요).
       </p>
@@ -103,7 +103,7 @@ export function BookDesignPage() {
                 </option>
               ))}
             </select>
-            <p className="text-[11px] text-white/30 mt-1.5">
+            <p className="text-[11px] text-[#b7bccb] mt-1.5">
               프리셋을 고르면 아래 색상들이 한 번에 바뀌어요. 그 다음 색상은
               자유롭게 다시 조정할 수 있어요.
             </p>
@@ -216,7 +216,7 @@ export function BookDesignPage() {
 
         {/* 실시간 미리보기: 실제 HomePage와 동일한 SongListItem을 그대로 재사용 */}
         <div className="order-1 lg:order-2 mb-8 lg:mb-0 lg:sticky lg:top-8">
-          <p className="text-[11px] text-white/30 mb-2">미리보기</p>
+          <p className="text-[11px] text-[#b7bccb] mb-2">미리보기</p>
           <div
             className="rounded-2xl border overflow-hidden p-4"
             style={

@@ -6,7 +6,6 @@ import { confirmAsync, notify } from "../components/ui/feedback";
 import { useBookDesign } from "../hooks/useBookDesign";
 import { useAccountLiveKey } from "../hooks/useAccountLiveKey";
 import { broadcastRepository, type BroadcastProfile, type ProfileSource } from "../services/broadcastRepository";
-import { getChromeCssVars } from "../utils/color";
 import {
   clearLive,
   getLiveKey,
@@ -262,16 +261,6 @@ export function OverlaySettingsPage() {
   const previewRef = useRef<HTMLDivElement>(null);
   const [previewWidth, setPreviewWidth] = useState(640);
   const [previewHeight, setPreviewHeight] = useState(360);
-
-  const bookStyle = {
-    "--book-accent": design.accentColor,
-    "--book-background": design.backgroundColor,
-    "--book-surface": design.surfaceColor,
-    "--book-text": design.textColor,
-    ...getChromeCssVars(design.backgroundColor),
-    backgroundColor: design.backgroundColor,
-    color: design.textColor,
-  } as React.CSSProperties;
 
   // 강조색은 항상 노래책 Book Design의 accent를 따라간다 (저장하지 않음)
   const effective = useMemo<OverlaySettings>(() => {
@@ -646,7 +635,7 @@ export function OverlaySettingsPage() {
   const previewState = liveMatches ? live : SAMPLE_STATE;
 
   return (
-    <div className="book-focus max-w-md lg:max-w-5xl mx-auto pb-16 min-h-screen" style={bookStyle}>
+    <div className="settings-editor book-focus max-w-md lg:max-w-5xl mx-auto pb-16 min-h-screen">
       <div className="px-5 lg:px-8 pt-5">
         <button
           onClick={() => navigate(`/books/${ownerId}`)}

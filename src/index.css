@@ -64,3 +64,32 @@ body {
   height: 100%;
   display: block;
 }
+
+/* Settings controls use one readable palette. Only preview surfaces opt in to book/overlay colors. */
+.settings-editor {
+  color-scheme: dark;
+  background-color: #14161f;
+  color: #f2f0ea;
+  --book-accent: #fbbf24;
+  --book-background: #14161f;
+  --book-surface: #242936;
+  --book-text: #f2f0ea;
+  --book-chrome-text: #f2f0ea;
+  --book-chrome-muted: #b7bccb;
+  --book-chrome-border: #626a80;
+  --book-chrome-surface: #242936;
+}
+
+.settings-editor :is(select, input[type="text"], input[type="number"], input[type="color"], input:not([type]), textarea) {
+  border-color: #626a80;
+}
+
+.settings-editor select option {
+  background-color: #242936;
+  color: #f2f0ea;
+}
+
+.settings-editor :is(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid #fbbf24;
+  outline-offset: 2px;
+}

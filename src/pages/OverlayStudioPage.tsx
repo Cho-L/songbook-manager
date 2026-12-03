@@ -4,10 +4,8 @@ import { Check, ChevronLeft, Copy, ExternalLink, RotateCcw, Save } from "lucide-
 import { OverlayView } from "../components/overlay/OverlayView";
 import { QueueOverlayView } from "../components/overlay/QueueOverlayView";
 import { confirmAsync, notify } from "../components/ui/feedback";
-import { useBookDesign } from "../hooks/useBookDesign";
 import { adminOverlayConfigs, type SaveResult } from "../services/overlayConfigRepository";
 import { OVERLAY_PRESETS, OVERLAY_POSITIONS, presetDefaults, type OverlayPreset, type OverlaySettings } from "../types/overlay";
-import { getChromeCssVars } from "../utils/color";
 import type { LiveState } from "../utils/liveBroadcast";
 import { getLiveKey } from "../utils/liveBroadcast";
 import {
@@ -72,7 +70,7 @@ function Row({ label, children, hint }: { label: string; children: React.ReactNo
     <label className="block text-[12px]">
       <span className="block mb-1" style={{ color: "var(--book-chrome-muted, rgba(255,255,255,0.55))" }}>{label}</span>
       {children}
-      {hint && <span className="block mt-0.5 text-[11px] opacity-60">{hint}</span>}
+      {hint && <span className="block mt-0.5 text-[11px] text-[var(--book-chrome-muted)]">{hint}</span>}
     </label>
   );
 }
@@ -80,7 +78,6 @@ function Row({ label, children, hint }: { label: string; children: React.ReactNo
 export function OverlayStudioPage() {
   const { ownerId } = useParams();
   const navigate = useNavigate();
-  const { design } = useBookDesign(ownerId);
   const [kind, setKind] = useState<OverlayKind>("queue");
   const [draft, setDraft] = useState<StudioConfig>(() => defaultStudioConfig("queue"));
   const [savedJson, setSavedJson] = useState<string>("");
@@ -92,10 +89,6 @@ export function OverlayStudioPage() {
   const [panelW, setPanelW] = useState(560);
   const panelRef = useRef<HTMLDivElement>(null);
 
-  const style = {
-    "--book-accent": design.accentColor, "--book-background": design.backgroundColor, "--book-surface": design.surfaceColor, "--book-text": design.textColor,
-    ...getChromeCssVars(design.backgroundColor), backgroundColor: design.backgroundColor, color: design.textColor,
-  } as React.CSSProperties;
   const muted = { color: "var(--book-chrome-muted, rgba(255,255,255,0.55))" } as const;
   const box = { backgroundColor: "var(--book-chrome-surface, rgba(255,255,255,0.05))", borderColor: "var(--book-chrome-border, rgba(255,255,255,0.12))" } as const;
   const field = { ...box, color: "var(--book-text,#fff)" };
@@ -183,7 +176,7 @@ export function OverlayStudioPage() {
   const ov = draft.overlay;
 
   return (
-    <div className="book-focus max-w-md lg:max-w-6xl mx-auto pb-16 min-h-screen px-5 pt-5" style={style} data-testid="studio-page">
+    <div className="settings-editor book-focus max-w-md lg:max-w-6xl mx-auto pb-16 min-h-screen px-5 pt-5" data-testid="studio-page">
       <button type="button" onClick={() => navigate(-1)} className="inline-flex items-center gap-1 text-[13px] mb-3" style={muted}>
         <ChevronLeft className="h-4 w-4" /> 뒤로
       </button>
