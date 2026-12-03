@@ -1,23 +1,26 @@
-/** WCAG 상대 휘도 계산 (0=완전 검정, 1=완전 흰색) */
-function relativeLuminance(hex: string): number {
+const HEX_COLOR = /^#?(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+
+function hexChannels(hex: string): [number, number, number] {
   const clean = hex.replace("#", "");
   const full =
     clean.length === 3
       ? clean.split("").map((c) => c + c).join("")
       : clean;
-  const r = parseInt(full.slice(0, 2), 16) / 255;
-  const g = parseInt(full.slice(2, 4), 16) / 255;
-  const b = parseInt(full.slice(4, 6), 16) / 255;
-  const [rl, gl, bl] = [r, g, b].map((c) =>
-    c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)
-  );
+  return [0, 2, 4].map((start) => parseInt(full.slice(start, start + 2), 16)) as [number, number, number];
+}
+
+/** WCAG 상대 휘도 계산 (0=완전 검정, 1=완전 흰색) */
+function relativeLuminance(hex: string): number {
+  const [rl, gl, bl] = hexChannels(hex).map((channel) => {
+    const c = channel / 255;
+    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  });
   return 0.2126 * rl + 0.7152 * gl + 0.0722 * bl;
 }
 
 /** 일반 크기 글씨에 필요한 4.5:1 대비를 검사한다. */
 export function hasLowTextContrast(foreground: string, background: string): boolean {
-  const hex = /^#?(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
-  if (!hex.test(foreground) || !hex.test(background)) return false;
+  if (!HEX_COLOR.test(foreground) || !HEX_COLOR.test(background)) return false;
   const a = relativeLuminance(foreground);
   const b = relativeLuminance(background);
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) < 4.5;
@@ -92,15 +95,31 @@ export interface ChromeCssVars {
   "--book-chrome-muted": string;
   "--book-chrome-border": string;
   "--book-chrome-surface": string;
+  "--book-chrome-scheme": "light" | "dark";
+}
+
+function mixWithGray(background: string, gray: number, opacity: number): string {
+  return `#${hexChannels(background).map((channel) =>
+    Math.round(channel * (1 - opacity) + gray * opacity).toString(16).padStart(2, "0")
+  ).join("")}`;
 }
 
 export function getChromeCssVars(backgroundColor: string): ChromeCssVars {
-  const light = isLightBackground(backgroundColor);
-  const rgb = light ? "0,0,0" : "255,255,255";
+  const background = HEX_COLOR.test(backgroundColor) ? backgroundColor : "#14161f";
+  const luminance = relativeLuminance(background) + 0.05;
+  const light = luminance / 0.05 >= 1.05 / luminance;
+  const gray = light ? 0 : 255;
+  const text = light ? "#000000" : "#ffffff";
+  const muted = mixWithGray(background, gray, 0.76);
+  // Near the black/white crossover, a tint toward the text color can make the surface unreadable.
+  const tintedSurface = mixWithGray(background, gray, 0.05);
+  const surfaceGray = hasLowTextContrast(text, tintedSurface) ? 255 - gray : gray;
+  const surface = mixWithGray(background, surfaceGray, 0.05);
   return {
-    "--book-chrome-text": light ? "#000000" : "#ffffff",
-    "--book-chrome-muted": `rgba(${rgb},0.45)`,
-    "--book-chrome-border": `rgba(${rgb},0.12)`,
-    "--book-chrome-surface": `rgba(${rgb},0.05)`,
+    "--book-chrome-text": text,
+    "--book-chrome-muted": hasLowTextContrast(muted, background) || hasLowTextContrast(muted, surface) ? text : muted,
+    "--book-chrome-border": `rgba(${gray},${gray},${gray},0.12)`,
+    "--book-chrome-surface": `rgba(${surfaceGray},${surfaceGray},${surfaceGray},0.05)`,
+    "--book-chrome-scheme": light ? "light" : "dark",
   };
 }

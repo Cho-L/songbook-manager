@@ -24,7 +24,7 @@ export function Header({ title = "나의 노래책", description, totalCount, fa
           {description}
         </p>
       )}
-      <div className="flex gap-4 mt-1.5 text-[13px] opacity-60" style={{ color: "var(--book-text, #ffffff)" }}>
+      <div className="flex gap-4 mt-1.5 text-[13px]" style={{ color: "var(--book-chrome-muted, rgba(255,255,255,0.7))" }}>
         <span>전체 {totalCount}곡</span>
         <span className="flex items-center gap-1">
           <Star className="h-3 w-3" style={{ fill: "var(--book-accent, #fbbf24)", color: "var(--book-accent, #fbbf24)" }} />
