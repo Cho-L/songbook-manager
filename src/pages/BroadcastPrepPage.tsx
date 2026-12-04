@@ -2,15 +2,18 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, ListMusic, Mic, Monitor, Search, Send } from "lucide-react";
 import { OverlayView } from "../components/overlay/OverlayView";
+import { confirmAsync, notify } from "../components/ui/feedback";
 import { useImeSafeInput } from "../hooks/useImeSafeInput";
 import { adminOverlayConfigs } from "../services/overlayConfigRepository";
 import { playlistRepository } from "../services/playlistRepository";
 import { getAdminRequestRepository } from "../services/songRequestRepository";
 import type { Playlist } from "../types/playlist";
 import type { Song } from "../types/song";
+import { PROFILE_NAME_MAX } from "../types/overlay";
+import { broadcastPrepPreferencesKey, deleteBroadcastPrepPreset, readBroadcastPrepPreferences, rememberBroadcastPrepRehearsal, saveBroadcastPrepPreset, type BroadcastPrepPreset, type RecentRehearsal } from "../utils/broadcastPrepPreferences";
 import { toLiveSong, type LiveState } from "../utils/liveBroadcast";
 import { hasTimestamps, parseLyrics } from "../utils/lyrics";
-import { defaultStudioConfig, type StudioConfig } from "../utils/overlayStudio";
+import { defaultStudioConfig, toStoredConfig, type StudioConfig } from "../utils/overlayStudio";
 import { searchSongs } from "../utils/search";
 
 const SAMPLE_LINES = [
@@ -101,6 +104,10 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
   const [entries, setEntries] = useState<{ id: string; songIds: string[] | null } | null>(null);
   const [accepting, setAccepting] = useState<boolean | "error" | null>(null);
   const [overlay, setOverlay] = useState<StudioConfig | "error" | null | undefined>(undefined);
+  const [preferences, setPreferences] = useState(() => readBroadcastPrepPreferences(ownerId));
+  const [presetId, setPresetId] = useState("");
+  const [presetName, setPresetName] = useState("");
+  const activePreset = preferences.presets.find((item) => item.id === presetId);
   const bookSongs = useMemo(() => songs.filter((song) => song.ownerId === ownerId), [ownerId, songs]);
   const songsById = useMemo(() => new Map(bookSongs.map((song) => [song.id, song])), [bookSongs]);
   const currentPlaylist = playlists?.find((playlist) => playlist.id === playlistId);
@@ -121,6 +128,16 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
       () => { if (current) setOverlay("error"); },
     );
     return () => { current = false; };
+  }, [ownerId]);
+
+  useEffect(() => {
+    const syncPreferences = (event: StorageEvent) => {
+      if (event.key === broadcastPrepPreferencesKey(ownerId) || event.key === null) {
+        setPreferences(readBroadcastPrepPreferences(ownerId));
+      }
+    };
+    window.addEventListener("storage", syncPreferences);
+    return () => window.removeEventListener("storage", syncPreferences);
   }, [ownerId]);
 
   useEffect(() => {
@@ -157,12 +174,51 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
     : null;
   const matches = useMemo(() => searchSongs(bookSongs, query), [bookSongs, query]);
   const results = matches.slice(0, resultLimit);
-  const previewConfig = overlay && overlay !== "error" ? overlay : defaultStudioConfig("lyrics");
+  const previewConfig = activePreset?.config ?? (overlay && overlay !== "error" ? overlay : defaultStudioConfig("lyrics"));
+  const recentChoices = preferences.recent.flatMap((item) => {
+    const label = item.kind === "song" ? songsById.get(item.id)?.title : playlists?.find((playlist) => playlist.id === item.id)?.name;
+    return label ? [{ ...item, label }] : [];
+  });
+  const currentChoice: RecentRehearsal | null = mode === "playlist" && currentPlaylistId
+    ? { kind: "playlist", id: currentPlaylistId }
+    : selected ? { kind: "song", id: selected.id } : null;
 
   function chooseMode(next: "song" | "playlist") {
     if (next === mode) return;
     setMode(next);
     setParams({}, { replace: true });
+  }
+
+  function rememberRehearsal() {
+    if (!currentChoice) return;
+    try {
+      setPreferences(rememberBroadcastPrepRehearsal(ownerId, currentChoice));
+    } catch {
+      // History is optional and must not prevent opening the rehearsal.
+    }
+  }
+
+  function savePreset(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    try {
+      const next = saveBroadcastPrepPreset(ownerId, presetName, previewConfig);
+      setPreferences(next);
+      setPresetName("");
+      notify("가사 디자인을 이 브라우저에 저장했어요.", "success");
+    } catch (error) {
+      notify(error instanceof Error && error.name === "Error" ? error.message : "가사 디자인을 저장하지 못했어요.", "error");
+    }
+  }
+
+  async function removePreset(preset: BroadcastPrepPreset) {
+    const confirmed = await confirmAsync({ title: `“${preset.name}”을 삭제할까요?`, confirmLabel: "설정 삭제", tone: "danger" });
+    if (!confirmed) return;
+    try {
+      setPreferences(deleteBroadcastPrepPreset(ownerId, preset.id));
+      setPresetId("");
+    } catch {
+      notify("설정을 삭제하지 못했어요.", "error");
+    }
   }
 
   return (
@@ -179,11 +235,41 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
         <section className={`${panel} p-4 sm:p-5`} aria-labelledby="prep-preview">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <h2 id="prep-preview" className="text-lg font-semibold">가사 오버레이 미리보기</h2>
-            <span className="text-xs text-[#cebfe0]">
-              {overlay === undefined ? "설정 확인 중" : overlay === "error" ? "조회 실패 · 기본 디자인" : overlay ? "저장된 설정" : "기본 디자인"}
+            <span className="min-w-0 max-w-full text-xs text-[#cebfe0] [overflow-wrap:anywhere]">
+              {activePreset ? `미리보기 · ${activePreset.name}` : overlay === undefined ? "설정 확인 중" : overlay === "error" ? "조회 실패 · 기본 디자인" : overlay ? "저장된 설정" : "기본 디자인"}
             </span>
           </div>
           <PrepPreview song={previewSong} config={previewConfig} />
+          <details className="mt-4 border-t border-white/10 pt-1">
+            <summary className="min-h-11 cursor-pointer rounded-md py-3 text-sm font-semibold">저장한 가사 디자인</summary>
+            <p className="mb-3 text-xs leading-relaxed text-[#c5b7d6]">이 브라우저에 디자인을 저장하고, OBS Studio에서 확인한 뒤 적용할 수 있어요.</p>
+            {preferences.presets.length > 0 && (
+              <div className="mb-3 flex flex-wrap items-center gap-2">
+                <select aria-label="저장한 가사 디자인" value={activePreset?.id ?? ""} onChange={(event) => setPresetId(event.target.value)}
+                  className="min-h-11 min-w-0 flex-1 rounded-lg border border-white/15 bg-[#13101d] px-3 text-sm">
+                  <option value="">현재 OBS 디자인</option>
+                  {preferences.presets.map((preset) => <option key={preset.id} value={preset.id}>{preset.name}</option>)}
+                </select>
+                {activePreset && (
+                  <>
+                    <Link to={`${book}/overlay-studio`} state={{ broadcastPrepPreset: { ownerId, name: activePreset.name, config: toStoredConfig(activePreset.config) } }}
+                      className="inline-flex min-h-11 items-center rounded-lg border border-white/15 px-3 text-sm hover:bg-white/5">
+                      Studio에서 열기
+                    </Link>
+                    <button type="button" className="min-h-11 rounded-lg px-2 text-sm text-[#f7bfae] hover:bg-white/5" onClick={() => void removePreset(activePreset)}>삭제</button>
+                  </>
+                )}
+              </div>
+            )}
+            <form onSubmit={savePreset} className="flex flex-wrap gap-2">
+              <input aria-label="저장할 디자인 이름" value={presetName} onChange={(event) => setPresetName(event.target.value)} maxLength={PROFILE_NAME_MAX}
+                placeholder="예: 주말 노래 방송" className="min-h-11 min-w-0 flex-1 rounded-lg border border-white/15 bg-[#13101d] px-3 text-sm placeholder:text-[#b7accb]" />
+              <button type="submit" disabled={!presetName.trim() || (!activePreset && overlay === undefined)}
+                className="min-h-11 rounded-lg border border-white/15 px-3 text-sm hover:bg-white/5 disabled:opacity-50">
+                현재 미리보기 저장
+              </button>
+            </form>
+          </details>
         </section>
 
         <section className={`${panel} p-4 sm:p-5`} aria-labelledby="prep-songs">
@@ -254,9 +340,22 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
             </p>
           )}
           {rehearsalPath && (
-            <Link to={rehearsalPath} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#e2c7ff] px-4 text-sm font-semibold text-[#251536] hover:bg-[#eedcff]">
+            <Link to={rehearsalPath} onClick={rememberRehearsal} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#e2c7ff] px-4 text-sm font-semibold text-[#251536] hover:bg-[#eedcff]">
               리허설 시작 <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
+          )}
+          {!!recentChoices.length && (
+            <div className="mt-4 border-t border-white/10 pt-3">
+              <h3 className="text-xs font-medium text-[#c5b7d6]">최근 사용</h3>
+              <div className="mt-1 flex flex-wrap gap-1.5">
+                {recentChoices.map((item) => (
+                  <button key={`${item.kind}-${item.id}`} type="button" className="max-w-full min-h-9 truncate rounded-lg border border-white/10 px-2 text-xs hover:bg-white/5"
+                    onClick={() => { setMode(item.kind); setParams({ [item.kind]: item.id }, { replace: true }); }}>
+                    {item.kind === "playlist" ? "목록 · " : "곡 · "}{item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           )}
         </section>
 
