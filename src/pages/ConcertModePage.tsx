@@ -10,6 +10,7 @@ import { useWakeLock } from "../hooks/useWakeLock";
 import { usePreferences } from "../hooks/usePreferences";
 import { useBookDesign } from "../hooks/useBookDesign";
 import { getChromeCssVars } from "../utils/color";
+import { RehearsalFollowUpEditor } from "../components/song/RehearsalFollowUpEditor";
 import { ConcertRequestPanel } from "../components/song/ConcertRequestPanel";
 import { LinkifiedText } from "../components/song/LinkifiedText";
 import { useLivePublisher } from "../hooks/useLivePublisher";
@@ -121,7 +122,8 @@ export function ConcertModePage({ songs, loading }: ConcertModePageProps) {
     function handleKeyDown(e: KeyboardEvent) {
       const t = e.target as HTMLElement | null;
       const typing = !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
-      const plain = !typing && !e.ctrlKey && !e.metaKey && !e.altKey;
+      if (typing || e.isComposing) return;
+      const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
       if (e.key === "ArrowLeft") goPrev();
       else if (e.key === "ArrowRight") goNext();
       else if (plain && (e.key === "p" || e.key === "P")) goPrev();
@@ -329,6 +331,11 @@ export function ConcertModePage({ songs, loading }: ConcertModePageProps) {
           <p className="text-sm mt-0.5 mb-1 break-words" style={{ color: CHROME_MUTED }}>
             {song.artist}
           </p>
+          {rehearsal && ownerId && song.ownerId === ownerId && canManageBook(currentUser, ownerId) && (
+            <div className="mt-3">
+              <RehearsalFollowUpEditor key={`${ownerId}:${song.id}`} ownerId={ownerId} songId={song.id} backgroundColor={design.backgroundColor} />
+            </div>
+          )}
 
           {nextSong && (
             <p className="text-[12.5px] mb-4 break-words" style={{ color: CHROME_MUTED }}>

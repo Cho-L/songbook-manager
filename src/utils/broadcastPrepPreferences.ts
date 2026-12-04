@@ -2,6 +2,7 @@ import { cleanProfileName, PROFILE_NAME_MAX } from "../types/overlay";
 import { sanitizeStudioConfig, toStoredConfig, type StudioConfig } from "./overlayStudio";
 
 export const BROADCAST_PRESET_LIMIT = 8;
+export const REHEARSAL_NOTE_MAX = 160;
 const RECENT_LIMIT = 3;
 
 export interface BroadcastPrepPreset {
@@ -15,9 +16,15 @@ export interface RecentRehearsal {
   id: string;
 }
 
+export interface RehearsalFollowUp {
+  songId: string;
+  note: string;
+}
+
 export interface BroadcastPrepPreferences {
   presets: BroadcastPrepPreset[];
   recent: RecentRehearsal[];
+  followUps: RehearsalFollowUp[];
 }
 
 export function broadcastPrepPreferencesKey(ownerId: string): string {
@@ -25,7 +32,7 @@ export function broadcastPrepPreferencesKey(ownerId: string): string {
 }
 
 export function readBroadcastPrepPreferences(ownerId: string): BroadcastPrepPreferences {
-  const preferences: BroadcastPrepPreferences = { presets: [], recent: [] };
+  const preferences: BroadcastPrepPreferences = { presets: [], recent: [], followUps: [] };
   try {
     const raw = JSON.parse(localStorage.getItem(broadcastPrepPreferencesKey(ownerId)) ?? "{}");
     if (Array.isArray(raw?.presets)) {
@@ -41,6 +48,14 @@ export function readBroadcastPrepPreferences(ownerId: string): BroadcastPrepPref
         if ((item?.kind !== "song" && item?.kind !== "playlist") || typeof item.id !== "string"
           || !item.id || preferences.recent.some((saved) => saved.kind === item.kind && saved.id === item.id)) continue;
         preferences.recent.push({ kind: item.kind, id: item.id });
+      }
+    }
+    if (Array.isArray(raw?.followUps)) {
+      const songs = new Set<string>();
+      for (const item of raw.followUps) {
+        if (typeof item?.songId !== "string" || !item.songId || typeof item.note !== "string" || songs.has(item.songId)) continue;
+        songs.add(item.songId);
+        preferences.followUps.push({ songId: item.songId, note: item.note.trim().slice(0, REHEARSAL_NOTE_MAX) });
       }
     }
   } catch {
@@ -75,5 +90,19 @@ export function rememberBroadcastPrepRehearsal(ownerId: string, item: RecentRehe
   return update(ownerId, (preferences) => ({
     ...preferences,
     recent: [item, ...preferences.recent.filter((saved) => saved.kind !== item.kind || saved.id !== item.id)].slice(0, RECENT_LIMIT),
+  }));
+}
+
+export function saveRehearsalFollowUp(ownerId: string, songId: string, note: string) {
+  return update(ownerId, (preferences) => ({
+    ...preferences,
+    followUps: [{ songId, note: note.trim().slice(0, REHEARSAL_NOTE_MAX) }, ...preferences.followUps.filter((item) => item.songId !== songId)],
+  }));
+}
+
+export function removeRehearsalFollowUp(ownerId: string, songId: string) {
+  return update(ownerId, (preferences) => ({
+    ...preferences,
+    followUps: preferences.followUps.filter((item) => item.songId !== songId),
   }));
 }
