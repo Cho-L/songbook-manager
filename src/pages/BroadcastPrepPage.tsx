@@ -1,0 +1,303 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import { ArrowLeft, ArrowRight, ListMusic, Mic, Monitor, Search, Send } from "lucide-react";
+import { OverlayView } from "../components/overlay/OverlayView";
+import { useImeSafeInput } from "../hooks/useImeSafeInput";
+import { adminOverlayConfigs } from "../services/overlayConfigRepository";
+import { playlistRepository } from "../services/playlistRepository";
+import { getAdminRequestRepository } from "../services/songRequestRepository";
+import type { Playlist } from "../types/playlist";
+import type { Song } from "../types/song";
+import { toLiveSong, type LiveState } from "../utils/liveBroadcast";
+import { hasTimestamps, parseLyrics } from "../utils/lyrics";
+import { defaultStudioConfig, type StudioConfig } from "../utils/overlayStudio";
+import { searchSongs } from "../utils/search";
+
+const SAMPLE_LINES = [
+  { text: "夜空を見上げて", pron: "요조라오 미아게테" },
+  { text: "星の声を聴いて", pron: "호시노 코에오 키이테" },
+  { text: "風に歌をのせて", pron: "카제니 우타오 노세테" },
+];
+
+const panel = "rounded-2xl border border-white/10 bg-[#191626]";
+const RESULT_PAGE_SIZE = 6;
+
+function PrepPreview({ song, config }: { song?: Song; config: StudioConfig }) {
+  const canvas = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  useEffect(() => {
+    const element = canvas.current;
+    if (!element) return;
+    const update = () => setSize({ width: element.clientWidth, height: element.clientHeight });
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  const savedLines = parseLyrics(song?.lyrics).filter((line) => line.text.trim());
+  const lines = savedLines.length ? savedLines : SAMPLE_LINES;
+  const live: LiveState = {
+    v: 1, ts: 0, bookId: "preview", mode: "song",
+    song: song ? toLiveSong(song) : { id: "sample", title: "별이 내리는 밤", artist: "샘플 곡" },
+    lines: lines.map((line) => line.text),
+    pron: lines.map((line) => line.pron ?? ""),
+    lineIndex: Math.min(1, lines.length - 1), synced: true, index: 0, total: 1, queue: [],
+  };
+  const { w, h, padding, borderW, borderColor, radius } = config.box;
+  const scale = Math.min(size.width / w, size.height / h);
+  const inset = padding + borderW;
+
+  return (
+    <>
+      <div
+        ref={canvas}
+        className="relative isolate grid aspect-video w-full place-items-center overflow-hidden rounded-xl bg-[#21162c] bg-cover bg-center"
+        style={{ backgroundImage: "linear-gradient(180deg, #130f2040, #130f20b3), url('/karaoke-lobby.webp')" }}
+        aria-label={savedLines.length ? "선택한 곡의 가사 오버레이 미리보기" : "샘플 가사 오버레이 미리보기"}
+      >
+        {scale > 0 && (
+          <div className="relative" style={{ width: w * scale, height: h * scale }}>
+            <div className="absolute left-0 top-0 overflow-hidden" style={{
+              width: w, height: h, padding, borderRadius: radius, transform: `scale(${scale})`,
+              transformOrigin: "top left", border: borderW ? `${borderW}px solid ${borderColor}` : undefined,
+            }}>
+              <div className="relative h-full w-full">
+                <OverlayView state={live} status="waiting" settings={{ ...config.overlay, animation: false }}
+                  width={Math.max(1, w - 2 * inset)} height={Math.max(1, h - 2 * inset)} />
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+      <p className="mt-2 text-xs leading-relaxed text-[#b7accb]">
+        {savedLines.length ? "선택한 곡의 저장된 가사" : "샘플 가사"}로 보는 미리보기예요.
+      </p>
+    </>
+  );
+}
+
+interface Props {
+  songs: Song[];
+  loading: boolean;
+  error: string | null;
+}
+
+export function BroadcastPrepPage({ songs, loading, error }: Props) {
+  const { ownerId = "" } = useParams();
+  const book = `/books/${encodeURIComponent(ownerId)}`;
+  const [params, setParams] = useSearchParams();
+  const songId = params.get("song");
+  const playlistId = params.get("playlist");
+  const [mode, setMode] = useState<"song" | "playlist">(playlistId ? "playlist" : "song");
+  const [query, setQuery] = useState("");
+  const [resultLimit, setResultLimit] = useState(RESULT_PAGE_SIZE);
+  const search = useImeSafeInput(query, (value) => {
+    setQuery(value);
+    setResultLimit(RESULT_PAGE_SIZE);
+  });
+  const [playlists, setPlaylists] = useState<Playlist[] | null>(null);
+  const [playlistsFailed, setPlaylistsFailed] = useState(false);
+  const [entries, setEntries] = useState<{ id: string; songIds: string[] | null } | null>(null);
+  const [accepting, setAccepting] = useState<boolean | "error" | null>(null);
+  const [overlay, setOverlay] = useState<StudioConfig | "error" | null | undefined>(undefined);
+  const bookSongs = useMemo(() => songs.filter((song) => song.ownerId === ownerId), [ownerId, songs]);
+  const songsById = useMemo(() => new Map(bookSongs.map((song) => [song.id, song])), [bookSongs]);
+  const currentPlaylist = playlists?.find((playlist) => playlist.id === playlistId);
+  const currentPlaylistId = currentPlaylist?.id;
+
+  useEffect(() => {
+    let current = true;
+    void playlistRepository.listByOwner(ownerId).then(
+      (list) => { if (current) setPlaylists(list); },
+      () => { if (current) setPlaylistsFailed(true); },
+    );
+    void getAdminRequestRepository().getSettings(ownerId).then(
+      (settings) => { if (current) setAccepting(settings.accepting); },
+      () => { if (current) setAccepting("error"); },
+    );
+    void adminOverlayConfigs.load(ownerId, "lyrics").then(
+      (saved) => { if (current) setOverlay(saved.config); },
+      () => { if (current) setOverlay("error"); },
+    );
+    return () => { current = false; };
+  }, [ownerId]);
+
+  useEffect(() => {
+    if (!currentPlaylistId) return;
+    let current = true;
+    void playlistRepository.listSongEntries(currentPlaylistId).then(
+      (items) => { if (current) setEntries({ id: currentPlaylistId, songIds: items.map((item) => item.songId) }); },
+      () => { if (current) setEntries({ id: currentPlaylistId, songIds: null }); },
+    );
+    return () => { current = false; };
+  }, [currentPlaylistId]);
+
+  const selected = songId ? songsById.get(songId) : undefined;
+  const playlistEntries = entries && entries.id === currentPlaylistId ? entries.songIds : undefined;
+  const selectedSongs = mode === "song" ? (selected ? [selected] : []) : (playlistEntries ?? []).flatMap((id) => {
+    const song = songsById.get(id);
+    return song ? [song] : [];
+  });
+  const checks = selectedSongs.map((song) => {
+    const lines = parseLyrics(song.lyrics).filter((line) => line.text.trim());
+    const issues = [
+      ...(!song.youtubeVideoId ? ["MR 없음"] : []),
+      ...(!lines.length ? ["가사 없음"] : song.youtubeVideoId && !hasTimestamps(lines) ? ["가사 싱크 없음"] : []),
+    ];
+    return { song, issues, hasPronunciation: lines.some((line) => line.pron) };
+  });
+  const needsReview = checks.filter((entry) => entry.issues.length > 0);
+  const previewSong = selectedSongs[0];
+  const canRehearse = !loading && !error && Boolean(previewSong);
+  const rehearsalPath = canRehearse && previewSong
+    ? mode === "playlist" && currentPlaylistId
+      ? `${book}/playlists/${encodeURIComponent(currentPlaylistId)}/concert?rehearsal=1&${new URLSearchParams({ start: previewSong.id })}`
+      : `${book}/songs/${encodeURIComponent(previewSong.id)}/sing?rehearsal=1`
+    : null;
+  const matches = useMemo(() => searchSongs(bookSongs, query), [bookSongs, query]);
+  const results = matches.slice(0, resultLimit);
+  const previewConfig = overlay && overlay !== "error" ? overlay : defaultStudioConfig("lyrics");
+
+  function chooseMode(next: "song" | "playlist") {
+    if (next === mode) return;
+    setMode(next);
+    setParams({}, { replace: true });
+  }
+
+  return (
+    <main className="book-focus mx-auto min-h-screen max-w-6xl px-4 pb-16 pt-6 text-[#f5edf9] sm:px-8">
+      <Link to={book} className="mb-4 inline-flex min-h-10 items-center gap-2 rounded-md text-sm text-[#c5b7d6] hover:text-white">
+        <ArrowLeft className="size-4" aria-hidden="true" /> 노래책으로
+      </Link>
+      <header className="mb-7 border-b border-white/10 pb-5">
+        <h1 className="font-serif text-4xl tracking-tight sm:text-5xl">방송 준비</h1>
+        <p className="mt-2 text-sm leading-relaxed text-[#c5b7d6]">오늘 부를 곡을 점검하고, 송출 없이 리허설해 보세요.</p>
+      </header>
+
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+        <section className={`${panel} p-4 sm:p-5`} aria-labelledby="prep-preview">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <h2 id="prep-preview" className="text-lg font-semibold">가사 오버레이 미리보기</h2>
+            <span className="text-xs text-[#cebfe0]">
+              {overlay === undefined ? "설정 확인 중" : overlay === "error" ? "조회 실패 · 기본 디자인" : overlay ? "저장된 설정" : "기본 디자인"}
+            </span>
+          </div>
+          <PrepPreview song={previewSong} config={previewConfig} />
+        </section>
+
+        <section className={`${panel} p-4 sm:p-5`} aria-labelledby="prep-songs">
+          <h2 id="prep-songs" className="mb-3 text-lg font-semibold">오늘 부를 곡</h2>
+          <div className="grid grid-cols-2 gap-2" role="group" aria-label="리허설 방식">
+            {([{ id: "song", text: "한 곡으로 리허설", Icon: Mic }, { id: "playlist", text: "플레이리스트", Icon: ListMusic }] as const).map(({ id, text, Icon }) => (
+              <button key={id} type="button" aria-pressed={mode === id} onClick={() => chooseMode(id)}
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-white/10 px-2 text-xs font-medium text-[#ddd0eb] aria-pressed:border-[#c19bec] aria-pressed:bg-[#38264d] aria-pressed:text-white">
+                <Icon className="size-4 shrink-0" aria-hidden="true" /> {text}
+              </button>
+            ))}
+          </div>
+          {mode === "song" ? (
+            <>
+              <label className="relative mt-3 block">
+                <Search className="pointer-events-none absolute left-3 top-3.5 size-4 text-[#c5b7d6]" aria-hidden="true" />
+                <input type="search" aria-label="곡 제목이나 가수 검색" value={search.value} {...search.inputProps}
+                  className="min-h-11 w-full rounded-xl border border-white/15 bg-[#13101d] pl-9 pr-3 text-sm placeholder:text-[#b7accb]"
+                  placeholder="곡 제목이나 가수 검색" />
+              </label>
+              {!loading && !error && (
+                <ul className="mt-2 max-h-52 space-y-1 overflow-y-auto">
+                  {results.map((song) => (
+                    <li key={song.id}>
+                      <button type="button" aria-pressed={songId === song.id} onClick={() => setParams({ song: song.id }, { replace: true })}
+                        className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-white/5 aria-pressed:bg-[#38264d]">
+                        <span className="min-w-0 truncate">{song.title}</span>
+                        <span className="max-w-[40%] truncate text-xs text-[#c5b7d6]">{song.artist}</span>
+                      </button>
+                    </li>
+                  ))}
+                  {!results.length && <li className="px-2 py-3 text-sm text-[#c5b7d6]">{query ? "검색 결과가 없어요." : "노래책에 등록된 곡이 없어요."}</li>}
+                  {results.length < matches.length && (
+                    <li>
+                      <button type="button" onClick={() => setResultLimit((limit) => limit + RESULT_PAGE_SIZE)}
+                        className="min-h-11 w-full rounded-lg text-sm text-[#ddd0eb] hover:bg-white/5">
+                        더 보기 · {matches.length - results.length}곡
+                      </button>
+                    </li>
+                  )}
+                </ul>
+              )}
+            </>
+          ) : (
+            <div className="mt-3 text-sm text-[#c5b7d6]">
+              {playlistsFailed ? <p role="status">플레이리스트를 불러오지 못했어요.</p> : !playlists ? <p>플레이리스트를 불러오는 중…</p> : !playlists.length ? (
+                <p>저장된 플레이리스트가 없어요. <button type="button" className="min-h-10 underline underline-offset-4" onClick={() => chooseMode("song")}>한 곡 고르기</button></p>
+              ) : (
+                <label className="block">
+                  <span className="sr-only">공연할 플레이리스트</span>
+                  <select value={currentPlaylistId ?? ""} onChange={(event) => setParams(event.target.value ? { playlist: event.target.value } : {}, { replace: true })}
+                    className="min-h-11 w-full rounded-xl border border-white/15 bg-[#13101d] px-3 text-[#f5edf9]">
+                    <option value="">플레이리스트 선택</option>
+                    {playlists.map((playlist) => <option key={playlist.id} value={playlist.id}>{playlist.name}</option>)}
+                  </select>
+                </label>
+              )}
+              {currentPlaylistId && (playlistEntries === undefined ? <p className="mt-2">곡 순서를 불러오는 중…</p>
+                : playlistEntries === null ? <p className="mt-2" role="status">곡 순서를 불러오지 못했어요.</p>
+                : !loading && !selectedSongs.length ? <p className="mt-2">이 플레이리스트에 재생할 곡이 없어요.</p> : null)}
+            </div>
+          )}
+          {loading && <p className="mt-3 text-sm text-[#c5b7d6]">노래책을 불러오는 중…</p>}
+          {!loading && error && <p role="status" className="mt-3 text-sm text-[#f7bfae]">노래책을 불러오지 못했어요.</p>}
+          {canRehearse && previewSong && (
+            <p className="mt-4 break-words text-sm text-[#ddd0eb]">
+              {mode === "playlist" ? `${selectedSongs.length}곡 · 첫 곡 ` : ""}<strong>{previewSong.title}</strong>
+            </p>
+          )}
+          {rehearsalPath && (
+            <Link to={rehearsalPath} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#e2c7ff] px-4 text-sm font-semibold text-[#251536] hover:bg-[#eedcff]">
+              리허설 시작 <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          )}
+        </section>
+
+        <section className={`${panel} p-4 sm:p-5`} aria-labelledby="prep-checks">
+          <h2 id="prep-checks" className="text-lg font-semibold">곡 점검</h2>
+          {!checks.length ? (
+            <p className="mt-2 text-sm text-[#c5b7d6]">곡을 고르면 저장된 MR·가사·발음 상태를 확인할 수 있어요.</p>
+          ) : (
+            <>
+              <p className="mt-2 text-sm text-[#c5b7d6]">
+                {checks.length}곡 중 {needsReview.length}곡 확인 필요 · 한글 발음 {checks.filter((entry) => entry.hasPronunciation).length}곡
+              </p>
+              {!!needsReview.length && (
+                <ul className="mt-3 divide-y divide-white/10">
+                  {needsReview.map(({ song, issues }) => (
+                    <li key={song.id}>
+                      <Link to={`${book}/songs/${encodeURIComponent(song.id)}`} className="flex min-h-11 items-center justify-between gap-3 rounded-md py-2 text-sm hover:text-white">
+                        <span className="min-w-0 truncate text-[#ede2f7]">{song.title}</span>
+                        <span className="flex shrink-0 items-center gap-1.5 text-xs text-[#ffd4b4]">{issues.join(" · ")} <ArrowRight className="size-3.5" aria-hidden="true" /></span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+        </section>
+
+        <section className={`${panel} divide-y divide-white/10 px-4 sm:px-5`} aria-label="방송 설정">
+          <Link to={`${book}/requests`} className="flex min-h-14 items-center gap-2.5 rounded-md py-3 text-sm">
+            <Send className="size-4 shrink-0 text-[#dcc1ff]" aria-hidden="true" />
+            <span className="flex-1">신청곡 접수</span>
+            <span className="text-xs text-[#c5b7d6]">{accepting === null ? "확인 중" : accepting === "error" ? "조회 실패" : accepting ? "접수 중" : "접수 닫힘"}</span>
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+          <Link to={`${book}/overlay-studio`} className="flex min-h-14 items-center gap-2.5 rounded-md py-3 text-sm">
+            <Monitor className="size-4 shrink-0 text-[#dcc1ff]" aria-hidden="true" />
+            <span className="flex-1">OBS 오버레이 설정</span><ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+        </section>
+      </div>
+    </main>
+  );
+}

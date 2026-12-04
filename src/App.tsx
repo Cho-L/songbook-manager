@@ -11,6 +11,7 @@ import { ConcertModePage } from "./pages/ConcertModePage";
 import { PlaylistsPage } from "./pages/PlaylistsPage";
 import { PlaylistDetailPage } from "./pages/PlaylistDetailPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { BroadcastPrepPage } from "./pages/BroadcastPrepPage";
 import { BookDesignPage } from "./pages/BookDesignPage";
 import { OverlayPage } from "./pages/OverlayPage";
 import { QueueOverlayPage } from "./pages/QueueOverlayPage";
@@ -88,6 +89,10 @@ function BookRoutes() {
             <RequestQueuePage />
           </RequireOwner>
         }
+      />
+      <Route
+        path="/broadcast-prep"
+        element={<RequireOwner><BroadcastPrepPage key={ownerId} songs={songs} loading={loading} error={error} /></RequireOwner>}
       />
       <Route path="/playlists" element={<PlaylistsPage />} />
       <Route path="/playlists/:playlistId" element={<PlaylistDetailPage />} />
