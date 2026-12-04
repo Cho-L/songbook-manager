@@ -1,10 +1,10 @@
 import { useCallback } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { confirmAsync, notify } from "../components/ui/feedback";
 import { DifficultyDots } from "../components/song/DifficultyDots";
 import { useAutoLyrics } from "../hooks/useAutoLyrics";
 import { AutoLyricsBar } from "../components/song/AutoLyricsBar";
-import { ChevronLeft, Mic, Pencil, Trash2, ListPlus } from "lucide-react";
+import { ChevronLeft, Mic, Pencil, Trash2, ListPlus, Send } from "lucide-react";
 import type { Song, SongFormInput } from "../types/song";
 import { songToInput } from "../utils/songInput";
 import { FavoriteButton } from "../components/song/FavoriteButton";
@@ -16,7 +16,8 @@ import { useBookDesign } from "../hooks/useBookDesign";
 import { getBookAppearance } from "../utils/bookAppearance";
 import { playlistRepository } from "../services/playlistRepository";
 import { canManageBook } from "../utils/permissions";
-import { getChromeCssVars, isLightBackground } from "../utils/color";
+import { bookListTarget } from "../utils/bookListNavigation";
+import { getChromeCssVars, hasLowTextContrast, isLightBackground } from "../utils/color";
 
 interface SongDetailPageProps {
   songs: Song[];
@@ -28,6 +29,8 @@ interface SongDetailPageProps {
 export function SongDetailPage({ songs, onRemove, onUpdate }: SongDetailPageProps) {
   const { ownerId, id } = useParams();
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const backToList = bookListTarget(ownerId, state);
   const { profile: currentUser } = useAuth();
   const { favoriteIds, toggle: toggleFavorite } = useFavorites(currentUser?.id);
   const song = songs.find((s) => s.id === id);
@@ -62,7 +65,7 @@ export function SongDetailPage({ songs, onRemove, onUpdate }: SongDetailPageProp
           곡을 찾을 수 없어요.
         </p>
         <button
-          onClick={() => navigate(`/books/${ownerId}`)}
+          onClick={() => navigate(backToList, { replace: true })}
           className="mt-3 text-sm"
           style={{ color: "var(--book-accent, #fbbf24)" }}
         >
@@ -82,7 +85,7 @@ export function SongDetailPage({ songs, onRemove, onUpdate }: SongDetailPageProp
     });
     if (ok) {
       onRemove(song.id);
-      navigate(`/books/${ownerId}`);
+      navigate(backToList, { replace: true });
     }
   }
 
@@ -111,13 +114,13 @@ export function SongDetailPage({ songs, onRemove, onUpdate }: SongDetailPageProp
     <div className="book-focus max-w-md lg:max-w-5xl mx-auto pb-16 min-h-screen" style={bookStyle}>
       <div className="flex items-center justify-between px-4 lg:px-8 pt-5 pb-2">
         <button
-          onClick={() => navigate(`/books/${ownerId}`)}
-          className="p-2 -ml-2"
-          style={{ color: "var(--book-chrome-muted, rgba(255,255,255,0.6))" }}
-          aria-label="뒤로가기"
+          onClick={() => navigate(backToList, { replace: true })}
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-2 text-sm font-medium"
+          style={{ color: "var(--book-text)" }}
+          aria-label="노래책으로 돌아가기"
           title="노래책으로 돌아가기"
         >
-          <ChevronLeft className="h-5 w-5" />
+          <ChevronLeft className="h-5 w-5" aria-hidden="true" /> 노래책
         </button>
         <div className="flex items-center gap-1">
           <FavoriteButton
@@ -128,7 +131,7 @@ export function SongDetailPage({ songs, onRemove, onUpdate }: SongDetailPageProp
           {isOwner && (
             <>
               <button
-                onClick={() => navigate(`/books/${ownerId}/songs/${song.id}/edit`)}
+                onClick={() => navigate(`/books/${ownerId}/songs/${song.id}/edit`, { state })}
                 className="flex items-center gap-1.5 px-3 min-h-[40px] rounded-lg text-[13px] hover:brightness-125"
                 style={{ color: "var(--book-chrome-text, rgba(255,255,255,0.75))" }}
                 aria-label="수정"
@@ -149,19 +152,14 @@ export function SongDetailPage({ songs, onRemove, onUpdate }: SongDetailPageProp
         </div>
       </div>
 
-      <div className="px-5 lg:px-8 pt-2 lg:grid lg:grid-cols-[340px_1fr] lg:gap-10 lg:items-start">
-        <div>
-          <h1 className="text-2xl lg:text-3xl font-semibold font-serif break-words">{song.title}</h1>
-          <p
-            className="text-sm mt-1 break-words"
-            style={{ color: "var(--book-chrome-muted, rgba(255,255,255,0.5))" }}
-          >
-            {song.artist}
-          </p>
+      <div className="px-5 lg:px-8 pt-2 lg:grid lg:grid-cols-[minmax(0,350px)_minmax(0,1fr)] lg:gap-8 lg:items-start">
+        <div className="min-w-0 rounded-2xl border p-5 sm:p-6"
+          style={{ backgroundColor: "var(--book-chrome-surface)", borderColor: "var(--book-chrome-border)" }}>
+          <h1 className="text-2xl font-semibold font-serif leading-tight [overflow-wrap:anywhere] lg:text-3xl">{song.title}</h1>
+          <p className="mt-1 break-words text-sm">{song.artist}</p>
 
           <div
             className="flex flex-wrap gap-x-4 gap-y-1.5 mt-4 text-[13px]"
-            style={{ color: "var(--book-chrome-muted, rgba(255,255,255,0.5))" }}
           >
             {song.composer && <span>작곡 {song.composer}</span>}
             {song.lyricist && <span>작사 {song.lyricist}</span>}
@@ -183,13 +181,34 @@ export function SongDetailPage({ songs, onRemove, onUpdate }: SongDetailPageProp
                   className="text-[11px] px-2 py-1 rounded-full"
                   style={{
                     backgroundColor: "var(--book-chrome-surface, rgba(255,255,255,0.06))",
-                    color: "var(--book-chrome-muted, rgba(255,255,255,0.5))",
                   }}
                 >
                   #{t}
                 </span>
               ))}
             </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => navigate(`/books/${ownerId}/songs/${song.id}/sing`, { state })}
+            className="mt-5 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-4 text-[15px] font-semibold hover:brightness-110"
+            style={{
+              backgroundColor: design.accentColor,
+              color: hasLowTextContrast("#000000", design.accentColor) ? "#ffffff" : "#000000",
+            }}
+          >
+            <Mic className="size-[18px]" aria-hidden="true" /> 노래 부르기
+          </button>
+
+          {ownerId === song.ownerId && (
+            <Link
+              to={{ pathname: `/books/${encodeURIComponent(song.ownerId)}/request`, search: new URLSearchParams({ song: song.id }).toString() }}
+              className="mt-3 flex min-h-11 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-medium hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+              style={{ backgroundColor: "var(--book-chrome-surface)", borderColor: "var(--book-chrome-border)", color: "var(--book-chrome-text)" }}
+            >
+              <Send className="size-4" aria-hidden="true" /> 이 곡 신청하기
+            </Link>
           )}
 
           {song.youtubeVideoId && (
@@ -205,18 +224,7 @@ export function SongDetailPage({ songs, onRemove, onUpdate }: SongDetailPageProp
           )}
         </div>
 
-        <div className="mt-5 lg:mt-0 min-w-0">
-          <button
-            onClick={() => navigate(`/books/${ownerId}/songs/${song.id}/sing`)}
-            className="w-full flex items-center justify-center gap-2 rounded-xl font-medium py-3 text-[15px]"
-            style={{ backgroundColor: "var(--book-accent, #fbbf24)", color: "#14161F" }}
-          >
-            <Mic className="h-4 w-4" /> 노래 부르기
-          </button>
-          <p className="text-[12px] mt-1.5 text-center" style={{ color: "var(--book-chrome-muted, rgba(255,255,255,0.45))" }}>
-            가사와 MR을 보면서 이 노래를 부르는 화면이에요
-          </p>
-
+        <div className="mt-5 min-w-0 lg:mt-0">
           {isOwner && playlists.length > 0 && (
             <div className="mt-3 relative">
               <select
@@ -294,12 +302,7 @@ export function SongDetailPage({ songs, onRemove, onUpdate }: SongDetailPageProp
 
           {song.lyrics && (
             <div className="mt-5">
-              <div
-                className="text-xs mb-1.5"
-                style={{ color: "var(--book-chrome-muted, rgba(255,255,255,0.4))" }}
-              >
-                가사
-              </div>
+              <h2 className="mb-3 text-base font-semibold">가사</h2>
               <div
                 className="text-[14.5px] leading-[1.9]"
                 style={{ color: "var(--book-text, #ffffff)", opacity: 0.85 }}

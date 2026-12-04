@@ -39,10 +39,10 @@ export function SearchBar({
           value={input.value}
           {...input.inputProps}
           placeholder="제목, 가수, 장르, 태그 검색"
-          className="book-input w-full rounded-xl pl-9 pr-9 py-2.5 text-sm outline-none transition-colors border border-[color:var(--book-chrome-border,rgba(255,255,255,0.1))] focus:border-[color:var(--book-accent,#fbbf24)]"
+          className="book-input w-full rounded-xl pl-9 pr-9 py-2.5 text-sm outline-none transition-[border-color] border border-[color:var(--book-chrome-border,rgba(255,255,255,0.1))] focus:border-[color:var(--book-accent,#fbbf24)]"
           style={{
             backgroundColor: "var(--book-chrome-surface, rgba(255,255,255,0.06))",
-            color: "var(--book-text, #ffffff)",
+            color: "var(--book-chrome-text, #ffffff)",
           }}
         />
         {input.value && (
@@ -62,20 +62,12 @@ export function SearchBar({
         type="button"
         onClick={onToggleFavOnly}
         aria-pressed={favOnly}
-        className="text-xs px-3 py-1.5 rounded-full border transition-[filter] duration-150 hover:brightness-110 active:brightness-95"
-        style={
-          favOnly
-            ? {
-                backgroundColor: "color-mix(in srgb, var(--book-accent, #fbbf24) 15%, transparent)",
-                borderColor: "color-mix(in srgb, var(--book-accent, #fbbf24) 40%, transparent)",
-                color: "var(--book-accent, #fbbf24)",
-              }
-            : {
-                backgroundColor: "var(--book-chrome-surface, rgba(255,255,255,0.04))",
-                borderColor: "var(--book-chrome-border, rgba(255,255,255,0.1))",
-                color: "var(--book-chrome-muted, rgba(255,255,255,0.5))",
-              }
-        }
+        className="text-xs px-3 py-1.5 rounded-full border transition-[filter] duration-150 hover:brightness-110 active:brightness-95 aria-pressed:font-semibold"
+        style={{
+          backgroundColor: "var(--book-chrome-surface, rgba(255,255,255,0.04))",
+          borderColor: favOnly ? "var(--book-accent, #fbbf24)" : "var(--book-chrome-border, rgba(255,255,255,0.1))",
+          color: favOnly ? "var(--book-chrome-text, #ffffff)" : "var(--book-chrome-muted, rgba(255,255,255,0.5))",
+        }}
       >
         ★ 즐겨찾기만 보기
       </button>
