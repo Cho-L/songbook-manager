@@ -56,6 +56,7 @@ export function ConcertModePage({ songs, loading }: ConcertModePageProps) {
   const { ownerId, playlistId } = useParams();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const rehearsal = searchParams.get("rehearsal") === "1";
   const { profile: currentUser } = useAuth();
   const { songIds: playlistSongIds, loading: playlistLoading } = usePlaylistSongIds(playlistId);
   const { design } = useBookDesign(ownerId);
@@ -104,8 +105,12 @@ export function ConcertModePage({ songs, loading }: ConcertModePageProps) {
     if (document.fullscreenElement) {
       document.exitFullscreen().catch(() => {});
     }
-    navigate(playlistId ? `/books/${ownerId}/playlists/${playlistId}` : `/books/${ownerId}`);
-  }, [navigate, ownerId, playlistId]);
+    if (rehearsal) {
+      navigate({ pathname: `/books/${ownerId}/broadcast-prep`, search: new URLSearchParams({ playlist: playlistId ?? "" }).toString() });
+    } else {
+      navigate(playlistId ? `/books/${ownerId}/playlists/${playlistId}` : `/books/${ownerId}`);
+    }
+  }, [navigate, ownerId, playlistId, rehearsal]);
 
   // 키보드: ← 이전 / → 다음 / Esc 종료. 기존 YouTube 훅이 play/pause를 노출하지 않아서
   // (새로운 플레이어 제어를 만들지 않기 위해) Space 재생/일시정지는 구현하지 않는다.
@@ -142,7 +147,7 @@ export function ConcertModePage({ songs, loading }: ConcertModePageProps) {
   const offsetSec = auto.applied ? 0 : lyricOffset.offset;
   const currentLineIndex = isSynced ? findCurrentLyricIndex(lyricLines, currentTime - offsetSec) : -1;
 
-  useAccountLiveKey(ownerId, Boolean(currentUser && currentUser.id === ownerId));
+  useAccountLiveKey(ownerId, !rehearsal && Boolean(currentUser && currentUser.id === ownerId));
 
   // 방송 오버레이로 현재 공연 상태 내보내기. 공연이 끝나면 mode="finished"로 알려 종료 화면을 띄울 수 있게 한다.
   const liveState = useMemo<LiveStateInput | null>(() => {
@@ -172,7 +177,7 @@ export function ConcertModePage({ songs, loading }: ConcertModePageProps) {
     const t = getNow();
     return t === undefined ? null : { pos: t, rate: getRate() };
   }, [getNow, getRate]);
-  useLivePublisher(liveState, liveClock);
+  useLivePublisher(liveState, liveClock, !rehearsal);
 
   const lineRefs = useRef<Array<HTMLParagraphElement | null>>([]);
   useEffect(() => {
@@ -183,7 +188,7 @@ export function ConcertModePage({ songs, loading }: ConcertModePageProps) {
   // 임베드 재생 불가 영상: 기존 SongMode와 동일하게 감지해서 새 탭으로 연다.
   // 다만 공연은 계속 이어가야 하므로 상세 페이지로 나가지 않고 다음 곡으로 자동 진행한다.
   useEffect(() => {
-    if (playbackError && song?.youtubeVideoId) {
+    if (!rehearsal && playbackError && song?.youtubeVideoId) {
       window.open(
         `https://www.youtube.com/watch?v=${song.youtubeVideoId}`,
         "_blank",
@@ -192,7 +197,7 @@ export function ConcertModePage({ songs, loading }: ConcertModePageProps) {
       goNext();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playbackError, song?.youtubeVideoId]);
+  }, [playbackError, song?.youtubeVideoId, rehearsal]);
 
   async function toggleFullscreen() {
     try {
@@ -257,7 +262,7 @@ export function ConcertModePage({ songs, loading }: ConcertModePageProps) {
             className="rounded-xl py-3 border"
             style={{ borderColor: CHROME_BORDER, color: CHROME_TEXT }}
           >
-            노래책으로 돌아가기
+            {rehearsal ? "방송 준비로 돌아가기" : "노래책으로 돌아가기"}
           </button>
         </div>
       </div>
@@ -275,6 +280,7 @@ export function ConcertModePage({ songs, loading }: ConcertModePageProps) {
   return (
     <div className="book-focus min-h-screen flex flex-col" style={bookStyle}>
       {/* 상단 바 */}
+      {rehearsal && <p className="px-5 pt-4 text-center text-sm font-medium" style={{ color: CHROME_TEXT }}>리허설 · OBS 송출 꺼짐</p>}
       <div className="flex items-center justify-between px-5 lg:px-8 pt-5 pb-2 shrink-0">
         <button
           onClick={exitConcert}
@@ -330,12 +336,18 @@ export function ConcertModePage({ songs, loading }: ConcertModePageProps) {
           {song.youtubeVideoId ? (
             playbackError ? (
               <div
-                className="aspect-video w-full max-w-3xl rounded-lg mb-6 border flex items-center justify-center text-center px-6"
+                className="aspect-video w-full max-w-3xl rounded-lg mb-6 border flex flex-col items-center justify-center gap-2 text-center px-6"
                 style={{ borderColor: CHROME_BORDER, backgroundColor: CHROME_SURFACE }}
               >
                 <p className="text-[13px]" style={{ color: CHROME_MUTED }}>
-                  이 영상은 여기서 재생할 수 없어 새 탭으로 열었어요. 다음 곡으로 넘어갑니다...
+                  {rehearsal ? "이 MR은 여기서 재생할 수 없어요." : "이 영상은 여기서 재생할 수 없어 새 탭으로 열었어요. 다음 곡으로 넘어갑니다..."}
                 </p>
+                {rehearsal && (
+                  <a href={`https://www.youtube.com/watch?v=${song.youtubeVideoId}`} target="_blank" rel="noopener noreferrer"
+                    className="min-h-10 rounded-md px-3 py-2 text-sm underline underline-offset-4" style={{ color: CHROME_TEXT }}>
+                    YouTube에서 확인하기
+                  </a>
+                )}
               </div>
             ) : (
               <div className="aspect-video w-full max-w-3xl rounded-lg overflow-hidden mb-6">

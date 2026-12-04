@@ -15,7 +15,7 @@ import {
   StarOff,
   ListPlus,
   Palette,
-  Info, Radio, Send, Video } from "lucide-react";
+  Info, Radio, Send, Video, Mic } from "lucide-react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import type { SortOption } from "../types/song";
 
@@ -437,6 +437,15 @@ export function HomePage({
           <ChevronLeft className="h-4 w-4" /> 노래책 선택으로
         </button>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {isOwner && (
+            <button
+              type="button"
+              onClick={() => navigate(`/books/${ownerId}/broadcast-prep`)}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[var(--book-chrome-border)] px-3 text-[13px] font-semibold text-[var(--book-chrome-text)] hover:bg-[var(--book-chrome-surface)]"
+            >
+              <Mic className="size-4" aria-hidden="true" /> 방송 준비
+            </button>
+          )}
           {isOwner && (
             <button
               onClick={() => navigate(`/books/${ownerId}/design`)}

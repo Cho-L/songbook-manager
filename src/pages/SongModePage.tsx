@@ -72,6 +72,9 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
   const navigate = useNavigate();
   const { state } = useLocation();
   const [searchParams] = useSearchParams();
+  const rehearsal = searchParams.get("rehearsal") === "1";
+  const rehearsalLobby = `/books/${ownerId}/broadcast-prep`;
+  const rehearsalQuery = rehearsal ? "&rehearsal=1" : "";
   const playlistId = searchParams.get("playlist") ?? undefined;
   const requestId = searchParams.get("request");
   const rawSong = songs.find((s) => s.id === id);
@@ -128,18 +131,18 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
     if (!playlistId || !song) return;
     const idx = playlistSongIds.indexOf(song.id);
     if (idx === -1 || idx + 1 >= playlistSongIds.length) return; // 마지막 곡이면 그대로 멈춤
-    navigate(`/books/${ownerId}/songs/${playlistSongIds[idx + 1]}/sing?playlist=${playlistId}`);
+    navigate(`/books/${ownerId}/songs/${playlistSongIds[idx + 1]}/sing?playlist=${playlistId}${rehearsalQuery}`);
   }
 
   function goToPrevInPlaylist() {
     if (!playlistId || !song) return;
     const idx = playlistSongIds.indexOf(song.id);
     if (idx <= 0) return; // 첫 곡이면 그대로 멈춤
-    navigate(`/books/${ownerId}/songs/${playlistSongIds[idx - 1]}/sing?playlist=${playlistId}`);
+    navigate(`/books/${ownerId}/songs/${playlistSongIds[idx - 1]}/sing?playlist=${playlistId}${rehearsalQuery}`);
   }
 
   // 방송 키를 계정 단위로 맞춘다 (소유자만) — 다른 기기에서 열어도 같은 OBS URL로 방송된다
-  useAccountLiveKey(ownerId, Boolean(currentUser && currentUser.id === ownerId));
+  useAccountLiveKey(ownerId, !rehearsal && Boolean(currentUser && currentUser.id === ownerId));
 
   // 방송용 단축키: N = 다음 곡, P = 이전 곡 (플레이리스트로 실행 중일 때). 입력창에 타이핑 중이거나 Ctrl/Alt/Cmd와 함께면 무시.
   // Space(재생/일시정지)는 기존 YouTube 훅이 재생 제어를 노출하지 않아서 구현하지 않았다.
@@ -156,7 +159,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
     return () => window.removeEventListener("keydown", onKey);
     // goTo* 는 매 렌더 새로 만들어지므로, 최신 곡/목록을 보도록 의존성에 현재 곡과 목록을 둔다
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isInPlaylist, song?.id, playlistSongIds, playlistId, ownerId]);
+  }, [isInPlaylist, song?.id, playlistSongIds, playlistId, ownerId, rehearsalQuery]);
 
   const playerContainerId = song ? `songmode-yt-player-${song.id}` : "songmode-yt-player";
   // 영상이 있는 곡은 항상 IFrame Player API를 쓴다 — 재생 가능 여부(onError)를
@@ -204,7 +207,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
     const t = getNow();
     return t === undefined ? null : { pos: t, rate: getRate() };
   }, [getNow, getRate]);
-  useLivePublisher(liveState, liveClock);
+  useLivePublisher(liveState, liveClock, !rehearsal);
 
   useEffect(() => {
     setAnchorMode(false);
@@ -272,7 +275,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
   // (비동기 콜백에서 호출하는 window.open은 브라우저에 따라 팝업 차단될 수 있어서,
   //  차단됐을 경우를 대비해 화면에 수동으로 누를 수 있는 링크도 함께 보여준다.)
   useEffect(() => {
-    if (playbackError && song?.youtubeVideoId && ownerId) {
+    if (!rehearsal && playbackError && song?.youtubeVideoId && ownerId) {
       const url = `https://www.youtube.com/watch?v=${song.youtubeVideoId}`;
       const opened = window.open(url, "_blank", "noopener,noreferrer");
       if (opened) {
@@ -280,7 +283,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playbackError, song?.youtubeVideoId, ownerId]);
+  }, [playbackError, song?.youtubeVideoId, ownerId, rehearsal]);
 
   if (loading) {
     return (
@@ -301,7 +304,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
       >
         <p className={`${tones.base} text-sm`}>곡을 찾을 수 없어요.</p>
         <button
-          onClick={() => navigate(bookListTarget(ownerId, state), { replace: true })}
+          onClick={() => navigate(rehearsal ? { pathname: rehearsalLobby } : bookListTarget(ownerId, state), { replace: true })}
           className="mt-3 text-amber-500 text-sm"
         >
           목록으로 돌아가기
@@ -323,7 +326,9 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
         <button
           onClick={() =>
             navigate(
-              playlistId
+              rehearsal
+                ? { pathname: rehearsalLobby, search: new URLSearchParams({ song: song.id }).toString() }
+                : playlistId
                 ? `/books/${ownerId}/playlists/${playlistId}`
                 : `/books/${ownerId}/songs/${song.id}`,
               { state }
@@ -343,6 +348,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
       </div>
 
       <header className="mx-auto w-full max-w-3xl px-6 pb-3">
+        {rehearsal && <p className={`mb-2 text-sm font-medium ${tones.strong}`}>리허설 · OBS 송출 꺼짐</p>}
         <div className="flex items-start justify-between gap-3 mb-1">
           <h1 className={`text-[26px] font-semibold font-serif min-w-0 [overflow-wrap:anywhere] ${tones.strong}`}>
             {song.title}
@@ -432,7 +438,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
             <button
               type="button"
               onClick={() =>
-                navigate(`/books/${ownerId}/playlists/${playlistId}/concert?start=${song.id}`)
+                navigate(`/books/${ownerId}/playlists/${playlistId}/concert?start=${song.id}${rehearsalQuery}`)
               }
               className={`text-[12px] px-3 py-1.5 rounded-full border ${tones.chipBg} ${tones.chipBorder} ${tones.base}`}
               title="이 플레이리스트를 공연 모드로 보기"
@@ -603,7 +609,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
               className={`aspect-video w-full max-w-2xl mx-auto rounded-lg mb-6 border flex flex-col items-center justify-center text-center px-6 gap-3 ${tones.panelBg} ${tones.panelBorder}`}
             >
               <p className={`text-[13px] ${tones.muted}`}>
-                이 영상은 여기서 재생할 수 없어요. 새 탭으로 안 열렸다면 아래를 눌러주세요.
+                {rehearsal ? "이 MR은 여기서 재생할 수 없어요." : "이 영상은 여기서 재생할 수 없어요. 새 탭으로 안 열렸다면 아래를 눌러주세요."}
               </p>
               <a
                 href={`https://www.youtube.com/watch?v=${song.youtubeVideoId}`}
