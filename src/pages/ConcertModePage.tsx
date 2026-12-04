@@ -10,6 +10,7 @@ import { useWakeLock } from "../hooks/useWakeLock";
 import { usePreferences } from "../hooks/usePreferences";
 import { useBookDesign } from "../hooks/useBookDesign";
 import { getChromeCssVars } from "../utils/color";
+import { ConcertRequestPanel } from "../components/song/ConcertRequestPanel";
 import { LinkifiedText } from "../components/song/LinkifiedText";
 import { useLivePublisher } from "../hooks/useLivePublisher";
 import { useAccountLiveKey } from "../hooks/useAccountLiveKey";
@@ -17,6 +18,7 @@ import { useLyricOffset } from "../hooks/useLyricOffset";
 import { useAutoLyrics } from "../hooks/useAutoLyrics";
 import { AutoLyricsBar } from "../components/song/AutoLyricsBar";
 import { buildLiveLyrics, buildLiveQueue, toLiveSong, type LiveStateInput } from "../utils/liveBroadcast";
+import { canManageBook } from "../utils/permissions";
 import type { Song } from "../types/song";
 
 interface ConcertModePageProps {
@@ -58,6 +60,7 @@ export function ConcertModePage({ songs, loading }: ConcertModePageProps) {
   const [searchParams] = useSearchParams();
   const rehearsal = searchParams.get("rehearsal") === "1";
   const { profile: currentUser } = useAuth();
+  const showRequestPanel = !rehearsal && Boolean(ownerId) && canManageBook(currentUser, ownerId);
   const { songIds: playlistSongIds, loading: playlistLoading } = usePlaylistSongIds(playlistId);
   const { design } = useBookDesign(ownerId);
   const { preferences } = usePreferences(currentUser?.id);
@@ -407,37 +410,54 @@ export function ConcertModePage({ songs, loading }: ConcertModePageProps) {
           )}
         </div>
 
-        {/* PC 전용 공연 큐 사이드바 — 모바일에서는 공간을 아끼기 위해 숨긴다 */}
-        <div className="hidden lg:block">
-          <div className="sticky top-8">
-            <div className="text-xs mb-2" style={{ color: CHROME_MUTED }}>
-              공연 큐
-            </div>
-            <div className="flex flex-col gap-1 max-h-[70vh] overflow-y-auto pr-1">
-              {playlistSongIds.map((sid, i) => {
-                const s = songs.find((x) => x.id === sid);
-                if (!s) return null;
-                const isCurrent = i === index;
-                return (
-                  <button
-                    key={sid}
-                    type="button"
-                    onClick={() => setIndex(i)}
-                    className="text-left rounded-lg px-3 py-2 text-[13px] truncate"
-                    style={{
-                      backgroundColor: isCurrent ? CHROME_SURFACE : "transparent",
-                      color: isCurrent ? "var(--book-text, #ffffff)" : CHROME_MUTED,
-                      opacity: i < index && !isCurrent ? 0.5 : 1,
-                      fontWeight: isCurrent ? 600 : 400,
-                    }}
-                  >
-                    {i + 1}. {s.title}
-                  </button>
-                );
-              })}
+        {/* PC 전용 공연 진행 사이드바 */}
+        <aside className="hidden min-w-0 lg:block" aria-label="공연 진행">
+          <div className="sticky top-8 max-h-[calc(100dvh-8rem)] space-y-4 overflow-y-auto pr-1">
+            {showRequestPanel && ownerId && (
+              <>
+                <dl className="grid grid-cols-2 gap-x-3 gap-y-1 rounded-2xl border p-3.5 text-sm"
+                  style={{ backgroundColor: CHROME_SURFACE, borderColor: CHROME_BORDER, color: CHROME_TEXT }}>
+                  <div className="min-w-0">
+                    <dt className="text-xs" style={{ color: CHROME_MUTED }}>현재 곡</dt>
+                    <dd className="mt-1 break-words font-semibold">{song.title}</dd>
+                  </div>
+                  <div className="min-w-0">
+                    <dt className="text-xs" style={{ color: CHROME_MUTED }}>다음 예정곡</dt>
+                    <dd className="mt-1 break-words">{nextSong?.title ?? "마지막 곡이에요"}</dd>
+                  </div>
+                </dl>
+                <ConcertRequestPanel key={ownerId} bookId={ownerId} />
+              </>
+            )}
+            <div>
+              <h2 className="mb-2 text-xs font-medium" style={{ color: CHROME_MUTED }}>공연 순서</h2>
+              <div className="flex flex-col gap-1">
+                {playlistSongIds.map((sid, i) => {
+                  const s = songs.find((x) => x.id === sid);
+                  if (!s) return null;
+                  const isCurrent = i === index;
+                  return (
+                    <button
+                      key={sid}
+                      type="button"
+                      aria-current={isCurrent ? "true" : undefined}
+                      onClick={() => setIndex(i)}
+                      className="text-left rounded-lg px-3 py-2 text-[13px] truncate"
+                      style={{
+                        backgroundColor: isCurrent ? CHROME_SURFACE : "transparent",
+                        color: isCurrent ? "var(--book-text, #ffffff)" : CHROME_MUTED,
+                        opacity: i < index && !isCurrent ? 0.5 : 1,
+                        fontWeight: isCurrent ? 600 : 400,
+                      }}
+                    >
+                      {i + 1}. {s.title}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
-        </div>
+        </aside>
       </div>
 
       {/* 하단 컨트롤 바 — 모바일/PC 공통, 큰 터치 영역 */}

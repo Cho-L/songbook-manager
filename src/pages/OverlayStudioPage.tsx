@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Check, ChevronLeft, Copy, ExternalLink, RotateCcw, Save } from "lucide-react";
 import { OverlayView } from "../components/overlay/OverlayView";
 import { PreviewContrastNotice } from "../components/ui/PreviewContrastNotice";
@@ -80,8 +80,17 @@ function Row({ label, children, hint }: { label: string; children: React.ReactNo
 export function OverlayStudioPage() {
   const { ownerId } = useParams();
   const navigate = useNavigate();
-  const [kind, setKind] = useState<OverlayKind>("queue");
-  const [draft, setDraft] = useState<StudioConfig>(() => defaultStudioConfig("queue"));
+  const { state } = useLocation();
+  const [initialPreset] = useState(() => {
+    const incoming = (state as { broadcastPrepPreset?: { ownerId?: unknown; name?: unknown; config?: unknown } } | null)?.broadcastPrepPreset;
+    return incoming?.ownerId === ownerId && typeof incoming?.name === "string" && incoming.config
+      ? { name: incoming.name, config: sanitizeStudioConfig("lyrics", incoming.config) }
+      : null;
+  });
+  const pendingPreset = useRef(initialPreset);
+  const [draftPresetName, setDraftPresetName] = useState<string | null>(null);
+  const [kind, setKind] = useState<OverlayKind>(initialPreset ? "lyrics" : "queue");
+  const [draft, setDraft] = useState<StudioConfig>(() => initialPreset?.config ?? defaultStudioConfig("queue"));
   const [savedJson, setSavedJson] = useState<string>("");
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
   const [saving, setSaving] = useState(false);
@@ -107,7 +116,10 @@ export function OverlayStudioPage() {
       .then((r) => {
         if (!alive) return;
         const cfg = r.config ?? defaultStudioConfig(kind);
-        setDraft(cfg);
+        const preset = kind === "lyrics" ? pendingPreset.current : null;
+        if (kind === "lyrics") pendingPreset.current = null;
+        setDraft(preset?.config ?? cfg);
+        setDraftPresetName(preset?.name ?? null);
         setSavedJson(JSON.stringify(toStoredConfig(cfg)));
         setLoadState("ready");
       })
@@ -115,6 +127,7 @@ export function OverlayStudioPage() {
         if (!alive) return;
         const cfg = defaultStudioConfig(kind);
         setDraft(cfg);
+        setDraftPresetName(null);
         setSavedJson(JSON.stringify(toStoredConfig(cfg)));
         setLoadState("error");
       });
@@ -266,6 +279,11 @@ export function OverlayStudioPage() {
             <button type="button" data-testid="studio-reset" onClick={() => void restore()} className={smallBtn} style={box}><RotateCcw className="h-3.5 w-3.5" /> 기본값 복원</button>
             <span className="text-[12px]" style={muted} data-testid="studio-dirty">{dirty ? "저장 안 된 변경이 있어요" : "저장됨"}</span>
           </div>
+          {draftPresetName && dirty && (
+            <p role="status" className="rounded-xl border px-3 py-2 text-[12px]" style={box}>
+              방송 준비에서 “{draftPresetName}” 디자인을 불러왔어요. 미리보기를 확인한 뒤 저장하면 OBS에 적용돼요.
+            </p>
+          )}
           {saveInfo && (
             <div role="status" data-testid="studio-save-info" className="rounded-xl border px-3 py-2 text-[12px]" style={box}>
               {saveInfo.serverIssue === null && "서버에 저장했어요. 열린 OBS 소스는 보통 15초 안에 새 설정을 가져와요."}
