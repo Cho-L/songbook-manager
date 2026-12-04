@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, ListMusic, Mic, Monitor, Search, Send } from "lucide-react";
+import { ArrowLeft, ArrowRight, Bookmark, ListMusic, Mic, Monitor, Search, Send } from "lucide-react";
 import { OverlayView } from "../components/overlay/OverlayView";
 import { confirmAsync, notify } from "../components/ui/feedback";
 import { useImeSafeInput } from "../hooks/useImeSafeInput";
@@ -10,7 +10,7 @@ import { getAdminRequestRepository } from "../services/songRequestRepository";
 import type { Playlist } from "../types/playlist";
 import type { Song } from "../types/song";
 import { PROFILE_NAME_MAX } from "../types/overlay";
-import { broadcastPrepPreferencesKey, deleteBroadcastPrepPreset, readBroadcastPrepPreferences, rememberBroadcastPrepRehearsal, saveBroadcastPrepPreset, type BroadcastPrepPreset, type RecentRehearsal } from "../utils/broadcastPrepPreferences";
+import { broadcastPrepPreferencesKey, deleteBroadcastPrepPreset, readBroadcastPrepPreferences, rememberBroadcastPrepRehearsal, removeRehearsalFollowUp, saveBroadcastPrepPreset, type BroadcastPrepPreset, type RecentRehearsal } from "../utils/broadcastPrepPreferences";
 import { toLiveSong, type LiveState } from "../utils/liveBroadcast";
 import { hasTimestamps, parseLyrics } from "../utils/lyrics";
 import { defaultStudioConfig, toStoredConfig, type StudioConfig } from "../utils/overlayStudio";
@@ -107,6 +107,7 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
   const [preferences, setPreferences] = useState(() => readBroadcastPrepPreferences(ownerId));
   const [presetId, setPresetId] = useState("");
   const [presetName, setPresetName] = useState("");
+  const songPickerTitle = useRef<HTMLHeadingElement>(null);
   const activePreset = preferences.presets.find((item) => item.id === presetId);
   const bookSongs = useMemo(() => songs.filter((song) => song.ownerId === ownerId), [ownerId, songs]);
   const songsById = useMemo(() => new Map(bookSongs.map((song) => [song.id, song])), [bookSongs]);
@@ -179,6 +180,10 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
     const label = item.kind === "song" ? songsById.get(item.id)?.title : playlists?.find((playlist) => playlist.id === item.id)?.name;
     return label ? [{ ...item, label }] : [];
   });
+  const followUps = !loading && !error ? preferences.followUps.flatMap((item) => {
+    const song = songsById.get(item.songId);
+    return song ? [{ song, note: item.note }] : [];
+  }) : [];
   const currentChoice: RecentRehearsal | null = mode === "playlist" && currentPlaylistId
     ? { kind: "playlist", id: currentPlaylistId }
     : selected ? { kind: "song", id: selected.id } : null;
@@ -195,6 +200,20 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
       setPreferences(rememberBroadcastPrepRehearsal(ownerId, currentChoice));
     } catch {
       // History is optional and must not prevent opening the rehearsal.
+    }
+  }
+
+  function selectRehearsal(item: RecentRehearsal) {
+    setMode(item.kind);
+    setParams({ [item.kind]: item.id }, { replace: true });
+  }
+
+  function resolveFollowUp(songId: string) {
+    try {
+      setPreferences(removeRehearsalFollowUp(ownerId, songId));
+      notify("다시 확인 목록에서 제거했어요.", "success");
+    } catch {
+      notify("해결 표시를 저장하지 못했어요.", "error");
     }
   }
 
@@ -226,9 +245,16 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
       <Link to={book} className="mb-4 inline-flex min-h-10 items-center gap-2 rounded-md text-sm text-[#c5b7d6] hover:text-white">
         <ArrowLeft className="size-4" aria-hidden="true" /> 노래책으로
       </Link>
-      <header className="mb-7 border-b border-white/10 pb-5">
-        <h1 className="font-serif text-4xl tracking-tight sm:text-5xl">방송 준비</h1>
-        <p className="mt-2 text-sm leading-relaxed text-[#c5b7d6]">오늘 부를 곡을 점검하고, 송출 없이 리허설해 보세요.</p>
+      <header className="mb-7 flex flex-wrap items-end justify-between gap-3 border-b border-white/10 pb-5">
+        <div>
+          <h1 className="font-serif text-4xl tracking-tight sm:text-5xl">방송 준비</h1>
+          <p className="mt-2 text-sm leading-relaxed text-[#c5b7d6]">오늘 부를 곡을 점검하고, 송출 없이 리허설해 보세요.</p>
+        </div>
+        {!!followUps.length && (
+          <a href="#prep-follow-ups" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-white/15 px-3 text-xs font-medium text-[#e2c7ff] hover:bg-white/5">
+            <Bookmark className="size-4" aria-hidden="true" /> 다시 확인할 곡 {followUps.length}곡
+          </a>
+        )}
       </header>
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
@@ -273,7 +299,7 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
         </section>
 
         <section className={`${panel} p-4 sm:p-5`} aria-labelledby="prep-songs">
-          <h2 id="prep-songs" className="mb-3 text-lg font-semibold">오늘 부를 곡</h2>
+          <h2 ref={songPickerTitle} id="prep-songs" tabIndex={-1} className="mb-3 text-lg font-semibold">오늘 부를 곡</h2>
           <div className="grid grid-cols-2 gap-2" role="group" aria-label="리허설 방식">
             {([{ id: "song", text: "한 곡으로 리허설", Icon: Mic }, { id: "playlist", text: "플레이리스트", Icon: ListMusic }] as const).map(({ id, text, Icon }) => (
               <button key={id} type="button" aria-pressed={mode === id} onClick={() => chooseMode(id)}
@@ -350,7 +376,7 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
               <div className="mt-1 flex flex-wrap gap-1.5">
                 {recentChoices.map((item) => (
                   <button key={`${item.kind}-${item.id}`} type="button" className="max-w-full min-h-9 truncate rounded-lg border border-white/10 px-2 text-xs hover:bg-white/5"
-                    onClick={() => { setMode(item.kind); setParams({ [item.kind]: item.id }, { replace: true }); }}>
+                    onClick={() => selectRehearsal(item)}>
                     {item.kind === "playlist" ? "목록 · " : "곡 · "}{item.label}
                   </button>
                 ))}
@@ -361,6 +387,32 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
 
         <section className={`${panel} p-4 sm:p-5`} aria-labelledby="prep-checks">
           <h2 id="prep-checks" className="text-lg font-semibold">곡 점검</h2>
+          {!!followUps.length && (
+            <section className="mt-3 rounded-xl border border-white/10 px-3.5 py-3" aria-labelledby="prep-follow-ups">
+              <h3 id="prep-follow-ups" className="text-sm font-semibold">다시 확인할 곡 {followUps.length}곡</h3>
+              <p className="mt-1 text-xs text-[#c5b7d6]">리허설에서 이 브라우저에 표시한 곡이에요.</p>
+              <ul className="mt-2 divide-y divide-white/10">
+                {followUps.map(({ song, note }) => (
+                  <li key={song.id} className="py-2">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+                      <span className="min-w-0 [overflow-wrap:anywhere] text-sm font-medium">{song.title}</span>
+                      <span className="min-w-0 [overflow-wrap:anywhere] text-xs text-[#c5b7d6]">{song.artist}</span>
+                    </div>
+                    {note && <p className="mt-1 whitespace-pre-wrap text-sm text-[#ddd0eb] [overflow-wrap:anywhere]">{note}</p>}
+                    <div className="mt-1 flex flex-wrap gap-2">
+                      <button type="button" className="min-h-9 rounded-lg border border-white/15 px-2.5 text-xs font-medium hover:bg-white/5"
+                        aria-label={`${song.title} 곡 선택`} onClick={() => {
+                          selectRehearsal({ kind: "song", id: song.id });
+                          songPickerTitle.current?.focus();
+                        }}>곡 선택</button>
+                      <button type="button" className="min-h-9 rounded-lg px-2 text-xs text-[#cec2dd] underline underline-offset-4"
+                        aria-label={`${song.title} 해결 표시`} onClick={() => resolveFollowUp(song.id)}>해결 표시</button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {!checks.length ? (
             <p className="mt-2 text-sm text-[#c5b7d6]">곡을 고르면 저장된 MR·가사·발음 상태를 확인할 수 있어요.</p>
           ) : (

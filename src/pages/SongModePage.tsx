@@ -33,6 +33,7 @@ import { usePlaylistSongIds } from "../hooks/usePlaylists";
 import { useWakeLock } from "../hooks/useWakeLock";
 import { usePreferences } from "../hooks/usePreferences";
 import { getChromeTones, isLightBackground } from "../utils/color";
+import { RehearsalFollowUpEditor } from "../components/song/RehearsalFollowUpEditor";
 import { FavoriteButton } from "../components/song/FavoriteButton";
 import { LinkifiedText } from "../components/song/LinkifiedText";
 import { useLivePublisher } from "../hooks/useLivePublisher";
@@ -368,6 +369,11 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
           </div>
         </div>
         <p className={`text-sm break-words ${tones.muted}`}>{song.artist}</p>
+        {rehearsal && ownerId && song.ownerId === ownerId && canManageBook(currentUser, ownerId) && (
+          <div className="mt-2">
+            <RehearsalFollowUpEditor key={`${ownerId}:${song.id}`} ownerId={ownerId} songId={song.id} backgroundColor={preferences.backgroundColor} />
+          </div>
+        )}
       </header>
 
       <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center gap-2 px-6 pb-3">
