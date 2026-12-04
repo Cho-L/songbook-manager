@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { LogIn, LogOut, ShieldCheck, ChevronRight, Music2, Search } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { LogIn, LogOut, ShieldCheck, ChevronRight, Music2, Search, Play } from "lucide-react";
 import type { Profile } from "../types/user";
 import { profileRepository } from "../services/profileRepository";
 import { songRepository } from "../services/songRepository";
@@ -166,6 +166,10 @@ export function SongbookSelectPage() {
           <p className="max-w-sm text-sm leading-relaxed text-[#f8e3eb] sm:text-base">
             노래책을 열고 부르고 싶은 곡을 골라보세요.
           </p>
+          <Link to="/broadcast-demo"
+            className="lobby-action mt-1 inline-flex min-h-11 w-fit items-center gap-2 rounded-full px-4 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+            <Play className="size-4" aria-hidden="true" /> 샘플 방송 체험
+          </Link>
         </section>
 
         <section className="mt-7 sm:mt-9" aria-labelledby="lobby-books">

@@ -11,6 +11,7 @@ import { ConcertModePage } from "./pages/ConcertModePage";
 import { PlaylistsPage } from "./pages/PlaylistsPage";
 import { PlaylistDetailPage } from "./pages/PlaylistDetailPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { BroadcastDemoPage } from "./pages/BroadcastDemoPage";
 import { BroadcastPrepPage } from "./pages/BroadcastPrepPage";
 import { BookDesignPage } from "./pages/BookDesignPage";
 import { OverlayPage } from "./pages/OverlayPage";
@@ -134,6 +135,7 @@ function AppShell() {
     <div className="min-h-screen bg-[#14161F] text-[#F2F0EA]">
       <Routes>
         <Route path="/" element={<SongbookSelectPage />} />
+        <Route path="/broadcast-demo" element={<BroadcastDemoPage />} />
         <Route path="/admin/login" element={<AdminLoginPage />} />
         <Route path="/admin" element={<AdminPage />} />
         <Route path="/settings" element={<SettingsPage />} />
