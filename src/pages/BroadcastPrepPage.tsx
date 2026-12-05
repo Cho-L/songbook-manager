@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Bookmark, ListMusic, Mic, Monitor, Search, Send } from "lucide-react";
 import { OverlayView } from "../components/overlay/OverlayView";
 import { LyricsReceiverStatus } from "../components/overlay/LyricsReceiverStatus";
+import { ConcertRecoveryPanel } from "../components/song/ConcertRecoveryPanel";
 import { confirmAsync, notify } from "../components/ui/feedback";
 import { useImeSafeInput } from "../hooks/useImeSafeInput";
 import { adminOverlayConfigs } from "../services/overlayConfigRepository";
@@ -257,6 +258,8 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
           </a>
         )}
       </header>
+
+      <ConcertRecoveryPanel key={ownerId} bookId={ownerId} songs={bookSongs} playlists={playlists} />
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
         <section className={`${panel} p-4 sm:p-5`} aria-labelledby="prep-preview">

@@ -70,36 +70,30 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
   const rehearsal = searchParams.get("rehearsal") === "1";
   const { profile: currentUser } = useAuth();
   const showRequestPanel = !rehearsal && Boolean(ownerId) && canManageBook(currentUser, ownerId);
-  const { insertion, pending, schedule, cancelSchedule, start, finish } = useConcertRequestHandoff(ownerId, showRequestPanel);
-  const scheduled = showRequestPanel && insertion?.phase === "scheduled" ? insertion : null;
-  const requested = showRequestPanel && insertion?.phase === "playing" ? insertion : null;
   const { songIds: playlistSongIds, loading: playlistLoading } = usePlaylistSongIds(playlistId);
   const { design } = useBookDesign(ownerId);
   const { preferences } = usePreferences(currentUser?.id);
   const wakeLock = useWakeLock();
 
   const startSongId = searchParams.get("start") ?? undefined;
-  const [index, setIndex] = useState(0);
+  const recovery = searchParams.get("recovery") === "1";
+  const [cursor, setIndex] = useState<number | null>(null);
   const [restartKey, setRestartKey] = useState(0);
-  const startedRef = useRef(false);
-
-  // playlistSongIds가 비동기로 도착한 뒤, 처음 한 번만 ?start= 로 넘어온 곡의 위치로 맞춘다.
-  useEffect(() => {
-    if (startedRef.current || playlistSongIds.length === 0) return;
-    if (startSongId) {
-      const idx = playlistSongIds.indexOf(startSongId);
-      if (idx >= 0) setIndex(idx);
-    }
-    startedRef.current = true;
-  }, [playlistSongIds, startSongId]);
+  const startIndex = startSongId ? playlistSongIds.indexOf(startSongId) : -1;
+  const initialIndex = Math.max(0, startIndex);
+  const index = cursor ?? initialIndex;
+  const missingRecoverySong = recovery && cursor === null && startIndex < 0;
 
   const total = playlistSongIds.length;
   const finished = total > 0 && index >= total;
-  const currentSongId = !finished ? playlistSongIds[index] : undefined;
+  const currentSongId = !finished && !missingRecoverySong ? playlistSongIds[index] : undefined;
+  const nextSongId = !finished && index + 1 < total ? playlistSongIds[index + 1] : undefined;
+  const { insertion, pending, schedule, cancelSchedule, start, finish } = useConcertRequestHandoff(ownerId, playlistId, nextSongId, showRequestPanel);
+  const scheduled = showRequestPanel && insertion?.phase === "scheduled" ? insertion : null;
+  const requested = showRequestPanel && insertion?.phase === "playing" ? insertion : null;
   const rawSong = requested?.song ?? songs.find((s) => s.id === currentSongId);
   const auto = useAutoLyrics(rawSong);
   const song = auto.song;
-  const nextSongId = !finished && index + 1 < total ? playlistSongIds[index + 1] : undefined;
   const nextSong = nextSongId ? songs.find((s) => s.id === nextSongId) : undefined;
 
   const bookStyle = {
@@ -112,21 +106,21 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
     color: design.textColor,
   } as React.CSSProperties;
 
-  const advancePlaylist = useCallback(() => setIndex((i) => Math.min(total, i + 1)), [total]);
+  const advancePlaylist = useCallback(() => setIndex((i) => Math.min(total, (i ?? initialIndex) + 1)), [initialIndex, total]);
   const goPrev = useCallback(() => {
     if (pending || requested || index === 0) return;
     cancelSchedule();
-    setIndex((i) => Math.max(0, i - 1));
-  }, [cancelSchedule, index, pending, requested]);
+    setIndex((i) => Math.max(0, (i ?? initialIndex) - 1));
+  }, [cancelSchedule, index, initialIndex, pending, requested]);
   const returnFromRequest = useCallback(async (status: "done" | "approved") => {
     if (await finish(status)) advancePlaylist();
   }, [advancePlaylist, finish]);
   const goNext = useCallback(() => {
-    if (pending) return;
+    if (pending || missingRecoverySong) return;
     if (requested) void returnFromRequest("done");
     else if (scheduled) void start();
     else advancePlaylist();
-  }, [advancePlaylist, pending, requested, returnFromRequest, scheduled, start]);
+  }, [advancePlaylist, missingRecoverySong, pending, requested, returnFromRequest, scheduled, start]);
   const onPlayerEnded = useCallback(() => {
     if (pending || scheduled) return;
     if (requested) void returnFromRequest("done");
@@ -328,7 +322,12 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
   if (!song) {
     return (
       <div className="min-h-screen flex items-center justify-center text-sm" style={bookStyle}>
-        <span style={{ color: CHROME_MUTED }}>곡을 찾을 수 없어요.</span>
+        {missingRecoverySong ? (
+          <div className="text-center" style={{ color: CHROME_TEXT }}>
+            <p>저장한 다음 곡을 찾을 수 없어요.</p>
+            <button type="button" onClick={exitConcert} className="mt-3 min-h-10 underline">플레이리스트로 돌아가기</button>
+          </div>
+        ) : <span style={{ color: CHROME_MUTED }}>곡을 찾을 수 없어요.</span>}
       </div>
     );
   }
