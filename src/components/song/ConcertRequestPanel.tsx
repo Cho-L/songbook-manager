@@ -3,12 +3,20 @@ import { Link } from "react-router-dom";
 import { ExternalLink, ListMusic } from "lucide-react";
 import { getPublicRequestClient } from "../../services/songRequestRepository";
 import { nextPollDelay } from "../../utils/queueOverlay";
-import type { PublicQueue } from "../../utils/songRequest";
+import type { PublicQueue, PublicQueueItem } from "../../utils/songRequest";
 
 const POLL_MS = 5000;
 const TIMEOUT_MS = 8000;
 
-export function ConcertRequestPanel({ bookId }: { bookId: string }) {
+interface Props {
+  bookId: string;
+  scheduledId?: string;
+  locked: boolean;
+  canSchedule: (item: PublicQueueItem) => boolean;
+  onSchedule: (item: PublicQueueItem) => void;
+}
+
+export function ConcertRequestPanel({ bookId, scheduledId, locked, canSchedule, onSchedule }: Props) {
   const [queue, setQueue] = useState<PublicQueue | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -95,9 +103,19 @@ export function ConcertRequestPanel({ bookId }: { bookId: string }) {
       {!!approved.length && (
         <ol className="mt-1 divide-y divide-[var(--book-chrome-border)] overflow-y-auto max-h-48" aria-label="승인된 신청곡 순서">
           {approved.map((item) => (
-            <li key={item.id} className="flex items-baseline gap-2 py-2 text-sm">
-              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{item.title}</span>
-              <span className="max-w-[40%] truncate text-xs" style={{ color: "var(--book-chrome-muted)" }}>{item.requesterName}</span>
+            <li key={item.id} className="flex items-center gap-2 py-2 text-sm">
+              <div className="min-w-0 flex-1">
+                <p className="[overflow-wrap:anywhere]">{item.title}</p>
+                <p className="truncate text-xs" style={{ color: "var(--book-chrome-muted)" }}>{item.requesterName}</p>
+              </div>
+              {canSchedule(item) && (
+                <button type="button" disabled={locked || failed || item.id === scheduledId}
+                  onClick={() => onSchedule(item)} aria-label={`${item.title} 다음에 부르기`}
+                  className="min-h-9 shrink-0 rounded-lg border px-2 text-xs font-medium disabled:opacity-55"
+                  style={{ borderColor: "var(--book-chrome-border)", backgroundColor: "var(--book-chrome-surface)" }}>
+                  {item.id === scheduledId ? "예약됨" : "다음에 부르기"}
+                </button>
+              )}
             </li>
           ))}
         </ol>
