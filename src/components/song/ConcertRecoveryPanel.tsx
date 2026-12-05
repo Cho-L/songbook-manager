@@ -5,7 +5,7 @@ import { playlistRepository } from "../../services/playlistRepository";
 import { getAdminRequestRepository } from "../../services/songRequestRepository";
 import type { Playlist } from "../../types/playlist";
 import type { Song } from "../../types/song";
-import { clearConcertRecovery, concertRecoveryKey, readConcertRecovery, type ConcertRecovery } from "../../utils/concertRecovery";
+import { clearConcertRecovery, concertRecoveryPrefix, readConcertRecovery, type ConcertRecovery } from "../../utils/concertRecovery";
 
 async function inspect(bookId: string, checkpoint: ConcertRecovery) {
   const [request, entries] = await Promise.all([
@@ -34,7 +34,7 @@ export function ConcertRecoveryPanel({ bookId, songs, playlists }: Props) {
 
   useEffect(() => {
     function sync(event: StorageEvent) {
-      if (event.key === concertRecoveryKey(bookId) || event.key === null) setCheckpoint(readConcertRecovery(bookId));
+      if (event.key === null || event.key.startsWith(concertRecoveryPrefix(bookId))) setCheckpoint(readConcertRecovery(bookId));
     }
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
@@ -89,8 +89,7 @@ export function ConcertRecoveryPanel({ bookId, songs, playlists }: Props) {
       }
       setStatus({ id: current.id, result: latest });
       if (latest.needsReview || !latest.nextAvailable) return;
-      clearConcertRecovery(bookId, current.id);
-      navigate(`${addressedBook}/playlists/${encodeURIComponent(current.playlistId)}/concert?${new URLSearchParams({ start: nextSong.id, recovery: "1" })}`);
+      navigate(`${addressedBook}/playlists/${encodeURIComponent(current.playlistId)}/concert?${new URLSearchParams({ start: nextSong.id, recovery: current.id })}`);
     } catch {
       notify("공연 진행 위치를 다시 확인하지 못했어요.", "error");
     } finally {

@@ -21,6 +21,7 @@ import { useAutoLyrics } from "../hooks/useAutoLyrics";
 import { AutoLyricsBar } from "../components/song/AutoLyricsBar";
 import { buildLiveLyrics, buildLiveQueue, toLiveSong, type LiveStateInput } from "../utils/liveBroadcast";
 import { canManageBook } from "../utils/permissions";
+import { clearConcertRecovery, readConcertRecovery } from "../utils/concertRecovery";
 import type { PublicQueueItem } from "../utils/songRequest";
 import type { Song } from "../types/song";
 
@@ -60,7 +61,7 @@ const ACCENT = "var(--book-accent, #fbbf24)";
 export function ConcertModePage(props: ConcertModePageProps) {
   const { ownerId, playlistId } = useParams();
   const [params] = useSearchParams();
-  return <ConcertSession key={`${ownerId}:${playlistId}:${params.get("rehearsal") === "1"}`} {...props} />;
+  return <ConcertSession key={`${ownerId}:${playlistId}:${params.get("rehearsal") === "1"}:${params.get("recovery") ?? ""}`} {...props} />;
 }
 
 function ConcertSession({ songs, loading }: ConcertModePageProps) {
@@ -76,13 +77,14 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
   const wakeLock = useWakeLock();
 
   const startSongId = searchParams.get("start") ?? undefined;
-  const recovery = searchParams.get("recovery") === "1";
+  const recoveryId = searchParams.get("recovery");
   const [cursor, setIndex] = useState<number | null>(null);
   const [restartKey, setRestartKey] = useState(0);
   const startIndex = startSongId ? playlistSongIds.indexOf(startSongId) : -1;
   const initialIndex = Math.max(0, startIndex);
   const index = cursor ?? initialIndex;
-  const missingRecoverySong = recovery && cursor === null && startIndex < 0;
+  const missingRecoverySong = Boolean(recoveryId && cursor === null &&
+    (startIndex < 0 || !songs.some((item) => item.id === startSongId && item.ownerId === ownerId)));
 
   const total = playlistSongIds.length;
   const finished = total > 0 && index >= total;
@@ -95,6 +97,14 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
   const auto = useAutoLyrics(rawSong);
   const song = auto.song;
   const nextSong = nextSongId ? songs.find((s) => s.id === nextSongId) : undefined;
+  useEffect(() => {
+    if (!recoveryId || !ownerId || !showRequestPanel || loading || playlistLoading || missingRecoverySong
+      || !rawSong || rawSong.id !== startSongId || rawSong.ownerId !== ownerId) return;
+    const checkpoint = readConcertRecovery(ownerId, recoveryId);
+    if (checkpoint?.playlistId === playlistId && checkpoint?.nextSongId === startSongId) {
+      clearConcertRecovery(ownerId, recoveryId);
+    }
+  }, [loading, missingRecoverySong, ownerId, playlistId, playlistLoading, rawSong, recoveryId, showRequestPanel, startSongId]);
 
   const bookStyle = {
     "--book-accent": design.accentColor,
@@ -108,10 +118,10 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
 
   const advancePlaylist = useCallback(() => setIndex((i) => Math.min(total, (i ?? initialIndex) + 1)), [initialIndex, total]);
   const goPrev = useCallback(() => {
-    if (pending || requested || index === 0) return;
+    if (pending || requested || missingRecoverySong || index === 0) return;
     cancelSchedule();
     setIndex((i) => Math.max(0, (i ?? initialIndex) - 1));
-  }, [cancelSchedule, index, initialIndex, pending, requested]);
+  }, [cancelSchedule, index, initialIndex, missingRecoverySong, pending, requested]);
   const returnFromRequest = useCallback(async (status: "done" | "approved") => {
     if (await finish(status)) advancePlaylist();
   }, [advancePlaylist, finish]);
@@ -273,7 +283,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
     );
   }
 
-  if (total === 0) {
+  if (total === 0 && !missingRecoverySong) {
     return (
       <div
         className="min-h-screen flex flex-col items-center justify-center text-center px-6"
@@ -325,7 +335,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
         {missingRecoverySong ? (
           <div className="text-center" style={{ color: CHROME_TEXT }}>
             <p>저장한 다음 곡을 찾을 수 없어요.</p>
-            <button type="button" onClick={exitConcert} className="mt-3 min-h-10 underline">플레이리스트로 돌아가기</button>
+            <button type="button" onClick={() => navigate(`/books/${ownerId}/broadcast-prep`)} className="mt-3 min-h-10 underline">방송 준비로 돌아가기</button>
           </div>
         ) : <span style={{ color: CHROME_MUTED }}>곡을 찾을 수 없어요.</span>}
       </div>

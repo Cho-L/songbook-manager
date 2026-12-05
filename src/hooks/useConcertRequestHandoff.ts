@@ -66,15 +66,18 @@ export function useConcertRequestHandoff(
       await repo.setStatus(current.id, "playing", { bookId, songId: insertion.song.id, from: "approved" });
       if (!mounted.current) {
         await repo.setStatus(current.id, "approved", { bookId, songId: insertion.song.id, from: "playing" });
-        clearConcertRecovery(bookId, recovery?.id);
+        clearConcertRecovery(bookId, recovery);
         refreshQueue(bookId);
         return;
       }
-      setInsertion({ ...insertion, request: { ...insertion.request, requesterName: current.requesterName }, phase: "playing", recoveryId: recovery?.id });
+      setInsertion({ ...insertion, request: { ...insertion.request, requesterName: current.requesterName }, phase: "playing", recoveryId: recovery });
       refreshQueue(bookId);
     } catch (error) {
-      if (error instanceof RequestConflictError) clearConcertRecovery(bookId, recovery?.id, recovery?.previous);
-      if (mounted.current) notify(error instanceof RequestConflictError ? "대기열 상태가 바뀌었거나 다른 신청곡이 재생 중이에요." : "신청곡을 시작하지 못했어요. 다시 시도해 주세요.", "error");
+      if (error instanceof RequestConflictError) clearConcertRecovery(bookId, recovery);
+      if (mounted.current) notify(error instanceof RequestConflictError
+        ? "대기열 상태가 바뀌었거나 다른 신청곡이 재생 중이에요."
+        : recovery ? "신청곡 시작 여부를 확인하지 못했어요. 방송 준비에서 상태를 확인해 주세요."
+          : "신청곡을 시작하지 못했어요. 신청곡 관리에서 상태를 확인해 주세요.", "error");
       refreshQueue(bookId);
     } finally {
       locked.current = false;
@@ -98,9 +101,9 @@ export function useConcertRequestHandoff(
       locked.current = false;
       if (mounted.current) setPending(false);
     }
-    clearConcertRecovery(bookId, insertion.recoveryId);
     refreshQueue(bookId);
     if (!mounted.current) return false;
+    clearConcertRecovery(bookId, insertion.recoveryId);
     setInsertion(null);
     return true;
   }, [bookId, enabled, insertion]);
