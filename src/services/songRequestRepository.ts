@@ -41,18 +41,20 @@ export class RequestSetupError extends Error {
   }
 }
 
-interface RequestStatusGuard {
+type RequestStatusGuard = {
   bookId: string;
   songId: string;
-  from: RequestStatus;
-}
+} & (
+  { from: "playing"; updatedAt: string }
+  | { from: Exclude<RequestStatus, "playing">; updatedAt?: string }
+);
 
 export interface AdminRequestRepository {
   list(bookId: string): Promise<SongRequest[]>;
   get(id: string): Promise<SongRequest | null>;
   getSettings(bookId: string): Promise<RequestSettings>;
   saveSettings(bookId: string, settings: RequestSettings): Promise<void>;
-  setStatus(id: string, status: RequestStatus, guard?: RequestStatusGuard): Promise<void>;
+  setStatus(id: string, status: RequestStatus, guard?: RequestStatusGuard): Promise<string | undefined>;
   /** 이 곡을 "재생 중"으로 만든다. 이미 재생 중이던 신청곡은 완료 처리한다. */
   startPlaying(bookId: string, id: string): Promise<void>;
   /** 주어진 순서대로 position 을 1..n 으로 다시 매긴다 */
@@ -102,6 +104,11 @@ class HttpPublicClient implements PublicRequestClient {
 
 interface LocalRow extends SongRequest {
   requesterKey: string;
+}
+
+function touchLocalRequest(row: LocalRow) {
+  row.updatedAt = new Date(Math.max(Date.now(), (Date.parse(row.updatedAt ?? "") || 0) + 1)).toISOString();
+  return row.updatedAt;
 }
 const LOCAL_REQ = (b: string) => `songbook:song-requests:${b}`;
 const LOCAL_SET = (b: string) => `songbook:song-request-settings:${b}`;
@@ -208,36 +215,30 @@ class LocalAdminRepository implements AdminRequestRepository {
   async saveSettings(bookId: string, s: RequestSettings) {
     localStorage.setItem(LOCAL_SET(bookId), JSON.stringify(normalizeSettings(s)));
   }
-  private patch(id: string, fn: (r: LocalRow, rows: LocalRow[]) => void) {
-    const b = this.findBook(id);
+  async setStatus(id: string, status: RequestStatus, guard?: RequestStatusGuard) {
+    const b = guard?.bookId ?? this.findBook(id);
     if (!b) return;
     const rows = readRows(b);
     const r = rows.find((x) => x.id === id);
-    if (r) fn(r, rows);
-    writeRows(b, rows);
-  }
-  async setStatus(id: string, status: RequestStatus, guard?: RequestStatusGuard) {
-    if (guard && !readRows(guard.bookId).some((row) => row.id === id && row.songId === guard.songId && row.status === guard.from)) {
+    if (guard && (!r || r.bookId !== guard.bookId || r.songId !== guard.songId
+      || r.status !== guard.from || !canTransition(guard.from, status)
+      || (guard.updatedAt !== undefined && r.updatedAt !== guard.updatedAt))) {
       throw new RequestConflictError(CONFLICT_MSG);
     }
-    this.patch(id, (r, rows) => {
-      if (guard && (r.bookId !== guard.bookId || r.songId !== guard.songId || r.status !== guard.from || !canTransition(guard.from, status))) {
-        throw new RequestConflictError(CONFLICT_MSG);
-      }
-      if (guard && status === "playing" && rows.some((row) => row.id !== id && row.status === "playing")) {
-        throw new RequestConflictError("이미 재생 중인 신청곡이 있어요.");
-      }
-      // 이미 다른 화면에서 처리된 신청을 오래된 화면이 다시 바꾸지 못하게 한다 (승인 중복 방지)
-      if (r.status === status) return;
-      if (!canTransition(r.status, status)) throw new RequestConflictError("이미 다른 화면에서 처리된 신청이에요. 목록을 새로 고쳤어요.");
-      if (["pending", "approved", "playing"].includes(status) && rows.some((x) => x.id !== id && x.songId && x.songId === r.songId && ["pending", "approved", "playing"].includes(x.status))) {
-        throw new RequestConflictError("같은 곡이 이미 대기열에 있어서 되돌릴 수 없어요.");
-      }
-      r.status = status;
-      const now = new Date().toISOString();
-      if ((status === "approved" || status === "playing") && !r.approvedAt) r.approvedAt = now;
-      if (status === "done" || status === "rejected" || status === "canceled") r.doneAt = now;
-    });
+    if (!r || r.status === status) return r?.updatedAt;
+    if (guard && status === "playing" && rows.some((row) => row.id !== id && row.status === "playing")) {
+      throw new RequestConflictError("이미 재생 중인 신청곡이 있어요.");
+    }
+    if (!canTransition(r.status, status)) throw new RequestConflictError(CONFLICT_MSG);
+    if (["pending", "approved", "playing"].includes(status) && rows.some((x) => x.id !== id && x.songId && x.songId === r.songId && ["pending", "approved", "playing"].includes(x.status))) {
+      throw new RequestConflictError("같은 곡이 이미 대기열에 있어서 되돌릴 수 없어요.");
+    }
+    r.status = status;
+    const now = touchLocalRequest(r);
+    if ((status === "approved" || status === "playing") && !r.approvedAt) r.approvedAt = now;
+    if (status === "done" || status === "rejected" || status === "canceled") r.doneAt = now;
+    writeRows(b, rows);
+    return now;
   }
   async skip(bookId: string, id: string) {
     const rows = readRows(bookId);
@@ -245,23 +246,30 @@ class LocalAdminRepository implements AdminRequestRepository {
     if (!t || (t.status !== "approved" && t.status !== "playing")) throw new RequestConflictError("이미 다른 화면에서 처리된 신청이에요. 목록을 새로 고쳤어요.");
     t.status = "approved";
     t.position = Math.max(0, ...rows.map((r) => r.position)) + 1;
+    touchLocalRequest(t);
     writeRows(bookId, rows);
   }
   async startPlaying(bookId: string, id: string) {
     const rows = readRows(bookId);
     const target = rows.find((r) => r.id === id);
     if (!target || (target.status !== "approved" && target.status !== "playing")) throw new RequestConflictError("이미 다른 화면에서 처리된 신청이에요. 목록을 새로 고쳤어요.");
-    const now = new Date().toISOString();
-    for (const r of rows) if (r.status === "playing" && r.id !== id) { r.status = "done"; r.doneAt = now; }
-    const t = rows.find((r) => r.id === id);
-    if (t) { t.status = "playing"; t.approvedAt = t.approvedAt ?? now; }
+    for (const r of rows) if (r.status === "playing" && r.id !== id) { r.status = "done"; r.doneAt = touchLocalRequest(r); }
+    target.status = "playing";
+    const updatedAt = touchLocalRequest(target);
+    target.approvedAt ??= updatedAt;
     writeRows(bookId, rows);
   }
   async reorder(orderedIds: string[]) {
     const b = orderedIds[0] ? this.findBook(orderedIds[0]) : null;
     if (!b) return;
     const rows = readRows(b);
-    orderedIds.forEach((id, i) => { const r = rows.find((x) => x.id === id); if (r) r.position = i + 1; });
+    orderedIds.forEach((id, i) => {
+      const r = rows.find((x) => x.id === id);
+      if (r) {
+        r.position = i + 1;
+        touchLocalRequest(r);
+      }
+    });
     writeRows(b, rows);
   }
   async clearFinished(bookId: string) {
@@ -273,13 +281,13 @@ class LocalAdminRepository implements AdminRequestRepository {
 
 interface ReqRow {
   id: string; book_id: string; song_id: string | null; title: string; artist: string; requester_name: string;
-  source: RequestSource; status: RequestStatus; position: number; requested_at: string; approved_at: string | null; done_at: string | null;
+  source: RequestSource; status: RequestStatus; position: number; requested_at: string; approved_at: string | null; done_at: string | null; updated_at: string;
 }
-const COLS = "id,book_id,song_id,title,artist,requester_name,source,status,position,requested_at,approved_at,done_at";
+const COLS = "id,book_id,song_id,title,artist,requester_name,source,status,position,requested_at,approved_at,done_at,updated_at";
 function rowToRequest(r: ReqRow): SongRequest {
   return {
     id: r.id, bookId: r.book_id, songId: r.song_id, title: r.title, artist: r.artist ?? "", requesterName: r.requester_name,
-    source: r.source, status: r.status, position: r.position, requestedAt: r.requested_at, approvedAt: r.approved_at, doneAt: r.done_at,
+    source: r.source, status: r.status, position: r.position, requestedAt: r.requested_at, approvedAt: r.approved_at, doneAt: r.done_at, updatedAt: r.updated_at,
   };
 }
 function setupError(e: { code?: string; message?: string }): Error {
@@ -326,9 +334,14 @@ class SupabaseAdminRepository implements AdminRequestRepository {
     const allowedFrom = (Object.keys(STATUS_ORDER) as RequestStatus[]).filter((f) => canTransition(f, status) && (!guard || f === guard.from));
     if (!allowedFrom.length) throw new RequestConflictError(CONFLICT_MSG);
     const update = this.db().from("song_requests").update({ status }).eq("id", id).in("status", allowedFrom);
-    const { data, error } = await (guard ? update.eq("book_id", guard.bookId).eq("song_id", guard.songId) : update).select("id");
+    if (guard) {
+      update.eq("book_id", guard.bookId).eq("song_id", guard.songId);
+      if (guard.updatedAt !== undefined) update.eq("updated_at", guard.updatedAt);
+    }
+    const { data, error } = await update.select("updated_at");
     if (error) throw setupError(error);
     if (!data || data.length === 0) throw new RequestConflictError(CONFLICT_MSG);
+    return (data[0] as { updated_at: string }).updated_at;
   }
   async startPlaying(bookId: string, id: string) {
     const db = this.db();

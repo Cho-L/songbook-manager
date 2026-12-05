@@ -31,8 +31,18 @@ test("guarded concert transitions cannot take another book, changed song, or act
   assert.equal((await repo.get("request-y"))?.status, "playing");
 
   await repo.setStatus("request-y", "done");
-  await repo.setStatus("request-x", "playing", guard);
+  const firstPlayback = await repo.setStatus("request-x", "playing", guard);
+  assert.ok(firstPlayback);
   await assert.rejects(repo.setStatus("request-x", "playing", guard), RequestConflictError);
-  await repo.setStatus("request-x", "approved", { ...guard, from: "playing" });
+  const playing = { ...guard, from: "playing" as const, updatedAt: firstPlayback };
+  await repo.skip("book-a", "request-x");
+  await repo.startPlaying("book-a", "request-x");
+  const restarted = await repo.get("request-x");
+  assert.ok(restarted?.updatedAt);
+  assert.notEqual(restarted.updatedAt, firstPlayback);
+  await assert.rejects(repo.setStatus("request-x", "done", playing), RequestConflictError);
+  await assert.rejects(repo.setStatus("request-x", "approved", playing), RequestConflictError);
+  assert.equal((await repo.get("request-x"))?.status, "playing");
+  await repo.setStatus("request-x", "approved", { ...playing, updatedAt: restarted.updatedAt });
   assert.equal((await repo.get("request-x"))?.status, "approved");
 });

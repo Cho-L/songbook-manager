@@ -6,11 +6,12 @@ import type { PublicQueueItem } from "../utils/songRequest";
 import type { Song } from "../types/song";
 
 type Insertion = {
-  phase: "scheduled" | "playing";
   request: PublicQueueItem;
   song: Song;
-  recoveryId?: string | null;
-};
+} & (
+  { phase: "scheduled" | "interrupted" }
+  | { phase: "playing"; updatedAt: string; recoveryId: string | null }
+);
 
 function refreshQueue(bookId: string) {
   try {
@@ -63,14 +64,17 @@ export function useConcertRequestHandoff(
       if (playlistId) recovery = recordConcertRecovery(bookId, {
         playlistId, requestId: current.id, songId: insertion.song.id, nextSongId: nextSongId ?? null,
       });
-      await repo.setStatus(current.id, "playing", { bookId, songId: insertion.song.id, from: "approved" });
+      const updatedAt = await repo.setStatus(current.id, "playing", {
+        bookId, songId: insertion.song.id, from: "approved", updatedAt: current.updatedAt,
+      });
+      if (!updatedAt) throw new Error("Missing request state after starting playback");
       if (!mounted.current) {
-        await repo.setStatus(current.id, "approved", { bookId, songId: insertion.song.id, from: "playing" });
+        await repo.setStatus(current.id, "approved", { bookId, songId: insertion.song.id, from: "playing", updatedAt });
         clearConcertRecovery(bookId, recovery);
         refreshQueue(bookId);
         return;
       }
-      setInsertion({ ...insertion, request: { ...insertion.request, requesterName: current.requesterName }, phase: "playing", recoveryId: recovery });
+      setInsertion({ ...insertion, request: { ...insertion.request, requesterName: current.requesterName }, phase: "playing", updatedAt, recoveryId: recovery });
       refreshQueue(bookId);
     } catch (error) {
       if (error instanceof RequestConflictError) clearConcertRecovery(bookId, recovery);
@@ -90,13 +94,17 @@ export function useConcertRequestHandoff(
     locked.current = true;
     setPending(true);
     try {
-      await getAdminRequestRepository().setStatus(insertion.request.id, status, { bookId, songId: insertion.song.id, from: "playing" });
+      await getAdminRequestRepository().setStatus(insertion.request.id, status, {
+        bookId, songId: insertion.song.id, from: "playing", updatedAt: insertion.updatedAt,
+      });
     } catch (error) {
       if (!(error instanceof RequestConflictError)) {
         if (mounted.current) notify("신청곡 상태를 저장하지 못했어요. 다시 시도해 주세요.", "error");
         return false;
       }
-      if (mounted.current) notify("다른 화면에서 신청곡 상태가 이미 바뀌었어요.", "info");
+      if (mounted.current) setInsertion({ phase: "interrupted", request: insertion.request, song: insertion.song });
+      refreshQueue(bookId);
+      return false;
     } finally {
       locked.current = false;
       if (mounted.current) setPending(false);

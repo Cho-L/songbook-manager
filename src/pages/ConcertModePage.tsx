@@ -80,6 +80,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
   const recoveryId = searchParams.get("recovery");
   const [cursor, setIndex] = useState<number | null>(null);
   const [restartKey, setRestartKey] = useState(0);
+  const [waitingForRequest, setWaitingForRequest] = useState(false);
   const startIndex = startSongId ? playlistSongIds.indexOf(startSongId) : -1;
   const initialIndex = Math.max(0, startIndex);
   const index = cursor ?? initialIndex;
@@ -93,7 +94,8 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
   const { insertion, pending, schedule, cancelSchedule, start, finish } = useConcertRequestHandoff(ownerId, playlistId, nextSongId, showRequestPanel);
   const scheduled = showRequestPanel && insertion?.phase === "scheduled" ? insertion : null;
   const requested = showRequestPanel && insertion?.phase === "playing" ? insertion : null;
-  const rawSong = requested?.song ?? songs.find((s) => s.id === currentSongId);
+  const interrupted = insertion?.phase === "interrupted";
+  const rawSong = interrupted ? undefined : requested?.song ?? songs.find((s) => s.id === currentSongId);
   const auto = useAutoLyrics(rawSong);
   const song = auto.song;
   const nextSong = nextSongId ? songs.find((s) => s.id === nextSongId) : undefined;
@@ -116,29 +118,38 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
     color: design.textColor,
   } as React.CSSProperties;
 
-  const advancePlaylist = useCallback(() => setIndex((i) => Math.min(total, (i ?? initialIndex) + 1)), [initialIndex, total]);
+  const advancePlaylist = useCallback(() => {
+    setWaitingForRequest(false);
+    setIndex((i) => Math.min(total, (i ?? initialIndex) + 1));
+  }, [initialIndex, total]);
   const goPrev = useCallback(() => {
-    if (pending || requested || missingRecoverySong || index === 0) return;
+    if (pending || requested || interrupted || missingRecoverySong || index === 0) return;
     cancelSchedule();
+    setWaitingForRequest(false);
     setIndex((i) => Math.max(0, (i ?? initialIndex) - 1));
-  }, [cancelSchedule, index, initialIndex, missingRecoverySong, pending, requested]);
+  }, [cancelSchedule, index, initialIndex, interrupted, missingRecoverySong, pending, requested]);
   const returnFromRequest = useCallback(async (status: "done" | "approved") => {
     if (await finish(status)) advancePlaylist();
   }, [advancePlaylist, finish]);
   const goNext = useCallback(() => {
-    if (pending || missingRecoverySong) return;
+    if (pending || interrupted || missingRecoverySong) return;
     if (requested) void returnFromRequest("done");
     else if (scheduled) void start();
     else advancePlaylist();
-  }, [advancePlaylist, missingRecoverySong, pending, requested, returnFromRequest, scheduled, start]);
+  }, [advancePlaylist, interrupted, missingRecoverySong, pending, requested, returnFromRequest, scheduled, start]);
   const onPlayerEnded = useCallback(() => {
-    if (pending || scheduled) return;
-    if (requested) void returnFromRequest("done");
-    else advancePlaylist();
-  }, [advancePlaylist, pending, requested, returnFromRequest, scheduled]);
+    if (interrupted) return;
+    if (scheduled) setWaitingForRequest(true);
+    else if (!pending) {
+      if (requested) void returnFromRequest("done");
+      else advancePlaylist();
+    }
+  }, [advancePlaylist, interrupted, pending, requested, returnFromRequest, scheduled]);
   const restart = useCallback(() => {
-    if (!pending) setRestartKey((k) => k + 1);
-  }, [pending]);
+    if (pending || interrupted) return;
+    setWaitingForRequest(false);
+    setRestartKey((k) => k + 1);
+  }, [interrupted, pending]);
 
   const exitConcert = useCallback(async () => {
     if (pending || (requested && !await finish("approved"))) return;
@@ -233,7 +244,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
     const t = getNow();
     return t === undefined ? null : { pos: t, rate: getRate() };
   }, [getNow, getRate]);
-  useLivePublisher(liveState, liveClock, !rehearsal);
+  useLivePublisher(liveState, liveClock, !rehearsal && !interrupted, !interrupted);
 
   const lineRefs = useRef<Array<HTMLParagraphElement | null>>([]);
   useEffect(() => {
@@ -279,6 +290,17 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
     return (
       <div className="min-h-screen flex items-center justify-center text-sm" style={bookStyle}>
         <span style={{ color: CHROME_MUTED }}>불러오는 중...</span>
+      </div>
+    );
+  }
+
+  if (interrupted) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-3 px-6 text-center" style={bookStyle}>
+        <p role="status">다른 화면에서 신청곡 상태가 바뀌어 이 공연 화면을 멈췄어요.</p>
+        <button type="button" onClick={() => navigate(`/books/${ownerId}/broadcast-prep`)} className="min-h-10 underline" style={{ color: CHROME_TEXT }}>
+          방송 준비로 돌아가기
+        </button>
       </div>
     );
   }
@@ -403,6 +425,17 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
               {scheduled ? "다음 신청곡" : requested ? "공연 복귀" : "다음 곡"} · {nextTitle}
             </p>
           )}
+          {scheduled && (
+            <p className="mb-4 text-sm break-words" style={{ color: CHROME_TEXT }}>
+              복귀할 곡 · {nextSong?.title ?? "이후 예정곡 없음"}
+            </p>
+          )}
+          {requested && (
+            <button type="button" disabled={pending} onClick={() => void returnFromRequest("approved")}
+              className="mb-4 min-h-10 rounded-md px-3 py-2 text-sm underline underline-offset-4 disabled:opacity-50" style={{ color: CHROME_TEXT }}>
+              신청곡을 대기열로 돌리고 공연 복귀
+            </button>
+          )}
 
           {song.youtubeVideoId ? (
             playbackError ? (
@@ -413,12 +446,6 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
                 <p className="text-[13px]" style={{ color: CHROME_MUTED }}>
                   {rehearsal || requested ? "이 MR은 여기서 재생할 수 없어요." : scheduled ? "MR을 새 탭에서 열었어요. 준비되면 예약 신청곡을 시작하세요." : "이 영상은 여기서 재생할 수 없어 새 탭으로 열었어요. 다음 곡으로 넘어갑니다..."}
                 </p>
-                {requested && (
-                  <button type="button" disabled={pending} onClick={() => void returnFromRequest("approved")}
-                    className="min-h-10 rounded-md px-3 py-2 text-sm underline underline-offset-4" style={{ color: CHROME_TEXT }}>
-                    신청곡을 대기열로 돌리고 공연 복귀
-                  </button>
-                )}
                 {rehearsal && (
                   <a href={`https://www.youtube.com/watch?v=${song.youtubeVideoId}`} target="_blank" rel="noopener noreferrer"
                     className="min-h-10 rounded-md px-3 py-2 text-sm underline underline-offset-4" style={{ color: CHROME_TEXT }}>
@@ -496,14 +523,14 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
                     <dd className="mt-1 break-words font-semibold">{song.title}</dd>
                   </div>
                   <div className="min-w-0">
-                    <dt className="text-xs" style={{ color: CHROME_MUTED }}>다음 예정곡</dt>
-                    <dd className="mt-1 break-words">{nextTitle ?? "마지막 곡이에요"}</dd>
+                    <dt className="text-xs" style={{ color: CHROME_MUTED }}>{scheduled || requested ? "복귀할 곡" : "다음 예정곡"}</dt>
+                    <dd className="mt-1 break-words">{nextSong?.title ?? "이후 예정곡 없음"}</dd>
                   </div>
                 </dl>
                 {scheduled && (
                   <div className="flex items-center justify-between gap-3 text-sm" style={{ color: CHROME_TEXT }}>
                     <p className="min-w-0 break-words">다음에 부를 신청곡 · {scheduled.song.title}</p>
-                    <button type="button" disabled={pending} onClick={cancelSchedule} className="min-h-9 shrink-0 px-2 text-xs underline">예약 취소</button>
+                    <button type="button" disabled={pending} onClick={() => { cancelSchedule(); setWaitingForRequest(false); }} className="min-h-9 shrink-0 px-2 text-xs underline">예약 취소</button>
                   </div>
                 )}
                 <ConcertRequestPanel key={ownerId} bookId={ownerId} scheduledId={scheduled?.request.id}
@@ -527,6 +554,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
                       onClick={() => {
                         if (i === index) return;
                         cancelSchedule();
+                        setWaitingForRequest(false);
                         setIndex(i);
                       }}
                       className="text-left rounded-lg px-3 py-2 text-[13px] truncate"
@@ -549,41 +577,48 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
 
       {/* 하단 컨트롤 바 — 모바일/PC 공통, 큰 터치 영역 */}
       <div
-        className="fixed bottom-0 left-0 right-0 border-t px-5 py-3 flex items-center justify-center gap-3"
+        className="fixed bottom-0 left-0 right-0 border-t px-5 py-3"
         style={{ backgroundColor: design.backgroundColor, borderColor: CHROME_BORDER }}
       >
-        <button
-          type="button"
-          onClick={goPrev}
-          disabled={index === 0 || pending || Boolean(requested)}
-          className="flex-1 max-w-[160px] rounded-xl py-3.5 border disabled:opacity-30 flex items-center justify-center gap-1.5"
-          style={{ borderColor: CHROME_BORDER, color: CHROME_TEXT }}
-          aria-label="이전 곡"
-        >
-          <ChevronLeft className="h-4 w-4" /> 이전
-        </button>
-        <button
-          type="button"
-          onClick={restart}
-          disabled={pending}
-          className="rounded-full p-3.5"
-          style={{ backgroundColor: CHROME_SURFACE, color: CHROME_TEXT }}
-          aria-label="현재 곡 다시 시작"
-          title="현재 곡 다시 시작"
-        >
-          <RotateCcw className="h-4 w-4" />
-        </button>
-        <button
-          type="button"
-          onClick={goNext}
-          disabled={pending}
-          className={`flex-1 rounded-xl py-3.5 flex items-center justify-center gap-1.5 font-medium disabled:opacity-50 ${insertion ? "max-w-[220px]" : "max-w-[160px]"}`}
-          style={{ backgroundColor: ACCENT, color: "#14161F" }}
-          aria-label={nextLabel}
-        >
-          {/* 마지막 곡에서 누르면 "공연 종료" 화면으로 넘어가므로, 실수로 누르지 않게 라벨로 알려준다 */}
-          {pending ? "처리 중…" : scheduled || requested ? nextLabel : index + 1 >= total ? "마치기" : "다음"} <ChevronRight className="h-4 w-4" />
-        </button>
+        {scheduled && waitingForRequest && (
+          <p role="status" className="mb-2 text-center text-sm font-semibold" style={{ color: CHROME_TEXT }}>
+            예정곡이 끝났어요. 준비되면 예약 신청곡을 시작하세요.
+          </p>
+        )}
+        <div className="flex items-center justify-center gap-3">
+          <button
+            type="button"
+            onClick={goPrev}
+            disabled={index === 0 || pending || Boolean(requested)}
+            className="flex-1 max-w-[160px] rounded-xl py-3.5 border disabled:opacity-30 flex items-center justify-center gap-1.5"
+            style={{ borderColor: CHROME_BORDER, color: CHROME_TEXT }}
+            aria-label="이전 곡"
+          >
+            <ChevronLeft className="h-4 w-4" /> 이전
+          </button>
+          <button
+            type="button"
+            onClick={restart}
+            disabled={pending}
+            className="rounded-full p-3.5"
+            style={{ backgroundColor: CHROME_SURFACE, color: CHROME_TEXT }}
+            aria-label="현재 곡 다시 시작"
+            title="현재 곡 다시 시작"
+          >
+            <RotateCcw className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={goNext}
+            disabled={pending}
+            className={`flex-1 rounded-xl py-3.5 flex items-center justify-center gap-1.5 font-medium disabled:opacity-50 ${insertion ? "max-w-[220px]" : "max-w-[160px]"}`}
+            style={{ backgroundColor: ACCENT, color: "#14161F" }}
+            aria-label={nextLabel}
+          >
+            {/* 마지막 곡에서 누르면 "공연 종료" 화면으로 넘어가므로, 실수로 누르지 않게 라벨로 알려준다 */}
+            {pending ? "처리 중…" : scheduled || requested ? nextLabel : index + 1 >= total ? "마치기" : "다음"} <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
       </div>
     </div>
   );

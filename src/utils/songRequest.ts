@@ -26,6 +26,7 @@ export interface SongRequest {
   requestedAt: string;
   approvedAt: string | null;
   doneAt: string | null;
+  updatedAt?: string;
 }
 
 export interface RequestSettings {
