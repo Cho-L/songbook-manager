@@ -405,7 +405,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
       </div>
 
       {/* 본문: PC에서는 좌(가사/영상) + 우(공연 큐) 2단 레이아웃, 모바일은 1단 */}
-      <div className="flex-1 w-full max-w-7xl mx-auto px-5 lg:px-10 pb-40 lg:pb-10 lg:grid lg:grid-cols-[1fr_320px] lg:gap-12">
+      <div className="flex-1 w-full max-w-7xl mx-auto px-5 lg:px-10 pb-40 lg:grid lg:grid-cols-[1fr_320px] lg:gap-12">
         <div className="min-w-0">
           <h1 className="text-2xl lg:text-3xl font-semibold font-serif break-words">
             {song.title}
