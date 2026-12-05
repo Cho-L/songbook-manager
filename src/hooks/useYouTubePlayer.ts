@@ -120,7 +120,7 @@ export function useYouTubePlayer(
   const bufferingTimeoutRef = useRef<number | null>(null);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [playbackError, setPlaybackError] = useState(false);
+  const [failedPlayer, setFailedPlayer] = useState<{ containerId: string; videoId: string } | null>(null);
   const [phase, setPhase] = useState<PlayerPhase>("idle");
   const [seekCount, setSeekCount] = useState(0);
   const lastReadRef = useRef<{ t: number; wall: number; playing: boolean } | null>(null);
@@ -130,7 +130,8 @@ export function useYouTubePlayer(
   useEffect(() => {
     if (!enabled || !videoId) return;
     let cancelled = false;
-    setPlaybackError(false);
+    let failed = false;
+    setFailedPlayer(null);
     // 곡(영상)이 바뀌면 이전 곡의 재생 시간을 버린다 — 안 그러면 새 곡 가사가 이전 곡 시간 기준으로 계산된다.
     setCurrentTime(0);
     setDuration(0);
@@ -152,6 +153,8 @@ export function useYouTubePlayer(
     // 심어둔 iframe이 있어서 재조정 중 DOM이 꼬이고, 검은 화면/먹통
     // 상태가 화면에 그대로 남는 문제가 생겼다.)
     function failPlayback() {
+      if (cancelled || failed || !videoId) return;
+      failed = true;
       clearBufferingTimeout();
       if (intervalRef.current !== null) {
         window.clearInterval(intervalRef.current);
@@ -159,7 +162,7 @@ export function useYouTubePlayer(
       }
       playerRef.current?.destroy();
       playerRef.current = null;
-      setPlaybackError(true);
+      setFailedPlayer({ containerId, videoId });
     }
 
     loadYouTubeIframeAPI().then(() => {
@@ -175,6 +178,7 @@ export function useYouTubePlayer(
             }
           },
           onStateChange: (e) => {
+            if (cancelled || failed) return;
             if (intervalRef.current !== null) {
               window.clearInterval(intervalRef.current);
               intervalRef.current = null;
@@ -244,5 +248,7 @@ export function useYouTubePlayer(
     return typeof r === "number" && r > 0 ? r : 1;
   }, []);
 
+  // An embed error belongs to its player, even before the next player's effect runs.
+  const playbackError = enabled && failedPlayer?.containerId === containerId && failedPlayer.videoId === videoId;
   return { currentTime, duration, playbackError, phase, seekCount, getNow, getRate };
 }
