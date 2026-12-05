@@ -4,6 +4,7 @@ import { useClockedLive } from "../hooks/useClockedLive";
 import { OverlayView } from "../components/overlay/OverlayView";
 import { useOverlayConfig } from "../hooks/useOverlayConfig";
 import { constrainOverlay } from "../utils/overlayStudio";
+import { announceLyricsReceiver } from "../utils/lyricsReceiverPresence";
 import { parseOverlaySettings, sanitizeOverlaySettings, type OverlaySettings } from "../types/overlay";
 import {
   LIVE_STALE_MS,
@@ -105,6 +106,10 @@ export function OverlayPage({ kind }: { kind?: "song" | "lyrics" } = {}) {
       }
     }, target, bookFilter ?? undefined);
   }, [target, bookFilter]);
+
+  useEffect(() => {
+    if (kind === "lyrics" && target) return announceLyricsReceiver(target);
+  }, [kind, target]);
 
   // 설정 동기화: 설정 화면(또는 방송 중인 화면)이 보내는 최신 설정을 받는다. 버전이 더 큰 것만 적용해서 오래된 설정이 최신 설정을 덮지 못한다.
   useEffect(() => {
