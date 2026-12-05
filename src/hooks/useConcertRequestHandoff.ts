@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { notify } from "../components/ui/feedback";
 import { getAdminRequestRepository, RequestConflictError } from "../services/songRequestRepository";
+import { clearConcertRecovery, recordConcertRecovery } from "../utils/concertRecovery";
 import type { PublicQueueItem } from "../utils/songRequest";
 import type { Song } from "../types/song";
 
@@ -8,6 +9,7 @@ type Insertion = {
   phase: "scheduled" | "playing";
   request: PublicQueueItem;
   song: Song;
+  recoveryId?: string | null;
 };
 
 function refreshQueue(bookId: string) {
@@ -20,7 +22,9 @@ function refreshQueue(bookId: string) {
   }
 }
 
-export function useConcertRequestHandoff(bookId: string | undefined, enabled: boolean) {
+export function useConcertRequestHandoff(
+  bookId: string | undefined, playlistId: string | undefined, nextSongId: string | undefined, enabled: boolean
+) {
   const [insertion, setInsertion] = useState<Insertion | null>(null);
   const [pending, setPending] = useState(false);
   const locked = useRef(false);
@@ -46,6 +50,7 @@ export function useConcertRequestHandoff(bookId: string | undefined, enabled: bo
     locked.current = true;
     setPending(true);
     const repo = getAdminRequestRepository();
+    let recovery: ReturnType<typeof recordConcertRecovery> = null;
     try {
       const current = await repo.get(insertion.request.id);
       if (!mounted.current) return;
@@ -55,22 +60,27 @@ export function useConcertRequestHandoff(bookId: string | undefined, enabled: bo
         refreshQueue(bookId);
         return;
       }
+      if (playlistId) recovery = recordConcertRecovery(bookId, {
+        playlistId, requestId: current.id, songId: insertion.song.id, nextSongId: nextSongId ?? null,
+      });
       await repo.setStatus(current.id, "playing", { bookId, songId: insertion.song.id, from: "approved" });
       if (!mounted.current) {
         await repo.setStatus(current.id, "approved", { bookId, songId: insertion.song.id, from: "playing" });
+        clearConcertRecovery(bookId, recovery?.id);
         refreshQueue(bookId);
         return;
       }
-      setInsertion({ ...insertion, request: { ...insertion.request, requesterName: current.requesterName }, phase: "playing" });
+      setInsertion({ ...insertion, request: { ...insertion.request, requesterName: current.requesterName }, phase: "playing", recoveryId: recovery?.id });
       refreshQueue(bookId);
     } catch (error) {
+      if (error instanceof RequestConflictError) clearConcertRecovery(bookId, recovery?.id, recovery?.previous);
       if (mounted.current) notify(error instanceof RequestConflictError ? "대기열 상태가 바뀌었거나 다른 신청곡이 재생 중이에요." : "신청곡을 시작하지 못했어요. 다시 시도해 주세요.", "error");
       refreshQueue(bookId);
     } finally {
       locked.current = false;
       if (mounted.current) setPending(false);
     }
-  }, [bookId, enabled, insertion]);
+  }, [bookId, enabled, insertion, nextSongId, playlistId]);
 
   const finish = useCallback(async (status: "done" | "approved") => {
     if (!enabled || !bookId || insertion?.phase !== "playing" || locked.current) return false;
@@ -88,6 +98,7 @@ export function useConcertRequestHandoff(bookId: string | undefined, enabled: bo
       locked.current = false;
       if (mounted.current) setPending(false);
     }
+    clearConcertRecovery(bookId, insertion.recoveryId);
     refreshQueue(bookId);
     if (!mounted.current) return false;
     setInsertion(null);
