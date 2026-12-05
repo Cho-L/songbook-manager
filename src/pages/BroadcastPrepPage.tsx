@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Bookmark, ListMusic, Mic, Monitor, Search, Send } from "lucide-react";
 import { OverlayView } from "../components/overlay/OverlayView";
 import { LyricsReceiverStatus } from "../components/overlay/LyricsReceiverStatus";
+import { ConcertRecoveryPanel } from "../components/song/ConcertRecoveryPanel";
 import { confirmAsync, notify } from "../components/ui/feedback";
 import { useImeSafeInput } from "../hooks/useImeSafeInput";
 import { adminOverlayConfigs } from "../services/overlayConfigRepository";
@@ -121,15 +122,25 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
       (list) => { if (current) setPlaylists(list); },
       () => { if (current) setPlaylistsFailed(true); },
     );
-    void getAdminRequestRepository().getSettings(ownerId).then(
-      (settings) => { if (current) setAccepting(settings.accepting); },
-      () => { if (current) setAccepting("error"); },
-    );
-    void adminOverlayConfigs.load(ownerId, "lyrics").then(
-      (saved) => { if (current) setOverlay(saved.config); },
-      () => { if (current) setOverlay("error"); },
-    );
-    return () => { current = false; };
+    let refreshVersion = 0;
+    function refreshBroadcastSettings() {
+      const version = ++refreshVersion;
+      const isLatest = () => current && refreshVersion === version;
+      void getAdminRequestRepository().getSettings(ownerId).then(
+        (settings) => { if (isLatest()) setAccepting(settings.accepting); },
+        () => { if (isLatest()) setAccepting("error"); },
+      );
+      void adminOverlayConfigs.load(ownerId, "lyrics").then(
+        (saved) => { if (isLatest()) setOverlay(saved.config); },
+        () => { if (isLatest()) setOverlay("error"); },
+      );
+    }
+    refreshBroadcastSettings();
+    window.addEventListener("focus", refreshBroadcastSettings);
+    return () => {
+      current = false;
+      window.removeEventListener("focus", refreshBroadcastSettings);
+    };
   }, [ownerId]);
 
   useEffect(() => {
@@ -257,6 +268,8 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
           </a>
         )}
       </header>
+
+      <ConcertRecoveryPanel key={ownerId} bookId={ownerId} songs={bookSongs} playlists={playlists} />
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
         <section className={`${panel} p-4 sm:p-5`} aria-labelledby="prep-preview">

@@ -1,0 +1,120 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { notify } from "../components/ui/feedback";
+import { getAdminRequestRepository, RequestConflictError } from "../services/songRequestRepository";
+import { clearConcertRecovery, recordConcertRecovery } from "../utils/concertRecovery";
+import type { PublicQueueItem } from "../utils/songRequest";
+import type { Song } from "../types/song";
+
+type Insertion = {
+  request: PublicQueueItem;
+  song: Song;
+} & (
+  { phase: "scheduled" | "interrupted" }
+  | { phase: "playing"; updatedAt: string; recoveryId: string | null }
+);
+
+function refreshQueue(bookId: string) {
+  try {
+    const channel = new BroadcastChannel("songbook-request-queue");
+    channel.postMessage(bookId);
+    channel.close();
+  } catch {
+    // Other screens will update on their next poll.
+  }
+}
+
+export function useConcertRequestHandoff(
+  bookId: string | undefined, playlistId: string | undefined, nextSongId: string | undefined, enabled: boolean
+) {
+  const [insertion, setInsertion] = useState<Insertion | null>(null);
+  const [pending, setPending] = useState(false);
+  const locked = useRef(false);
+  const mounted = useRef(false);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
+  function schedule(request: PublicQueueItem, song: Song) {
+    if (!enabled || locked.current || insertion?.phase === "playing" || request.status !== "approved"
+      || request.songId !== song.id || song.ownerId !== bookId) return;
+    setInsertion({ phase: "scheduled", request, song });
+  }
+
+  const cancelSchedule = useCallback(() => {
+    if (!locked.current) setInsertion((current) => current?.phase === "scheduled" ? null : current);
+  }, []);
+
+  const start = useCallback(async () => {
+    if (!enabled || !bookId || insertion?.phase !== "scheduled" || locked.current) return;
+    locked.current = true;
+    setPending(true);
+    const repo = getAdminRequestRepository();
+    let recovery: ReturnType<typeof recordConcertRecovery> = null;
+    try {
+      const current = await repo.get(insertion.request.id);
+      if (!mounted.current) return;
+      if (!current || current.bookId !== bookId || current.songId !== insertion.song.id || current.status !== "approved") {
+        setInsertion(null);
+        notify("신청곡 상태가 바뀌었어요. 목록에서 다시 선택해 주세요.", "info");
+        refreshQueue(bookId);
+        return;
+      }
+      if (playlistId) recovery = recordConcertRecovery(bookId, {
+        playlistId, requestId: current.id, songId: insertion.song.id, nextSongId: nextSongId ?? null,
+      });
+      const updatedAt = await repo.setStatus(current.id, "playing", {
+        bookId, songId: insertion.song.id, from: "approved", updatedAt: current.updatedAt,
+      });
+      if (!updatedAt) throw new Error("Missing request state after starting playback");
+      if (!mounted.current) {
+        await repo.setStatus(current.id, "approved", { bookId, songId: insertion.song.id, from: "playing", updatedAt });
+        clearConcertRecovery(bookId, recovery);
+        refreshQueue(bookId);
+        return;
+      }
+      setInsertion({ ...insertion, request: { ...insertion.request, requesterName: current.requesterName }, phase: "playing", updatedAt, recoveryId: recovery });
+      refreshQueue(bookId);
+    } catch (error) {
+      if (error instanceof RequestConflictError) clearConcertRecovery(bookId, recovery);
+      if (mounted.current) notify(error instanceof RequestConflictError
+        ? "대기열 상태가 바뀌었거나 다른 신청곡이 재생 중이에요."
+        : recovery ? "신청곡 시작 여부를 확인하지 못했어요. 방송 준비에서 상태를 확인해 주세요."
+          : "신청곡을 시작하지 못했어요. 신청곡 관리에서 상태를 확인해 주세요.", "error");
+      refreshQueue(bookId);
+    } finally {
+      locked.current = false;
+      if (mounted.current) setPending(false);
+    }
+  }, [bookId, enabled, insertion, nextSongId, playlistId]);
+
+  const finish = useCallback(async (status: "done" | "approved") => {
+    if (!enabled || !bookId || insertion?.phase !== "playing" || locked.current) return false;
+    locked.current = true;
+    setPending(true);
+    try {
+      await getAdminRequestRepository().setStatus(insertion.request.id, status, {
+        bookId, songId: insertion.song.id, from: "playing", updatedAt: insertion.updatedAt,
+      });
+    } catch (error) {
+      if (!(error instanceof RequestConflictError)) {
+        if (mounted.current) notify("신청곡 상태를 저장하지 못했어요. 다시 시도해 주세요.", "error");
+        return false;
+      }
+      if (mounted.current) setInsertion({ phase: "interrupted", request: insertion.request, song: insertion.song });
+      refreshQueue(bookId);
+      return false;
+    } finally {
+      locked.current = false;
+      if (mounted.current) setPending(false);
+    }
+    refreshQueue(bookId);
+    if (!mounted.current) return false;
+    clearConcertRecovery(bookId, insertion.recoveryId);
+    setInsertion(null);
+    return true;
+  }, [bookId, enabled, insertion]);
+
+  return { insertion, pending, schedule, cancelSchedule, start, finish };
+}
