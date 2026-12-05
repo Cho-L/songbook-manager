@@ -41,12 +41,18 @@ export class RequestSetupError extends Error {
   }
 }
 
+interface RequestStatusGuard {
+  bookId: string;
+  songId: string;
+  from: RequestStatus;
+}
+
 export interface AdminRequestRepository {
   list(bookId: string): Promise<SongRequest[]>;
   get(id: string): Promise<SongRequest | null>;
   getSettings(bookId: string): Promise<RequestSettings>;
   saveSettings(bookId: string, settings: RequestSettings): Promise<void>;
-  setStatus(id: string, status: RequestStatus): Promise<void>;
+  setStatus(id: string, status: RequestStatus, guard?: RequestStatusGuard): Promise<void>;
   /** 이 곡을 "재생 중"으로 만든다. 이미 재생 중이던 신청곡은 완료 처리한다. */
   startPlaying(bookId: string, id: string): Promise<void>;
   /** 주어진 순서대로 position 을 1..n 으로 다시 매긴다 */
@@ -210,8 +216,17 @@ class LocalAdminRepository implements AdminRequestRepository {
     if (r) fn(r, rows);
     writeRows(b, rows);
   }
-  async setStatus(id: string, status: RequestStatus) {
+  async setStatus(id: string, status: RequestStatus, guard?: RequestStatusGuard) {
+    if (guard && !readRows(guard.bookId).some((row) => row.id === id && row.songId === guard.songId && row.status === guard.from)) {
+      throw new RequestConflictError(CONFLICT_MSG);
+    }
     this.patch(id, (r, rows) => {
+      if (guard && (r.bookId !== guard.bookId || r.songId !== guard.songId || r.status !== guard.from || !canTransition(guard.from, status))) {
+        throw new RequestConflictError(CONFLICT_MSG);
+      }
+      if (guard && status === "playing" && rows.some((row) => row.id !== id && row.status === "playing")) {
+        throw new RequestConflictError("이미 재생 중인 신청곡이 있어요.");
+      }
       // 이미 다른 화면에서 처리된 신청을 오래된 화면이 다시 바꾸지 못하게 한다 (승인 중복 방지)
       if (r.status === status) return;
       if (!canTransition(r.status, status)) throw new RequestConflictError("이미 다른 화면에서 처리된 신청이에요. 목록을 새로 고쳤어요.");
@@ -306,10 +321,12 @@ class SupabaseAdminRepository implements AdminRequestRepository {
     const { error } = await this.db().from("song_request_settings").upsert({ book_id: bookId, accepting: n.accepting, max_queue: n.maxQueue, per_user_max: n.perUserMax });
     if (error) throw setupError(error);
   }
-  async setStatus(id: string, status: RequestStatus) {
+  async setStatus(id: string, status: RequestStatus, guard?: RequestStatusGuard) {
     // "지금 상태가 이 전이를 허용하는 상태일 때만" 바꾼다 (한 문장으로 조건+변경). 두 화면에서 동시에 승인/거절해도 한 번만 반영된다.
-    const allowedFrom = (Object.keys(STATUS_ORDER) as RequestStatus[]).filter((f) => canTransition(f, status));
-    const { data, error } = await this.db().from("song_requests").update({ status }).eq("id", id).in("status", allowedFrom).select("id");
+    const allowedFrom = (Object.keys(STATUS_ORDER) as RequestStatus[]).filter((f) => canTransition(f, status) && (!guard || f === guard.from));
+    if (!allowedFrom.length) throw new RequestConflictError(CONFLICT_MSG);
+    const update = this.db().from("song_requests").update({ status }).eq("id", id).in("status", allowedFrom);
+    const { data, error } = await (guard ? update.eq("book_id", guard.bookId).eq("song_id", guard.songId) : update).select("id");
     if (error) throw setupError(error);
     if (!data || data.length === 0) throw new RequestConflictError(CONFLICT_MSG);
   }
