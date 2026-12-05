@@ -152,10 +152,11 @@ export const broadcastRepository = {
   },
 
   /** 계정에 저장된 방송 키. 없거나 서버를 쓸 수 없으면 null. */
-  async getLiveKey(userId: string): Promise<string | null> {
+  async getLiveKey(userId: string, signal?: AbortSignal): Promise<string | null> {
     const db = getAvailableServerDb();
     if (!db) return null;
-    const { data, error } = await db.from("broadcast_keys").select("live_key").eq("user_id", userId).maybeSingle();
+    const query = db.from("broadcast_keys").select("live_key").eq("user_id", userId);
+    const { data, error } = await (signal ? query.abortSignal(signal) : query).maybeSingle();
     if (error) {
       if (isMissingTable(error)) {
         serverUnavailable = true;

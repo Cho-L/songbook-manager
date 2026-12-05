@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, ListMusic, Mic, Monitor, Search, Send } from "lucide-react";
 import { OverlayView } from "../components/overlay/OverlayView";
+import { LyricsReceiverStatus } from "../components/overlay/LyricsReceiverStatus";
 import { confirmAsync, notify } from "../components/ui/feedback";
 import { useImeSafeInput } from "../hooks/useImeSafeInput";
 import { adminOverlayConfigs } from "../services/overlayConfigRepository";
@@ -239,6 +240,7 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
               {activePreset ? `미리보기 · ${activePreset.name}` : overlay === undefined ? "설정 확인 중" : overlay === "error" ? "조회 실패 · 기본 디자인" : overlay ? "저장된 설정" : "기본 디자인"}
             </span>
           </div>
+          <LyricsReceiverStatus key={ownerId} bookId={ownerId} />
           <PrepPreview song={previewSong} config={previewConfig} />
           <details className="mt-4 border-t border-white/10 pt-1">
             <summary className="min-h-11 cursor-pointer rounded-md py-3 text-sm font-semibold">저장한 가사 디자인</summary>
