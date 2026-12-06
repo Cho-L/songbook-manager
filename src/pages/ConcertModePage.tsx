@@ -297,7 +297,9 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
   if (interrupted) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-3 px-6 text-center" style={bookStyle}>
-        <p role="status">다른 화면에서 신청곡 상태가 바뀌어 이 공연 화면을 멈췄어요.</p>
+        <p role="status">{insertion.reason === "unknown-start"
+          ? "신청곡 시작 여부를 확인하지 못했어요. 방송 준비에서 신청곡 상태를 확인해 주세요."
+          : "다른 화면에서 신청곡 상태가 바뀌어 이 공연 화면을 멈췄어요."}</p>
         <button type="button" onClick={() => navigate(`/books/${ownerId}/broadcast-prep`)} className="min-h-10 underline" style={{ color: CHROME_TEXT }}>
           방송 준비로 돌아가기
         </button>

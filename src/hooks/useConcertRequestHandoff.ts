@@ -9,13 +9,17 @@ type Insertion = {
   request: PublicQueueItem;
   song: Song;
 } & (
-  { phase: "scheduled" | "interrupted" }
+  { phase: "scheduled" }
+  | { phase: "interrupted"; reason: "changed" | "unknown-start" }
   | { phase: "playing"; updatedAt: string; recoveryId: string | null }
 );
 
+const QUEUE_CHANNEL = "songbook-request-queue";
+const CHECK_PLAYBACK_MS = 5000;
+
 function refreshQueue(bookId: string) {
   try {
-    const channel = new BroadcastChannel("songbook-request-queue");
+    const channel = new BroadcastChannel(QUEUE_CHANNEL);
     channel.postMessage(bookId);
     channel.close();
   } catch {
@@ -36,6 +40,48 @@ export function useConcertRequestHandoff(
     return () => { mounted.current = false; };
   }, []);
 
+  useEffect(() => {
+    if (!enabled || !bookId || insertion?.phase !== "playing") return;
+    const playing = insertion;
+    const repo = getAdminRequestRepository();
+    let disposed = false;
+    let checking = false;
+
+    async function checkPlayback() {
+      if (locked.current || checking) return;
+      checking = true;
+      try {
+        const current = await repo.get(playing.request.id);
+        if (disposed || locked.current) return;
+        if (current && current.bookId === bookId && current.songId === playing.song.id
+          && current.status === "playing" && current.updatedAt === playing.updatedAt) return;
+        setInsertion((latest) => latest === playing
+          ? { phase: "interrupted", reason: "changed", request: playing.request, song: playing.song }
+          : latest);
+      } catch {
+        // A temporary read failure does not tell us who owns playback.
+      } finally {
+        checking = false;
+      }
+    }
+
+    let channel: BroadcastChannel | undefined;
+    try {
+      channel = new BroadcastChannel(QUEUE_CHANNEL);
+      channel.onmessage = (event) => { if (event.data === bookId) void checkPlayback(); };
+    } catch {
+      // Use the periodic check if BroadcastChannel is unavailable.
+    }
+    const timer = window.setInterval(checkPlayback, CHECK_PLAYBACK_MS);
+    window.addEventListener("focus", checkPlayback);
+    return () => {
+      disposed = true;
+      channel?.close();
+      window.clearInterval(timer);
+      window.removeEventListener("focus", checkPlayback);
+    };
+  }, [bookId, enabled, insertion]);
+
   function schedule(request: PublicQueueItem, song: Song) {
     if (!enabled || locked.current || insertion?.phase === "playing" || request.status !== "approved"
       || request.songId !== song.id || song.ownerId !== bookId) return;
@@ -52,6 +98,7 @@ export function useConcertRequestHandoff(
     setPending(true);
     const repo = getAdminRequestRepository();
     let recovery: ReturnType<typeof recordConcertRecovery> = null;
+    let writeAttempted = false;
     try {
       const current = await repo.get(insertion.request.id);
       if (!mounted.current) return;
@@ -64,6 +111,7 @@ export function useConcertRequestHandoff(
       if (playlistId) recovery = recordConcertRecovery(bookId, {
         playlistId, requestId: current.id, songId: insertion.song.id, nextSongId: nextSongId ?? null,
       });
+      writeAttempted = true;
       const updatedAt = await repo.setStatus(current.id, "playing", {
         bookId, songId: insertion.song.id, from: "approved", updatedAt: current.updatedAt,
       });
@@ -77,11 +125,19 @@ export function useConcertRequestHandoff(
       setInsertion({ ...insertion, request: { ...insertion.request, requesterName: current.requesterName }, phase: "playing", updatedAt, recoveryId: recovery });
       refreshQueue(bookId);
     } catch (error) {
-      if (error instanceof RequestConflictError) clearConcertRecovery(bookId, recovery);
-      if (mounted.current) notify(error instanceof RequestConflictError
-        ? "대기열 상태가 바뀌었거나 다른 신청곡이 재생 중이에요."
-        : recovery ? "신청곡 시작 여부를 확인하지 못했어요. 방송 준비에서 상태를 확인해 주세요."
-          : "신청곡을 시작하지 못했어요. 신청곡 관리에서 상태를 확인해 주세요.", "error");
+      if (error instanceof RequestConflictError) {
+        clearConcertRecovery(bookId, recovery);
+        if (mounted.current) {
+          setInsertion(null);
+          notify("대기열 상태가 바뀌었거나 다른 신청곡이 재생 중이에요. 목록에서 다시 선택해 주세요.", "info");
+        }
+      } else if (mounted.current) {
+        if (writeAttempted) {
+          setInsertion({ ...insertion, phase: "interrupted", reason: "unknown-start" });
+        } else {
+          notify("신청곡 상태를 불러오지 못했어요. 다시 시도해 주세요.", "error");
+        }
+      }
       refreshQueue(bookId);
     } finally {
       locked.current = false;
@@ -102,7 +158,7 @@ export function useConcertRequestHandoff(
         if (mounted.current) notify("신청곡 상태를 저장하지 못했어요. 다시 시도해 주세요.", "error");
         return false;
       }
-      if (mounted.current) setInsertion({ phase: "interrupted", request: insertion.request, song: insertion.song });
+      if (mounted.current) setInsertion({ phase: "interrupted", reason: "changed", request: insertion.request, song: insertion.song });
       refreshQueue(bookId);
       return false;
     } finally {
