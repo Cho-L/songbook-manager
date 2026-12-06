@@ -64,7 +64,7 @@ export function usePlaylistSongIds(playlistId: string | undefined) {
   }, [playlistId]);
 
   useEffect(() => {
-    reload();
+    void reload().catch(() => setSongIds([]));
   }, [reload]);
 
   const addSong = useCallback(

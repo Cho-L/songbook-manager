@@ -8,6 +8,7 @@ import { bookDesignRepository } from "../services/bookDesignRepository";
 import { useAuth } from "../hooks/useAuth";
 import { isSuperAdmin } from "../utils/permissions";
 import { SortSelect } from "../components/layout/SortSelect";
+import { UpdateNotice } from "../components/layout/UpdateNotice";
 import "./SongbookSelectPage.css";
 
 interface BookCardData {
@@ -166,10 +167,13 @@ export function SongbookSelectPage() {
           <p className="max-w-sm text-sm leading-relaxed text-[#f8e3eb] sm:text-base">
             노래책을 열고 부르고 싶은 곡을 골라보세요.
           </p>
-          <Link to="/broadcast-demo"
-            className="lobby-action mt-1 inline-flex min-h-11 w-fit items-center gap-2 rounded-full px-4 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
-            <Play className="size-4" aria-hidden="true" /> 샘플 방송 체험
-          </Link>
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <Link to="/broadcast-demo"
+              className="lobby-action inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+              <Play className="size-4" aria-hidden="true" /> 샘플 방송 체험
+            </Link>
+            <UpdateNotice className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-medium text-[#fff8f2] hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white" />
+          </div>
         </section>
 
         <section className="mt-7 sm:mt-9" aria-labelledby="lobby-books">

@@ -76,7 +76,7 @@ export function RequestQueuePage() {
   }, [reload]);
 
   /** 한 번에 하나의 동작만 (연타/동시 클릭 방지). 끝나면 최신 목록을 다시 읽는다. */
-  async function act(fn: () => Promise<void>, okText?: string) {
+  async function act(fn: () => Promise<unknown>, okText?: string) {
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);

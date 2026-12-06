@@ -12,10 +12,12 @@ export type LiveClock = () => { pos: number; rate: number } | null;
 /** 재생 중에 위치를 다시 알려 주는 간격 — OBS 가 받은 시각 기준으로 보간하다가 이때마다 보정된다 */
 export const LIVE_CLOCK_MS = 2000;
 
-export function useLivePublisher(state: LiveStateInput | null, clock?: LiveClock, enabled = true): void {
+export function useLivePublisher(state: LiveStateInput | null, clock?: LiveClock, enabled = true, clearOnExit = true): void {
   const key = enabled && state ? JSON.stringify(state) : "";
   const clockRef = useRef<LiveClock | undefined>(clock);
   clockRef.current = clock;
+  const clearOnExitRef = useRef(clearOnExit);
+  clearOnExitRef.current = clearOnExit;
 
   useEffect(() => {
     if (!enabled || !state) return;
@@ -36,10 +38,11 @@ export function useLivePublisher(state: LiveStateInput | null, clock?: LiveClock
   // 화면 이동(언마운트)뿐 아니라 탭 닫기/새로고침에서도 상태를 지운다 — 이때는 React 정리 함수가 실행되지 않는다.
   useEffect(() => {
     if (!enabled) return;
-    window.addEventListener("pagehide", clearLive);
+    const clearOnLeave = () => { if (clearOnExitRef.current) clearLive(); };
+    window.addEventListener("pagehide", clearOnLeave);
     return () => {
-      window.removeEventListener("pagehide", clearLive);
-      clearLive();
+      window.removeEventListener("pagehide", clearOnLeave);
+      clearOnLeave();
     };
   }, [enabled]);
 }
