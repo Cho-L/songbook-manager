@@ -30,6 +30,7 @@ import type { Profile } from "../types/user";
 import { Header } from "../components/layout/Header";
 import { SearchBar } from "../components/layout/SearchBar";
 import { SortSelect } from "../components/layout/SortSelect";
+import { UpdateNotice } from "../components/layout/UpdateNotice";
 import { ImportMrSection } from "../components/song/ImportMrSection";
 import { BookMrBatchDialog } from "../components/song/BookMrBatchDialog";
 import { hasEnoughInfoForMrSearch } from "../utils/mrSearch";
@@ -437,6 +438,7 @@ export function HomePage({
           <ChevronLeft className="h-4 w-4" /> 노래책 선택으로
         </button>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <UpdateNotice className={NAV_LINK} />
           {isOwner && (
             <button
               type="button"

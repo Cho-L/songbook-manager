@@ -18,6 +18,7 @@ GitHub: https://github.com/Cho-L/songbook-manager
 4. Review how Supabase Auth/RLS, Worker API endpoints, OBS and lyrics/YouTube flows may be affected.
 5. Mark ready and merge only after the owner explicitly approves the exact release.
 6. The owner confirms Cloudflare watches `main` and auto-deploys its changes. Still verify Cloudflare deployment history, preview behavior, and rollback capabilities before the first approved release.
+7. For user-facing releases, add a short entry at the top of `src/data/releaseNotes.ts` with a higher version. Describe what users can do and where to find it. The site shows each new notice on the next visit to a songbook screen.
 
 ## 2. Cloudflare deployment path — choose only after verifying project setup
 ### A. Cloudflare Git integration
