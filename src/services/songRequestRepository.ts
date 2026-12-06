@@ -51,7 +51,7 @@ type RequestStatusGuard = {
 
 export interface AdminRequestRepository {
   list(bookId: string): Promise<SongRequest[]>;
-  get(id: string): Promise<SongRequest | null>;
+  get(id: string, signal?: AbortSignal): Promise<SongRequest | null>;
   getSettings(bookId: string): Promise<RequestSettings>;
   saveSettings(bookId: string, settings: RequestSettings): Promise<void>;
   setStatus(id: string, status: RequestStatus, guard?: RequestStatusGuard): Promise<string | undefined>;
@@ -312,8 +312,9 @@ class SupabaseAdminRepository implements AdminRequestRepository {
     if (error) throw setupError(error);
     return (data as ReqRow[]).map(rowToRequest);
   }
-  async get(id: string) {
-    const { data, error } = await this.db().from("song_requests").select(COLS).eq("id", id).maybeSingle();
+  async get(id: string, signal?: AbortSignal) {
+    const query = this.db().from("song_requests").select(COLS).eq("id", id);
+    const { data, error } = await (signal ? query.abortSignal(signal) : query).maybeSingle();
     if (error) throw setupError(error);
     return data ? rowToRequest(data as ReqRow) : null;
   }

@@ -16,6 +16,7 @@ type Insertion = {
 
 const QUEUE_CHANNEL = "songbook-request-queue";
 const CHECK_PLAYBACK_MS = 5000;
+const PLAYBACK_CHECK_TIMEOUT_MS = 4000;
 
 function refreshQueue(bookId: string) {
   try {
@@ -45,14 +46,20 @@ export function useConcertRequestHandoff(
     const playing = insertion;
     const repo = getAdminRequestRepository();
     let disposed = false;
-    let checking = false;
+    let activeCheck: AbortController | null = null;
 
     async function checkPlayback() {
-      if (locked.current || checking) return;
-      checking = true;
+      if (disposed || locked.current || activeCheck) return;
+      const controller = new AbortController();
+      activeCheck = controller;
+      const timeout = window.setTimeout(() => {
+        // Let the next check proceed even if a cancelled request never settles.
+        if (activeCheck === controller) activeCheck = null;
+        controller.abort();
+      }, PLAYBACK_CHECK_TIMEOUT_MS);
       try {
-        const current = await repo.get(playing.request.id);
-        if (disposed || locked.current) return;
+        const current = await repo.get(playing.request.id, controller.signal);
+        if (disposed || locked.current || activeCheck !== controller) return;
         if (current && current.bookId === bookId && current.songId === playing.song.id
           && current.status === "playing" && current.updatedAt === playing.updatedAt) return;
         setInsertion((latest) => latest === playing
@@ -61,7 +68,8 @@ export function useConcertRequestHandoff(
       } catch {
         // A temporary read failure does not tell us who owns playback.
       } finally {
-        checking = false;
+        window.clearTimeout(timeout);
+        if (activeCheck === controller) activeCheck = null;
       }
     }
 
@@ -74,8 +82,11 @@ export function useConcertRequestHandoff(
     }
     const timer = window.setInterval(checkPlayback, CHECK_PLAYBACK_MS);
     window.addEventListener("focus", checkPlayback);
+    void checkPlayback();
     return () => {
       disposed = true;
+      activeCheck?.abort();
+      activeCheck = null;
       channel?.close();
       window.clearInterval(timer);
       window.removeEventListener("focus", checkPlayback);
