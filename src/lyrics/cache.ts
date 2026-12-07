@@ -38,7 +38,7 @@ export function deleteEntry(songId: string): void {
 
 /** "못 찾음/후보 선택 필요/안 맞음" 같은 결과는 하루만 기억한다 (그동안 같은 검색을 반복하지 않는다) */
 export function isExpired(entry: SyncEntry, now = Date.now()): boolean {
-  const negative = entry.outcome === "not-found" || entry.outcome === "needs-choice" || entry.outcome === "mismatch" || entry.outcome === "no-sync";
+  const negative = entry.outcome === "not-found" || entry.outcome === "needs-choice" || entry.outcome === "mismatch" || entry.outcome === "no-sync" || entry.outcome === "lyrics-only";
   return negative && (entry.searchRevision !== LYRICS_SEARCH_REVISION || Boolean(entry.discovery?.failures) ||
     now - entry.createdAt > (entry.discovery?.budgetExhausted ? 60_000 : NEGATIVE_TTL_MS));
 }
