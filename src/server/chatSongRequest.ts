@@ -1,0 +1,84 @@
+import type { Song } from "../types/song";
+import { findChatRequestSongs } from "../utils/search";
+import { cleanRequesterName, isUuid, makeRequesterKey, type RequestSource } from "../utils/songRequest";
+import { rpc, type SongRequestEnv } from "./songRequestHandler";
+
+type ChatPlatform = Extract<RequestSource, "chzzk" | "soop">;
+
+interface ChannelBinding {
+  platform: ChatPlatform;
+  channelId: string;
+  bookId: string;
+}
+
+interface ChatEvent {
+  platform: ChatPlatform;
+  channelId: string;
+  senderId: string;
+  nickname: string;
+  message: string;
+}
+
+type IntakeResult =
+  | { kind: "ignored" | "unlinked" | "not-found" }
+  | { kind: "ambiguous"; matches: number }
+  | { kind: "pending"; id: string }
+  | { kind: "rejected"; code: string };
+
+const channelKey = (platform: ChatPlatform, channelId: string) => JSON.stringify([platform, channelId]);
+const requestCommand = /^!신청(?:\s|$)/u;
+
+/**
+ * Consume normalized events from a platform adapter after it verifies the broadcaster session.
+ * Only server configuration supplies the book ID. Never expose this function to public HTTP input.
+ */
+export function createChatSongRequestIntake(
+  bindings: readonly ChannelBinding[],
+  env: SongRequestEnv,
+  listSongs: (bookId: string) => Promise<Song[]>,
+  fetchImpl: typeof fetch = fetch,
+) {
+  const bookByChannel = new Map<string, string>();
+  for (const binding of bindings) {
+    const key = channelKey(binding.platform, binding.channelId);
+    if (!binding.channelId.trim() || !isUuid(binding.bookId) || bookByChannel.has(key)) {
+      throw new Error("Invalid or duplicate channel binding");
+    }
+    bookByChannel.set(key, binding.bookId);
+  }
+
+  return async (event: ChatEvent): Promise<IntakeResult> => {
+    const message = event.message.normalize("NFKC").trim();
+    if (!requestCommand.test(message)) return { kind: "ignored" };
+    const bookId = bookByChannel.get(channelKey(event.platform, event.channelId));
+    if (!bookId) return { kind: "unlinked" };
+    const name = cleanRequesterName(event.nickname);
+    if (!name || !event.senderId.trim()) return { kind: "rejected", code: "bad_request" };
+    const salt = env.REQUEST_HASH_SALT || env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY || !salt) {
+      return { kind: "rejected", code: "not_configured" };
+    }
+
+    try {
+      const songs = (await listSongs(bookId)).filter((song) => song.ownerId === bookId);
+      const matches = findChatRequestSongs(songs, message) ?? [];
+      if (!matches.length) return { kind: "not-found" };
+      if (matches.length > 1) return { kind: "ambiguous", matches: matches.length };
+
+      const identity = JSON.stringify(["chat", event.platform, event.channelId, event.senderId]);
+      const requesterKey = await makeRequesterKey(identity, bookId, salt);
+      const result = await rpc(env, fetchImpl, "submit_chat_song_request", {
+        p_book_id: bookId,
+        p_song_id: matches[0].id,
+        p_name: name,
+        p_key: requesterKey,
+        p_source: event.platform,
+      }) as { ok?: boolean; id?: unknown; code?: unknown } | null;
+
+      if (result?.ok && typeof result.id === "string") return { kind: "pending", id: result.id };
+      return { kind: "rejected", code: typeof result?.code === "string" ? result.code : "server_error" };
+    } catch {
+      return { kind: "rejected", code: "server_error" };
+    }
+  };
+}
