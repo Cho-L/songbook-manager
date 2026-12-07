@@ -141,8 +141,8 @@ export async function searchCandidates(
     diagnostics: { stopReason: finalReason, retryAt, requests, records: byId.size, withLyrics: [...byId.values()].filter((c) => !c.instrumental && (c.syncedLyrics || c.plainLyrics)).length, failures, budgetExhausted } };
   };
   const accepted = () => {
-    const ranked = rankCandidates(input, [...byId.values()], aliases);
-    return ranked.length > 0 && isAutoAccept(ranked[0], Boolean(queryInput.artist.trim()));
+    const [top] = rankCandidates(input, [...byId.values()], aliases);
+    return Boolean(top?.syncedLyrics) && isAutoAccept(top, Boolean(queryInput.artist.trim()));
   };
   const run = async (label: string, key: string, call: () => Promise<LyricsCandidate[]>): Promise<boolean> => {
     if (signal?.aborted) { done("aborted"); throw new DOMException("Aborted", "AbortError"); }
@@ -156,7 +156,10 @@ export async function searchCandidates(
       for (const c of await call()) {
         const id = `${c.source}:${c.id}`;
         const previous = byId.get(id);
-        if (!previous || (!previous.syncedLyrics && c.syncedLyrics) || (!previous.plainLyrics && c.plainLyrics)) byId.set(id, c);
+        if (!previous) byId.set(id, c);
+        else if ((!previous.syncedLyrics && c.syncedLyrics) || (!previous.plainLyrics && c.plainLyrics)) {
+          byId.set(id, { ...previous, syncedLyrics: previous.syncedLyrics || c.syncedLyrics, plainLyrics: previous.plainLyrics || c.plainLyrics });
+        }
       }
       successes++;
     } catch (e) {

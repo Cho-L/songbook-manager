@@ -131,6 +131,21 @@ test("plain-only provider response stays plain; original/live 246/251-second rec
   assert.equal(both.entry.candidate?.duration, 246);
   assert.equal(both.pool.length, 2);
 });
+
+test("a plain match does not stop the search for synced lyrics for the same recording", async () => {
+  let requests = 0;
+  const provider = new LrclibProvider("https://lyrics.invalid", async () => Response.json(
+    ++requests === 1 ? [{ ...original, syncedLyrics: null, plainLyrics: "가사만 있는 후보" }]
+      : [{ ...original }],
+  ));
+  const { entry, pool } = await resolveLyricsDetailed(input(), provider);
+  assert.ok(requests > 1 && requests <= MAX_TOTAL_REQUESTS);
+  assert.equal(entry.outcome, "synced");
+  assert.equal(pool[0].id, String(original.id));
+  assert.ok(pool[0].syncedLyrics);
+  assert.ok(pool[0].plainLyrics);
+  assert.equal(isExpired({ ...entry, outcome: "lyrics-only", searchRevision: 5 }), true);
+});
 test("legacy negative cache is refreshed, positive v2 cache and video warp remain usable", async () => {
   const { entry } = await resolveLyricsDetailed(input(), new LrclibProvider("https://lyrics.invalid", discoveryFetch("both", [])));
   assert.equal(isExpired(entry), false);
