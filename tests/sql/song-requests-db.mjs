@@ -98,6 +98,23 @@ ok("approved_at 자동 기록", !!(await db.query(`select approved_at a from son
 await db.exec(`delete from songs where id='${songs.s4}'`);
 const kept = (await db.query(`select title, song_id from song_requests where title='곡4'`)).rows[0];
 ok("곡 삭제 후에도 신청 기록(제목) 보존, song_id=null", kept && kept.song_id === null);
+// Chat bridge permissions and shared queue rules.
+await db.exec(fs.readFileSync(R + "migrations/20261207_chat_song_requests.sql", "utf8"));
+const chatSql = "select public.submit_chat_song_request($1,$2,$3,$4,$5) r";
+const chatArgs = [B, songs.sB, "채팅 시청자", key("a"), "soop"];
+ok("chat RPC blocks anonymous calls", !!(await tryQ("anon", "", chatSql, chatArgs)).err);
+ok("chat RPC blocks ordinary authenticated calls", !!(await tryQ("authenticated", B, chatSql, chatArgs)).err);
+ok("chat RPC respects closed intake", (await tryQ("service_role", "", chatSql, chatArgs)).rows?.[0]?.r?.code === "closed");
+await db.exec(`insert into song_request_settings (book_id, accepting) values ('${B}', true)`);
+ok("chat RPC rejects a song in another book", (await tryQ("service_role", "", chatSql, [B, songs.s1, ...chatArgs.slice(2)])).rows?.[0]?.r?.code === "song_not_found");
+ok("chat RPC only accepts named chat platforms", (await tryQ("service_role", "", chatSql, [...chatArgs.slice(0, 4), "web"])).rows?.[0]?.r?.code === "bad_request");
+const chatResult = (await tryQ("service_role", "", chatSql, chatArgs)).rows?.[0]?.r;
+const chatRow = (await db.query("select source, status, platform_user_id from song_requests where id = $1", [chatResult?.id])).rows[0];
+ok("chat request is pending with its platform and no raw viewer ID", chatResult?.ok && chatRow?.source === "soop" && chatRow.status === "pending" && chatRow.platform_user_id === null);
+ok("chat RPC reuses queue cooldown", (await tryQ("service_role", "", chatSql, chatArgs)).rows?.[0]?.r?.code === "cooldown");
+await db.exec(fs.readFileSync(R + "migrations/20261207_chat_song_requests_rollback.sql", "utf8"));
+ok("chat rollback preserves existing requests", (await db.query("select source from song_requests where id = $1", [chatResult?.id])).rows[0]?.source === "soop");
+
 // 롤백
 await db.exec(fs.readFileSync(R + "migrations/20261011_song_requests_rollback.sql", "utf8"));
 ok("롤백 SQL 동작, 기존 songs 유지", (await db.query(`select count(*)::int c from songs`)).rows[0].c >= 4);

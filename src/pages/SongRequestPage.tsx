@@ -5,7 +5,7 @@ import type { Song } from "../types/song";
 import { useBookDesign } from "../hooks/useBookDesign";
 import { getBookAppearance } from "../utils/bookAppearance";
 import { getChromeCssVars, hasLowTextContrast } from "../utils/color";
-import { searchSongs } from "../utils/search";
+import { findChatRequestSongs, searchSongs } from "../utils/search";
 import { useImeSafeInput } from "../hooks/useImeSafeInput";
 import { getPublicRequestClient, type SubmitResult } from "../services/songRequestRepository";
 import { NAME_MAX, type PublicQueue } from "../utils/songRequest";
@@ -49,7 +49,7 @@ export function SongRequestPage({ songs, loading, error }: Props) {
       return "";
     }
   });
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(() => searchParams.get("q") ?? "");
   const [sort, setSort] = useState<ReqSort>("title");
   const [shown, setShown] = useState(PAGE_SIZE);
   const search = useImeSafeInput(query, (v) => {
@@ -117,14 +117,16 @@ export function SongRequestPage({ songs, loading, error }: Props) {
   }, [loadQueue]);
 
   // 검색어가 없어도 전체 노래책을 보여준다. 검색 중에는 검색 관련도 순서를 유지하고, 목록 보기에서만 정렬을 적용한다.
+  const chatMatches = useMemo(() => findChatRequestSongs(bookSongs, query), [bookSongs, query]);
   const matched = useMemo(() => {
+    if (chatMatches !== null) return chatMatches;
     if (query.trim()) return searchSongs(bookSongs, query);
     const arr = [...bookSongs];
     if (sort === "title") arr.sort((a, b) => a.title.localeCompare(b.title, "ko"));
     else if (sort === "artist") arr.sort((a, b) => a.artist.localeCompare(b.artist, "ko") || a.title.localeCompare(b.title, "ko"));
     else arr.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     return arr;
-  }, [bookSongs, query, sort]);
+  }, [bookSongs, chatMatches, query, sort]);
   const results = selectedSong ? [selectedSong] : matched.slice(0, shown);
   // 곡별 신청 상태: songId 가 있으면 그것으로, 없는 옛 서버 응답이면 제목+가수로 맞춘다
   const statusOf = useMemo(() => {
@@ -248,10 +250,16 @@ export function SongRequestPage({ songs, loading, error }: Props) {
             {...search.inputProps}
             enterKeyHint="search"
             autoComplete="off"
-            placeholder="예: 꽃길, 김세정"
+            placeholder="예: 꽃길 / 김세정"
             className="book-input w-full rounded-lg border px-3 py-2.5 text-[14px] outline-none"
             style={{ ...box, color: "var(--book-text, #fff)" }}
           />
+
+          {!loading && !error && chatMatches !== null && chatMatches.length > 1 && (
+            <p role="status" className="mt-2 text-[13px]" style={muted}>
+              일치하는 곡이 여러 개예요. 버전과 가수명을 확인하고 신청할 곡을 골라 주세요.
+            </p>
+          )}
 
           {!query.trim() && (
             <div className="flex gap-1.5 mt-2" role="group" aria-label="정렬">
