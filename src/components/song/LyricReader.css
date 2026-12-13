@@ -1,0 +1,60 @@
+.lyric-sheet {
+  background: var(--book-chrome-surface);
+  border: 1px solid var(--book-chrome-border);
+  border-radius: 1.4rem;
+  padding: clamp(.85rem,2vw,1.4rem);
+  color: var(--book-chrome-text);
+}
+.lyric-sheet button {
+  display: inline-grid;
+  place-items: center;
+  min-height: 2.25rem;
+  border-radius: 2rem;
+  font-weight: 600;
+  font-size: .84rem;
+  padding: 0 .8rem;
+  border: 1px solid var(--book-chrome-border);
+}
+.lyric-sheet button[aria-pressed=true] {
+  color: var(--book-accent-foreground);
+  background: var(--book-accent);
+}
+.lyric-sheet button:hover:not(:disabled) { outline: 1px solid currentColor; }
+.sheet-search {
+  margin: 1rem 0 .7rem;
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  font-size: .9rem;
+  padding: .25rem .5rem .25rem .85rem;
+  border: 1px solid var(--book-chrome-border);
+  border-radius: .85rem;
+  background: var(--book-background);
+}
+.sheet-search:focus-within { outline: 2px solid var(--book-chrome-muted); }
+.sheet-search input { appearance: none; background: transparent; color: inherit; min-width: 0; flex: 1; outline: none; height: 2.25rem; }
+.sheet-search input::-webkit-search-cancel-button { display: none; }
+.sheet-search input::placeholder, .sheet-search span { color: var(--book-chrome-muted); }
+.sheet-search span { font-size: .8rem; font-variant-numeric: tabular-nums; }
+.sheet-search button { width: 2rem; padding: 0; border: none; }
+.sheet-search button:disabled { opacity: .35; }
+.sheet-body { max-height: max(22rem, 100dvh - 18rem); overflow: auto; scrollbar-width: thin; position: relative; }
+.sheet-row {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  padding: .75em .6em;
+  overflow-wrap: anywhere;
+  border-left: 3px solid transparent;
+  border-radius: .75rem;
+  line-height: 1.6;
+}
+.sheet-time { flex: none; color: var(--book-chrome-muted); font-size: .75em; font-variant-numeric: tabular-nums; }
+.sheet-row[aria-current] { border-color: var(--book-accent); background: color-mix(in srgb,var(--book-accent) 13%,transparent); }
+.sheet-pron { color: var(--detail-pron); font-size: .93em; font-weight: 500; }
+.sheet-trans { color: var(--book-chrome-muted); font-size: .88em; }
+@media(max-width: 480px) {
+  .sheet-row { gap: .55rem; padding-inline: .3em; }
+  .lyric-sheet button[aria-pressed] { padding-inline: .54rem; }
+  .sheet-search { gap: .12rem; padding-inline: .4rem; }
+}
