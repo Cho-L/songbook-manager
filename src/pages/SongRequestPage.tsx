@@ -353,6 +353,9 @@ export function SongRequestPage({ songs, loading, error }: Props) {
           ))}
         </ol>
       </section>
+      <a className="mt-6 block text-center text-sm underline underline-offset-4" href="/privacy/soop" target="_blank" rel="noreferrer">
+        SOOP 채팅 신청곡 개인정보 처리방침
+      </a>
     </div>
   );
 }

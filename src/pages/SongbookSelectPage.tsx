@@ -254,6 +254,9 @@ export function SongbookSelectPage() {
             </div>
           )}
         </section>
+        <footer className="mt-8 text-center text-sm text-[#653153]">
+          <Link className="underline underline-offset-4" to="/privacy/soop">SOOP 채팅 신청곡 개인정보 처리방침</Link>
+        </footer>
       </div>
     </div>
   );

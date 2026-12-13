@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowDown, ArrowUp, Check, ChevronLeft, Copy, Play, RefreshCw, SkipForward, X } from "lucide-react";
 import { confirmAsync, notify } from "../components/ui/feedback";
 import { SoopRequests } from "../components/SoopRequests";
@@ -14,9 +14,10 @@ import {
   normalizeSettings,
 } from "../services/songRequestRepository";
 import { DEFAULT_QUEUE_OVERLAY, buildQueueOverlayUrl, compareQueues, type QueueOverlaySettings } from "../utils/queueOverlay";
-import { canTransition, moveInOrder, type PublicQueue, type RequestSettings, type RequestStatus, type SongRequest } from "../utils/songRequest";
+import { canTransition, moveInOrder, type PublicQueue, type RequestSettings, type RequestSource, type RequestStatus, type SongRequest } from "../utils/songRequest";
 
 const POLL_MS = 5000;
+const sources: Record<RequestSource, string> = { web: "웹", chzzk: "치지직", soop: "SOOP", admin: "관리자" };
 
 /** 관리자용 신청곡 대기열: 접수 켜기/끄기, 승인·거절, 순서 조정, 재생/완료 처리. (RequireOwner 안에서만 열린다) */
 export function RequestQueuePage() {
@@ -30,6 +31,7 @@ export function RequestQueuePage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
+  const [soopActive, setSoopActive] = useState(false);
   const [copied, setCopied] = useState(false);
   const [qo, setQo] = useState<QueueOverlaySettings>(DEFAULT_QUEUE_OVERLAY);
   const [qoCopied, setQoCopied] = useState(false);
@@ -111,6 +113,12 @@ export function RequestQueuePage() {
   const finished = rows.filter((r) => r.status === "done" || r.status === "rejected" || r.status === "canceled");
   const approvedIds = queue.filter((r) => r.status === "approved").map((r) => r.id);
 
+  const sourceCounts = (Object.keys(sources) as RequestSource[]).map((source) => ({
+    source,
+    pending: pending.filter((row) => row.source === source).length,
+    approved: queue.filter((row) => row.source === source && row.status === "approved").length,
+  })).filter((item) => item.pending || item.approved);
+
   const nowPlaying = queue.find((r) => r.status === "playing") ?? null;
   const nextUp = queue.find((r) => r.status === "approved") ?? null;
   const obsState = compareQueues(rows, pub);
@@ -121,15 +129,27 @@ export function RequestQueuePage() {
     void act(() => repo.setStatus(r.id, to), text);
   };
 
+  const songPath = (r: SongRequest) => `/books/${ownerId}/songs/${r.songId}/sing?request=${encodeURIComponent(r.id)}`;
+
   async function play(r: SongRequest) {
-    if (!r.songId || !ownerId) return;
+    if (!r.songId || !ownerId || busyRef.current) return;
+    // Reserve the tab during the click. Waiting for the DB write first can trigger popup blocking.
+    const tab = soopActive ? window.open("about:blank", "_blank") : null;
+    if (soopActive && !tab) {
+      notify("SOOP 연결을 유지하려면 팝업을 허용한 뒤 다시 재생해 주세요.", "error");
+      return;
+    }
+    if (tab) tab.opener = null;
     let started = false;
     await act(async () => {
       await repo.startPlaying(ownerId, r.id);
       started = true;
     });
     // 기존 노래 부르기 화면을 그대로 연다 (신청 id 는 오버레이에 신청자 이름을 보여주는 데만 쓰인다)
-    if (started) navigate(`/books/${ownerId}/songs/${r.songId}/sing?request=${encodeURIComponent(r.id)}`);
+    if (!started) tab?.close();
+    else if (!tab) navigate(songPath(r));
+    else if (!tab.closed) tab.location.replace(songPath(r));
+    else notify("재생 화면을 닫았어요. 대기열에서 다시 열 수 있어요.");
   }
 
   const dirty = settings && draft && (settings.accepting !== draft.accepting || settings.maxQueue !== draft.maxQueue || settings.perUserMax !== draft.perUserMax);
@@ -143,7 +163,7 @@ export function RequestQueuePage() {
     <li className="rounded-xl border px-3 py-2.5 flex flex-wrap items-center gap-2" style={box} data-testid="request-row" data-status={r.status}>
       <div className="min-w-0 flex-1 basis-48">
         <div className="text-[14px] font-medium truncate">{r.title}</div>
-        <div className="text-[12px] truncate" style={muted}>{r.artist} · {r.source === "chzzk" ? "치지직" : r.source === "soop" ? "SOOP" : "🙋"} {r.requesterName}</div>
+        <div className="text-[12px] truncate" style={muted}>{r.artist} · {sources[r.source]} · {r.requesterName}</div>
       </div>
       <div className="flex flex-wrap items-center gap-1.5">{children}</div>
     </li>
@@ -165,7 +185,7 @@ export function RequestQueuePage() {
         <div className="grid sm:grid-cols-2 gap-x-4 gap-y-1.5">
           <div data-testid="sum-current"><span style={muted}>현재 곡 </span>{nowPlaying ? <strong>▶ {nowPlaying.title} <span className="font-normal" style={muted}>· 🙋 {nowPlaying.requesterName}</span></strong> : <span style={muted}>재생 중인 신청곡 없음</span>}</div>
           <div data-testid="sum-next"><span style={muted}>다음 곡 </span>{nextUp ? <strong>{nextUp.title} <span className="font-normal" style={muted}>· 🙋 {nextUp.requesterName}</span></strong> : <span style={muted}>없음</span>}</div>
-          <div data-testid="sum-pending"><span style={muted}>확인 대기 </span><strong>{pending.length}건</strong> <span style={muted}>· 대기열 {approvedIds.length}곡 · 접수 </span><strong>{settings ? (settings.accepting ? "켜짐" : "꺼짐") : "-"}</strong></div>
+          <div data-testid="sum-pending"><span style={muted}>확인 대기 </span><strong>{pending.length}건</strong> <span style={muted}>· 재생 대기 {approvedIds.length}곡 · 전체 접수 </span><strong>{settings ? (settings.accepting ? "켜짐" : "꺼짐") : "-"}</strong></div>
           <div data-testid="sum-obs">
             <span style={muted}>OBS 대기열 반영 </span>
             {obsState === "synced" && <strong style={{ color: "#22c55e" }}>서버 공개 대기열과 일치</strong>}
@@ -173,13 +193,28 @@ export function RequestQueuePage() {
             {obsState === "unknown" && <strong style={{ color: "#f59e0b" }}>확인하지 못했어요</strong>}
           </div>
         </div>
+        {sourceCounts.length > 0 && (
+          <ul aria-label="신청 경로별 현황" className="flex flex-wrap gap-2 mt-3 mb-2 text-xs tabular-nums">
+            {sourceCounts.map((item) => (
+              <li key={item.source} className="rounded-lg border px-2.5 py-1.5" style={box}>
+                <strong>{sources[item.source]}</strong> · 확인 대기 {item.pending}건 · 재생 대기 {item.approved}곡
+              </li>
+            ))}
+          </ul>
+        )}
         <div className="text-[11.5px] mt-1.5" style={muted} data-testid="sum-note">
           마지막 갱신 {updatedText}{error ? " · 연결 실패 — 마지막으로 받은 목록을 보여 주는 중이에요" : ""}. OBS 브라우저 소스가 지금 열려 있는지는 이 화면에서 알 수 없어요 (서버가 OBS에 줄 대기열과 같은지만 확인해요).
         </div>
       </section>
 
-      {ownerId && <SoopRequests key={ownerId} bookId={ownerId} accepting={Boolean(settings?.accepting)} />}
-      {ownerId && <ChzzkRequests settingsDirty={Boolean(dirty) || busy} key={ownerId} bookId={ownerId} accepting={Boolean(settings?.accepting)} />}
+      {ownerId && settings && (
+        <div className="grid gap-3 mb-4 empty:hidden grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))]"
+          role="group" aria-label="방송 채팅 연결 현황">
+          <ChzzkRequests settingsDirty={Boolean(dirty) || busy} soopActive={soopActive}
+            key={`chzzk-${ownerId}`} bookId={ownerId} accepting={settings.accepting} />
+          <SoopRequests key={`soop-${ownerId}`} bookId={ownerId} accepting={settings.accepting} onActive={setSoopActive} />
+        </div>
+      )}
 
       {error && (
         <div role="alert" className="rounded-xl border px-4 py-3 text-[13px] mb-4" style={{ ...box, color: "#f87171" }} data-testid="request-error">
@@ -221,6 +256,7 @@ export function RequestQueuePage() {
           >
             설정 저장
           </button>
+          {dirty && <span className="text-xs font-medium" role="status">저장하면 새 설정이 적용돼요.</span>}
           <span className="text-[12px]" style={muted}>같은 곡 중복·도배(20초 간격, 1시간 10회)는 서버가 자동으로 막아요.</span>
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -292,7 +328,10 @@ export function RequestQueuePage() {
                 {r.status === "playing" ? (
                   <>
                     <span className="text-[12px] font-semibold" style={{ color: "var(--book-accent,#fbbf24)" }}>▶ 재생 중</span>
-                    {r.songId && <button type="button" className={smallBtn} style={box} onClick={() => navigate(`/books/${ownerId}/songs/${r.songId}/sing?request=${encodeURIComponent(r.id)}`)}>화면 열기</button>}
+                    {r.songId && <Link className={smallBtn} style={box} to={songPath(r)}
+                      target={soopActive ? "_blank" : undefined} rel="noopener">
+                      {soopActive ? "새 탭에서 열기" : "화면 열기"}
+                    </Link>}
                     <button type="button" data-testid="finish" disabled={busy} onClick={() => setStatus(r, "done")} className={smallBtn} style={box}><Check className="h-3.5 w-3.5" /> 완료</button>
                     <button type="button" data-testid="skip" disabled={busy || !ownerId} title="대기열 맨 뒤로 보내요" onClick={() => ownerId && void act(() => repo.skip(ownerId, r.id), "맨 뒤로 보냈어요.")} className={smallBtn} style={box}><SkipForward className="h-3.5 w-3.5" /> 건너뛰기</button>
                     <button type="button" data-testid="cancel" disabled={busy} onClick={() => setStatus(r, "canceled")} className={smallBtn} style={{ ...box, color: "#f87171" }}><X className="h-3.5 w-3.5" /> 취소</button>
@@ -301,7 +340,7 @@ export function RequestQueuePage() {
                   <>
                     <button type="button" data-testid="move-up" aria-label="위로" disabled={busy || i <= 0} onClick={() => void act(() => repo.reorder(moveInOrder(approvedIds, r.id, -1)))} className={smallBtn} style={box}><ArrowUp className="h-3.5 w-3.5" /></button>
                     <button type="button" data-testid="move-down" aria-label="아래로" disabled={busy || i < 0 || i >= approvedIds.length - 1} onClick={() => void act(() => repo.reorder(moveInOrder(approvedIds, r.id, 1)))} className={smallBtn} style={box}><ArrowDown className="h-3.5 w-3.5" /></button>
-                    <button type="button" data-testid="play" disabled={busy || !r.songId} title={r.songId ? "" : "노래책에서 삭제된 곡이에요"} onClick={() => void play(r)} className={smallBtn} style={{ ...box, color: "var(--book-accent,#fbbf24)" }}><Play className="h-3.5 w-3.5" /> 재생</button>
+                    <button type="button" data-testid="play" disabled={busy || !r.songId} title={r.songId ? "" : "노래책에서 삭제된 곡이에요"} onClick={() => void play(r)} className={smallBtn} style={{ ...box, color: "var(--book-accent,#fbbf24)" }}><Play className="h-3.5 w-3.5" /> {soopActive ? "새 탭에서 재생" : "재생"}</button>
                     <button type="button" data-testid="skip" disabled={busy || !ownerId || i >= approvedIds.length - 1} title="대기열 맨 뒤로 보내요" onClick={() => ownerId && void act(() => repo.skip(ownerId, r.id), "맨 뒤로 보냈어요.")} className={smallBtn} style={box}><SkipForward className="h-3.5 w-3.5" /> 건너뛰기</button>
                     <button type="button" data-testid="remove" disabled={busy} onClick={() => setStatus(r, "canceled")} className={smallBtn} style={{ ...box, color: "#f87171" }}><X className="h-3.5 w-3.5" /> 취소</button>
                   </>

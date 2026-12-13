@@ -5,14 +5,25 @@ import { chatFeedback } from "../utils/chatFeedback";
 type Action = "config" | "exchange" | "bind" | "heartbeat" | "enable" | "disable" | "disconnect" | "submit";
 
 export async function soopApi(book: string, action: Action, body: object = {}) {
-  const auth = await supabase?.auth.getSession();
+  return post(book, action, body);
+}
+
+async function post(book: string, action: Action, body: object, current = () => true) {
+  // Auth can wait on another tab's refresh lock. Never send queued operations
+  // after their originating session or generation has ended.
+  const signal = AbortSignal.timeout(15000);
+  const auth = await Promise.race([
+    supabase?.auth.getSession(),
+    new Promise<never>((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true })),
+  ]);
   const session = auth?.data.session;
-  if (!session || session.user.id !== book) throw new Error();
+  if (!current() || !session || session.user.id !== book) throw new Error("unavailable");
   const response = await fetch(`/api/soop/${action}?book=${encodeURIComponent(book)}`, {
-    method: "POST", redirect: "error", signal: AbortSignal.timeout(15000),
+    method: "POST", redirect: "error", signal, keepalive: action === "disconnect",
     headers: { Authorization: "Bearer " + session.access_token, "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
+  if (response.status >= 500 || response.status === 429) throw new Error("temporary");
   const result = await response.json();
   if (!response.ok) throw new Error(result?.error === "taken" ? "taken" : "unavailable");
   return result;
@@ -35,6 +46,14 @@ export function startSoop(book: string, clientId: string, update: (state: SoopSt
   }
   let connectionId = "";
   let stopped = false;
+  let lastConfirmed = 0;
+  let heartbeatId = "";
+  let retrying = false;
+  let latestRequest = 0;
+  let enabledAt = 0;
+  const current = (id: string) => !stopped && connectionId === id && !state.busy;
+  const transient = (error: unknown) => error instanceof TypeError ||
+    (error instanceof Error && (error.name === "TimeoutError" || error.message === "temporary"));
   let frame: HTMLIFrameElement | undefined;
   let port: MessagePort | undefined;
   let state: SoopState = { busy: true, notice: "SOOP 창에서 로그인하고 동의해 주세요." };
@@ -49,6 +68,9 @@ export function startSoop(book: string, clientId: string, update: (state: SoopSt
     if (stopped) return;
     stopped = true;
     clearTimeout(timeout);
+    token = "";
+    document.removeEventListener("visibilitychange", resume);
+    window.removeEventListener("online", resume);
     clearInterval(heartbeat);
     clearInterval(checkPopup);
     window.removeEventListener("message", authorize);
@@ -56,6 +78,7 @@ export function startSoop(book: string, clientId: string, update: (state: SoopSt
     window.removeEventListener("pagehide", leaving);
     popup?.close();
     port?.postMessage("close");
+    if (port) port.onmessage = null;
     port?.close();
     frame?.remove();
     disconnect(connectionId);
@@ -68,13 +91,40 @@ export function startSoop(book: string, clientId: string, update: (state: SoopSt
     if (popup.closed) close("SOOP 로그인이 취소됐어요. 다시 연결해 주세요.");
   }, 1000);
   let timeout = window.setTimeout(() => close("연결 시간이 지났어요. 다시 시도해 주세요."), 600000);
-  const heartbeat = window.setInterval(() => {
-    if (!state.channelId || state.busy) return;
+  // The bridge releases a room after three minutes without a heartbeat.
+  // A suspended tab may receive queued events before its timers run.
+  function expired() {
+    if (Date.now() - lastConfirmed < 180000) return false;
+    close("한동안 연결을 확인할 수 없어 SOOP 연결이 만료됐어요. 다시 연결해 주세요.");
+    return true;
+  }
+  async function checkConnection() {
     const id = connectionId;
-    void soopApi(book, "heartbeat", { connectionId: id }).catch(() => {
-      if (id === connectionId && !state.busy) fail();
-    });
-  }, 30000);
+    if (!state.channelId || !current(id) || expired() || heartbeatId === id) return;
+    heartbeatId = id;
+    const sent = Date.now();
+    try {
+      await post(book, "heartbeat", { connectionId: id }, () => current(id));
+      if (!current(id)) return;
+      lastConfirmed = sent;
+      if (expired()) return;
+      if (retrying) show({ ...state, notice: "SOOP 연결을 다시 확인했어요." });
+      retrying = false;
+    } catch (error) {
+      if (!current(id)) return;
+      if (!transient(error) || retrying) return fail();
+      retrying = true;
+      show({ ...state, notice: "SOOP 연결을 다시 확인하고 있어요. 일부 신청이 누락될 수 있어요." });
+    } finally {
+      if (heartbeatId === id) heartbeatId = "";
+    }
+  }
+  const resume = () => {
+    if (document.visibilityState === "visible") void checkConnection();
+  };
+  const heartbeat = window.setInterval(checkConnection, 30000);
+  document.addEventListener("visibilitychange", resume);
+  window.addEventListener("online", resume);
 
   async function authorize(event: MessageEvent) {
     if (event.source !== popup || event.origin !== location.origin || event.data?.type !== "soop-code") return;
@@ -86,14 +136,15 @@ export function startSoop(book: string, clientId: string, update: (state: SoopSt
     show({ busy: true, notice: "본인 방송의 채팅방을 확인하고 있어요." });
     timeout = window.setTimeout(fail, 45000);
     try {
-      const result = await soopApi(book, "exchange", { code });
+      const result = await post(book, "exchange", { code }, () => !stopped);
+      lastConfirmed = Date.now();
       if (stopped) return disconnect(result.connectionId);
       connectionId = result.connectionId;
       frame = document.createElement("iframe");
       frame.hidden = true;
       frame.sandbox.add("allow-scripts");
       frame.referrerPolicy = "no-referrer";
-      frame.srcdoc = `<script ${import.meta.env.DEV ? 'type="module"' : ''} src="${new URL(frameScript, location.origin).href}"></script>`;
+      frame.srcdoc = `<script ${import.meta.env?.DEV ? 'type="module"' : ''} src="${new URL(frameScript, location.origin).href}"></script>`;
       token = result.accessToken;
       window.addEventListener("message", attach);
       document.body.append(frame);
@@ -105,12 +156,16 @@ export function startSoop(book: string, clientId: string, update: (state: SoopSt
     if (!frame || event.source !== frame.contentWindow || event.data !== "soop-sdk-port" || !event.ports[0]) return;
     window.removeEventListener("message", attach);
     port = event.ports[0];
+    let binding = false;
+    port.onmessageerror = () => fail();
     port.onmessage = ({ data }) => {
       if (stopped) return;
       if (data.type === "closed") return fail();
-      if (data.type === "ready") {
+      if (data.type === "ready" && !binding) {
+        binding = true;
         const channelId = data.channelId;
-        void soopApi(book, "bind", { connectionId, channelId }).then(() => {
+        void post(book, "bind", { connectionId, channelId }, () => !stopped).then(() => {
+          if (stopped || expired()) return;
           clearTimeout(timeout);
           show({ channelId, enabled: false });
         }).catch(fail);
@@ -118,11 +173,17 @@ export function startSoop(book: string, clientId: string, update: (state: SoopSt
       if (data.type === "request" && state.enabled && !state.busy) {
         const id = connectionId;
         const { senderId, nickname, message, receivedAt } = data.request;
-        void soopApi(book, "submit", { connectionId: id, senderId, nickname, message, receivedAt }).then((result) => {
-          if (id !== connectionId || state.busy) return;
+        if (expired() || receivedAt < enabledAt) return;
+        const sequence = ++latestRequest;
+        // Submissions are not idempotent. A lost response must never replay a song.
+        void post(book, "submit", { connectionId: id, senderId, nickname, message, receivedAt },
+          () => current(id)).then((result) => {
+          if (!current(id) || sequence !== latestRequest || expired()) return;
           show({ ...state, notice: chatFeedback(result.code ?? result.kind) });
-        }).catch(() => {
-          if (id === connectionId && !state.busy) fail();
+        }).catch((error) => {
+          if (!current(id)) return;
+          if (!transient(error)) return fail();
+          if (sequence === latestRequest) show({ ...state, notice: chatFeedback("server_error") });
         });
       }
     };
@@ -135,13 +196,15 @@ export function startSoop(book: string, clientId: string, update: (state: SoopSt
   return {
     close,
     async toggle() {
-      if (stopped || state.busy || !state.channelId) return;
+      if (stopped || state.busy || !state.channelId || expired()) return;
       const enabled = !state.enabled;
       show({ ...state, busy: true });
       try {
-        const result = await soopApi(book, enabled ? "enable" : "disable", { connectionId });
+        const result = await post(book, enabled ? "enable" : "disable", { connectionId }, () => !stopped);
         if (stopped) return disconnect(result.connectionId);
         connectionId = result.connectionId;
+        if (expired()) return;
+        enabledAt = Date.now();
         show({ channelId: state.channelId, enabled });
       } catch { fail(); }
     },
