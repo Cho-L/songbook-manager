@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from "node:fs";
+import { waitForSongRequest, loadSongs } from "./chzzk-live";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import {
@@ -31,6 +33,19 @@ function run() {
     return;
   }
 
+  const live = process.argv.includes("--chat");
+  let songs: ReturnType<typeof loadSongs> = [];
+  if (live) {
+    try {
+      const backup = existsSync("songs.json");
+      songs = loadSongs(backup ? readFileSync("songs.json", "utf8") : undefined);
+      console.log(backup ? `백업에서 ${songs.length}곡을 불러왔습니다.` : "예시곡으로 확인합니다. 채팅에 !신청 밤편지 를 입력하세요.");
+    } catch {
+      console.error("songs.json을 읽을 수 없습니다. 노래책 JSON 백업을 확인하세요.");
+      process.exitCode = 1;
+      return;
+    }
+  }
   const attempt = createChzzkAuthorizationAttempt({ clientId, clientSecret, redirectUri: origin + callbackPath });
   const server = createServer(async (request, response) => {
     response.setHeader("Cache-Control", "no-store");
@@ -55,7 +70,18 @@ function run() {
       const token = await attempt.finish(url);
       await verifyChzzkChatPermission(createChzzkReadApi(token), (url) =>
         connect(url.href, { reconnection: false, forceNew: true, timeout: 3000, transports: ["websocket"] }),
+        live ? async (socket, channelId) => {
+          clearTimeout(timeout);
+          const instruction = "연결됐습니다. 5분 안에 본인 치지직 채팅에 !신청 곡제목 을 입력하고 실행창에서 결과를 확인하세요.";
+          response.writeHead(200).end(instruction);
+          console.log(instruction);
+          console.log(await waitForSongRequest(socket, channelId, songs));
+        } : undefined,
       );
+      if (live) {
+        stop();
+        return;
+      }
       const message = "본인 치지직 채널 확인과 채팅 읽기 구독 검증을 완료했습니다.";
       response.writeHead(200).end(message);
       console.log(message);
@@ -66,7 +92,7 @@ function run() {
         return;
       }
       const message = error instanceof ChzzkApiError ? error.message : "치지직 연결 검증에 실패했습니다.";
-      response.writeHead(502).end(message);
+      if (!response.headersSent) response.writeHead(502).end(message);
       console.error(message);
       process.exitCode = 1;
       stop();
