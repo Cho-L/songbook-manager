@@ -83,3 +83,32 @@
     transition: none;
   }
 }
+
+.lobby-controls .quick-search input:focus-visible { outline: none; }
+.lobby-open:focus-visible, .lobby-request:focus-visible { outline: 3px solid #93366f; outline-offset: -4px; }
+.lobby-record {
+  flex: none;
+  width: 48px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 4%, var(--book-accent) 5% 32%, #382237 33% 37%, transparent 38%),
+    repeating-radial-gradient(circle, #ffffff24 0 1px, transparent 1px 3px),
+    conic-gradient(from -30deg, #372436, #8f778b, #281f31 25% 50%, #856683, #372436 83%);
+  box-shadow: 0 4px 9px #3e1f392b;
+}
+.lobby-match, .lobby-request {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  font-size: .875rem;
+  color: #773c60;
+}
+.lobby-match strong { flex: none; }
+.lobby-request {
+  justify-content: center;
+  border-top: 1px solid #efdee7;
+  background: #faf1f5;
+  font-weight: 600;
+  min-height: 46px;
+}
+.lobby-request:hover { background: #f4dfea; }

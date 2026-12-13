@@ -16,7 +16,7 @@ import {
   ListPlus,
   Palette,
   Info, Radio, Send, Video, Mic } from "lucide-react";
-import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import type { SortOption } from "../types/song";
 
 const SONG_SORT_OPTIONS: { value: SortOption; label: string }[] = [
@@ -438,6 +438,13 @@ export function HomePage({
           <ChevronLeft className="h-4 w-4" /> 노래책 선택으로
         </button>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {ownerId && songs.length > 0 && (
+            <Link to={`/books/${ownerId}/request${query.trim() ? "?" + new URLSearchParams({ q: query }) : ""}`}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold"
+              style={{ background: "var(--book-accent)", color: "var(--book-accent-foreground)" }}>
+              <Send size={15} aria-hidden /> 신청곡 보내기
+            </Link>
+          )}
           <UpdateNotice className={NAV_LINK} />
           {isOwner && (
             <button

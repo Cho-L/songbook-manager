@@ -310,7 +310,15 @@ class SupabaseAdminRepository implements AdminRequestRepository {
   async list(bookId: string) {
     const { data, error } = await this.db().from("song_requests").select(COLS).eq("book_id", bookId).order("position", { ascending: true }).order("requested_at", { ascending: true }).limit(500);
     if (error) throw setupError(error);
-    return (data as ReqRow[]).map(rowToRequest);
+    if (data.length < 500) return (data as ReqRow[]).map(rowToRequest);
+    // Old finished songs can occupy all 500 slots. Fetch the active queue separately
+    // at that boundary, using the later snapshot for all live statuses.
+    const live = await this.db().from("song_requests").select(COLS).eq("book_id", bookId)
+      .in("status", ["pending", "approved", "playing"]).order("position").order("requested_at");
+    if (live.error) throw setupError(live.error);
+    const ids = new Set(live.data.map((row) => row.id));
+    const history = data.filter((row) => !ids.has(row.id) && ["done", "rejected", "canceled"].includes(row.status));
+    return [...live.data, ...history].map(rowToRequest);
   }
   async get(id: string, signal?: AbortSignal) {
     const query = this.db().from("song_requests").select(COLS).eq("id", id);
