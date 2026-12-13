@@ -33,6 +33,30 @@ function indexOf(song: Song): SongIndex {
 
 const has = (fields: string[], q: string) => fields.some((f) => f.includes(q));
 
+/** Chat requests only match song titles and their aliases. The caller decides how to handle multiple matches. */
+export function findChatRequestSongs(songs: Song[], message: string): Song[] | null {
+  const command = /^!신청(?:\s+|$)/u.exec(message.normalize("NFKC").trim());
+  if (!command) return null;
+
+  const query = command.input.slice(command[0].length);
+  const wholeTitle = normalize(query);
+  if (!wholeTitle) return [];
+  const separator = query.lastIndexOf("/");
+  // Preserve song titles that contain a slash. A spaced slash is always a title/artist separator.
+  if (separator >= 0 && !/\s\/|\/\s/u.test(query)) {
+    const literalTitle = songs.filter((song) => indexOf(song).titles.includes(wholeTitle));
+    if (literalTitle.length) return literalTitle;
+  }
+  const title = separator < 0 ? wholeTitle : normalize(query.slice(0, separator));
+  const artist = separator < 0 ? "" : normalize(query.slice(separator + 1));
+  if (!title || (separator >= 0 && !artist)) return [];
+
+  return songs.filter((song) => {
+    const fields = indexOf(song);
+    return has(fields.titles, title) && (!artist || has(fields.artists, artist));
+  });
+}
+
 /**
  * 제목/가수/작곡가/작사가/장르/태그 + 다국어 별칭을 대상으로 검색한다.
  * - 대소문자·공백·기호·전각/반각·가타카나/히라가나 차이는 무시

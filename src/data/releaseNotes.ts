@@ -7,6 +7,24 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 3,
+    title: "듣고 싶은 곡을 홈에서 바로 찾아보세요",
+    changes: [
+      {
+        title: "노래책 통합 검색",
+        description: "홈에서 제목이나 가수를 검색하면 해당 곡이 있는 노래책이 보여요. ‘신청곡 보내기’를 누르면 검색어도 그대로 이어져요.",
+      },
+      {
+        title: "신청 전 대기열 확인",
+        description: "신청 화면에서 현재 곡과 재생 순서를 확인하고, 이미 신청된 곡은 숨길 수 있어요.",
+      },
+      {
+        title: "방송인용 신청곡 관리",
+        description: "신청곡 관리 화면에서 현재 곡과 다음 곡, 확인 대기 목록을 한눈에 볼 수 있어요.",
+      },
+    ],
+  },
+  {
     version: 2,
     title: "방송 중 신청곡과 공연 복구가 편해졌어요",
     changes: [

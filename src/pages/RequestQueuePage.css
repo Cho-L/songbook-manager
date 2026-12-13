@@ -1,0 +1,101 @@
+.broadcast-desk {
+  --desk-line: var(--book-chrome-border);
+  --desk-panel: var(--book-chrome-surface);
+}
+.broadcast-desk :is(button, a).desk-primary,
+.broadcast-desk .desk-column button[aria-pressed="true"] {
+  background: var(--book-accent);
+  color: var(--book-accent-foreground);
+  border-color: transparent;
+  font-weight: 650;
+}
+.broadcast-desk button:not(:disabled):hover,
+.broadcast-desk button[aria-expanded="true"] {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.desk-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 99px;
+  padding: .3rem .7rem;
+  background: var(--desk-panel);
+}
+.desk-badge::before {
+  content: "";
+  width: .5rem;
+  height: .5rem;
+  border-radius: 50%;
+  background: var(--book-chrome-muted);
+}
+.desk-badge[data-open="true"]::before {
+  background: #19bc82;
+  box-shadow: 0 0 0 3px #19bc8226;
+}
+.desk-stage {
+  background: radial-gradient(ellipse 52% 160% at 0 0, color-mix(in srgb, var(--book-accent) 17%, transparent), transparent),
+    var(--desk-panel);
+  border-color: var(--desk-line);
+}
+.desk-disc { width: 5.5rem; }
+.desk-next { border-top: 1px solid var(--desk-line); }
+.desk-column { min-width: 0; }
+.desk-column h2 { margin: .45rem 0 .9rem; }
+.desk-column h2 span {
+  border-radius: .55rem;
+  padding: .12rem .55rem;
+  background: var(--desk-panel);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.desk-column button[aria-pressed] {
+  padding: .35rem .8rem;
+  min-height: 2rem;
+  border-radius: 2rem;
+  font-size: .78rem;
+  border: 1px solid var(--desk-line);
+}
+.desk-row {
+  background: var(--desk-panel);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .65rem;
+  border-radius: .85rem;
+  border: 1px solid var(--desk-line);
+  padding: .85rem;
+}
+.desk-row[data-status="playing"] {
+  border-color: color-mix(in srgb, var(--book-accent) 60%, transparent);
+  box-shadow: inset 3px 0 0 var(--book-accent);
+}
+.desk-empty {
+  text-align: center;
+  padding: 2rem .75rem;
+  font-size: .85rem;
+  border-radius: .85rem;
+  border: 1px dashed var(--desk-line);
+}
+@media (min-width: 640px) {
+  .desk-next { border: 0; border-left: 1px solid var(--desk-line); }
+}
+@media (min-width: 1024px) {
+  .desk-columns { grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr); }
+  .broadcast-desk [aria-label="방송 채팅 연결 현황"] section {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: center;
+    gap: .38rem .9rem;
+  }
+  .broadcast-desk [aria-label="방송 채팅 연결 현황"] section > * { grid-column: 1; }
+  .broadcast-desk [aria-label="방송 채팅 연결 현황"] section > div:last-child {
+    grid-column: 2;
+    grid-row: 1 / span 4;
+    flex-direction: column;
+    align-self: center;
+    margin: 0;
+    padding: 0;
+  }
+}

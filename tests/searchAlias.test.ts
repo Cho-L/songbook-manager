@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { searchSongs } from "../src/utils/search.ts";
+import { findChatRequestSongs, searchSongs } from "../src/utils/search.ts";
 import { normalizeForSearch, toChoseong } from "../src/utils/searchNormalize.ts";
 import type { Song } from "../src/types/song.ts";
 
@@ -31,3 +31,31 @@ test("choseong", () => assert.ok(ids("ㅇㄹㅇㄱ").includes("1")));
 test("NFKC", () => assert.equal(normalizeForSearch("ＤＥＡＲ　Ｎame"), "dearname"));
 test("choseong fn", () => assert.equal(toChoseong("이름"), "ㅇㄹ"));
 test("empty query returns all", () => assert.equal(ids("").length, songs.length));
+
+test("chat requests match partial titles, artist aliases and individual song aliases", () => {
+  assert.deepEqual(findChatRequestSongs(songs, "!신청 밤 편 / IU")?.map((s) => s.id), ["2"]);
+  assert.deepEqual(findChatRequestSongs(songs, "！신청 dear / ＩＵ")?.map((s) => s.id), ["1"]);
+  assert.deepEqual(findChatRequestSongs(songs, "!신청 커스텀")?.map((s) => s.id), ["5"]);
+});
+
+test("chat requests preserve ambiguity between versions and ignore matches on unrelated fields", () => {
+  const catalog = [
+    ...songs,
+    mk("live", "밤편지 (Live)", "아이유"),
+    mk("cover", "밤편지 (커버)", "다른 가수"),
+    mk("tag", "다른 곡", "다른 가수", { tags: ["밤편지"] }),
+  ];
+  assert.deepEqual(findChatRequestSongs(catalog, "!신청 밤편지")?.map((s) => s.id), ["2", "live", "cover"]);
+  assert.deepEqual(findChatRequestSongs(catalog, "!신청 밤편 / 아이유")?.map((s) => s.id), ["2", "live"]);
+  assert.deepEqual(findChatRequestSongs(catalog, "!신청 밤편지 live")?.map((s) => s.id), ["live"]);
+  assert.deepEqual(findChatRequestSongs(catalog, "!신청 아이유"), []);
+  assert.deepEqual(findChatRequestSongs(catalog, "!신청 / 아이유"), []);
+  assert.deepEqual(findChatRequestSongs(catalog, "!신청"), []);
+  assert.equal(findChatRequestSongs(catalog, "밤편지"), null);
+});
+
+test("chat requests can use a literal slash in a song title", () => {
+  const slash = [mk("slash", "A/B", "가수")];
+  assert.equal(findChatRequestSongs(slash, "!신청 A/B")?.[0]?.id, "slash");
+  assert.equal(findChatRequestSongs(slash, "!신청 A/B / 가수")?.[0]?.id, "slash");
+});

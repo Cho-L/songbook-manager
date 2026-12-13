@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
-import { Send } from "lucide-react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import { AudioLines, Check, ChevronLeft, Clock3, ListMusic, RefreshCw, Send, X } from "lucide-react";
 import type { Song } from "../types/song";
 import { useBookDesign } from "../hooks/useBookDesign";
 import { getBookAppearance } from "../utils/bookAppearance";
-import { getChromeCssVars, hasLowTextContrast } from "../utils/color";
-import { searchSongs } from "../utils/search";
-import { useImeSafeInput } from "../hooks/useImeSafeInput";
+import { getChromeCssVars } from "../utils/color";
+import { findChatRequestSongs, searchSongs } from "../utils/search";
+import { QuickSearch } from "../components/layout/QuickSearch";
+import { profileRepository } from "../services/profileRepository";
+import "./SongRequestPage.css";
 import { getPublicRequestClient, type SubmitResult } from "../services/songRequestRepository";
 import { NAME_MAX, type PublicQueue } from "../utils/songRequest";
 
@@ -49,19 +51,25 @@ export function SongRequestPage({ songs, loading, error }: Props) {
       return "";
     }
   });
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(() => searchParams.get("q") ?? "");
   const [sort, setSort] = useState<ReqSort>("title");
   const [shown, setShown] = useState(PAGE_SIZE);
-  const search = useImeSafeInput(query, (v) => {
-    setQuery(v);
-    setShown(PAGE_SIZE);
-  });
+  const [availableOnly, setAvailableOnly] = useState(false);
+  const [ownerName, setOwnerName] = useState("");
+  useEffect(() => {
+    if (!ownerId || design.title) return;
+    let current = true;
+    void profileRepository.getDisplayName(ownerId).then((displayName) => {
+      if (current && displayName) setOwnerName(displayName);
+    }).catch(() => {});
+    return () => { current = false; };
+  }, [ownerId, design.title]);
   const [queue, setQueue] = useState<PublicQueue | null>(null);
   const [queueError, setQueueError] = useState(false);
   const [msg, setMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [sentIds, setSentIds] = useState<Set<string>>(new Set());
-  const queueRequest = useRef(0);
+  const queueRequest = useRef<AbortController | null>(null);
   const busyRef = useRef(false); // 같은 순간의 중복 클릭 방지
   const honeypotRef = useRef<HTMLInputElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -81,15 +89,17 @@ export function SongRequestPage({ songs, loading, error }: Props) {
     "--book-text": design.textColor,
     ...getChromeCssVars(design.backgroundColor),
     ...getBookAppearance(design),
-    color: design.textColor,
+    color: "var(--book-chrome-text)",
   } as React.CSSProperties;
 
   const loadQueue = useCallback(async () => {
     if (!ownerId) return;
-    const requestId = ++queueRequest.current;
+    queueRequest.current?.abort();
+    const controller = new AbortController();
+    queueRequest.current = controller;
     try {
-      const latest = await client.getQueue(ownerId);
-      if (requestId !== queueRequest.current) return;
+      const latest = await client.getQueue(ownerId, controller.signal);
+      if (controller.signal.aborted) return;
       setQueue(latest);
       setQueueError(false);
       if (latest.pendingSongIds) {
@@ -100,32 +110,38 @@ export function SongRequestPage({ songs, loading, error }: Props) {
         });
       }
     } catch {
-      if (requestId === queueRequest.current) setQueueError(true);
+      if (!controller.signal.aborted) setQueueError(true);
+    } finally {
+      if (controller === queueRequest.current) queueRequest.current = null;
     }
   }, [client, ownerId]);
 
   useEffect(() => {
     const first = window.setTimeout(() => void loadQueue(), 0);
-    const id = window.setInterval(() => {
-      if (document.visibilityState === "visible") void loadQueue();
-    }, POLL_MS);
+    const refresh = () => {
+      if (document.visibilityState === "visible" && !queueRequest.current) void loadQueue();
+    };
+    const id = window.setInterval(refresh, POLL_MS);
+    document.addEventListener("visibilitychange", refresh);
     return () => {
-      ++queueRequest.current;
+      queueRequest.current?.abort();
+      document.removeEventListener("visibilitychange", refresh);
       window.clearTimeout(first);
       window.clearInterval(id);
     };
   }, [loadQueue]);
 
   // 검색어가 없어도 전체 노래책을 보여준다. 검색 중에는 검색 관련도 순서를 유지하고, 목록 보기에서만 정렬을 적용한다.
+  const chatMatches = useMemo(() => findChatRequestSongs(bookSongs, query), [bookSongs, query]);
   const matched = useMemo(() => {
+    if (chatMatches !== null) return chatMatches;
     if (query.trim()) return searchSongs(bookSongs, query);
     const arr = [...bookSongs];
     if (sort === "title") arr.sort((a, b) => a.title.localeCompare(b.title, "ko"));
     else if (sort === "artist") arr.sort((a, b) => a.artist.localeCompare(b.artist, "ko") || a.title.localeCompare(b.title, "ko"));
     else arr.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     return arr;
-  }, [bookSongs, query, sort]);
-  const results = selectedSong ? [selectedSong] : matched.slice(0, shown);
+  }, [bookSongs, chatMatches, query, sort]);
   // 곡별 신청 상태: songId 가 있으면 그것으로, 없는 옛 서버 응답이면 제목+가수로 맞춘다
   const statusOf = useMemo(() => {
     const byId = new Map<string, "playing" | "queued">();
@@ -140,6 +156,12 @@ export function SongRequestPage({ songs, loading, error }: Props) {
       byId.get(s.id) ?? byText.get(`${s.title}\u0000${s.artist}`) ?? (pend.has(s.id) ? "pending" : null);
   }, [queue]);
   const closed = queue !== null && !queue.accepting;
+  const available = availableOnly ? matched.filter((s) => !statusOf(s) && !sentIds.has(s.id)) : matched;
+  const results = selectedSong ? [selectedSong] : available.slice(0, shown);
+  const current = queue?.queue.find((q) => q.status === "playing");
+  const waiting = queue?.queue.filter((q) => q.status === "approved") ?? [];
+  const bookTitle = design.title || (ownerName ? ownerName + "의 노래책" : "노래책");
+  const backSearch = query.trim() ? "?" + new URLSearchParams({ q: query }) : "";
 
   function clearSelectedSong() {
     const next = new URLSearchParams(searchParams);
@@ -150,7 +172,7 @@ export function SongRequestPage({ songs, loading, error }: Props) {
   }
 
   async function request(song: Song) {
-    if (busyRef.current) return;
+    if (busyRef.current || !queue || closed) return;
     const trimmed = name.replace(/\s+/g, " ").trim();
     if (!trimmed) {
       setMsg({ kind: "error", text: "먼저 신청자 이름(닉네임)을 입력해주세요." });
@@ -164,6 +186,10 @@ export function SongRequestPage({ songs, loading, error }: Props) {
     let result: SubmitResult;
     try {
       result = await client.submit({ bookId: ownerId, songId: song.id, name: trimmed, website: honeypotRef.current?.value ?? "" } as Parameters<typeof client.submit>[0]);
+    } catch {
+      setMsg({ kind: "error", text: "접수 결과를 확인하지 못했어요. 대기열을 새로고침해 주세요." });
+      void loadQueue();
+      return;
     } finally {
       busyRef.current = false;
       setBusyId(null);
@@ -175,7 +201,7 @@ export function SongRequestPage({ songs, loading, error }: Props) {
         /* 저장 실패는 무시 */
       }
       setSentIds((s) => new Set(s).add(song.id));
-      setMsg({ kind: "ok", text: `"${song.title}" 신청했어요! 방장이 확인하면 대기열에 올라가요.` });
+      setMsg({ kind: "ok", text: `"${song.title}" 신청을 보냈어요. 방송인이 승인하면 대기열에 올라가요.` });
       void loadQueue();
     } else {
       setMsg({ kind: "error", text: result.message });
@@ -183,168 +209,159 @@ export function SongRequestPage({ songs, loading, error }: Props) {
     }
   }
 
-  const muted = { color: "var(--book-chrome-muted, rgba(255,255,255,0.55))" } as const;
-  const box = { backgroundColor: "var(--book-chrome-surface, rgba(255,255,255,0.05))", borderColor: "var(--book-chrome-border, rgba(255,255,255,0.12))" } as const;
-  const requestButtonText = hasLowTextContrast("#000000", design.accentColor) ? "#ffffff" : "#000000";
-
   return (
-    <div className="book-focus max-w-md lg:max-w-2xl mx-auto pb-16 min-h-screen px-5 pt-6" style={bookStyle} data-testid="request-page">
-      <h1 className="text-xl font-semibold mb-1">🎤 신청곡 보내기</h1>
-      <p className="text-[13px] mb-5" style={muted}>
-        {selectedSong
-          ? "아래 곡을 확인한 뒤 신청해 주세요. 방장이 확인하면 대기열에 올라가요."
-          : "부르고 싶은 곡을 찾아서 신청하면, 방장이 확인한 뒤 대기열에 올려요. 로그인은 필요 없어요."}
-      </p>
-
-      {closed && (
-        <div role="status" data-testid="request-closed" className="rounded-xl border px-4 py-3 text-[13.5px] mb-4" style={box}>
-          지금은 신청곡을 받지 않고 있어요. 방장이 접수를 열면 신청할 수 있어요.
-        </div>
-      )}
-
-      <label className="block text-[12.5px] font-medium mb-1" htmlFor="req-name" style={muted}>
-        신청자 이름 (닉네임)
-      </label>
-      <input
-        id="req-name"
-        ref={nameRef}
-        data-testid="request-name"
-        value={name}
-        maxLength={NAME_MAX}
-        onChange={(e) => setName(e.target.value)}
-        placeholder="화면에 표시될 이름"
-        className="book-input w-full rounded-lg border px-3 py-2.5 text-[14px] outline-none mb-4"
-        style={{ ...box, color: "var(--book-text, #fff)" }}
-      />
-      {/* 허니팟: 사람에게는 보이지 않고, 자동 입력 봇만 채운다 */}
-      <input ref={honeypotRef} name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" data-testid="request-website" style={{ position: "absolute", left: "-9999px", width: 1, height: 1, opacity: 0 }} />
-
-      {requestedSongId !== null && !loading && !error && !selectedSong && (
-        <p role="status" className="mb-3 text-[13px]" style={muted}>
-          이 노래책에서 신청할 곡을 찾지 못했어요. 다른 곡을 검색해 주세요.
-        </p>
-      )}
-
-      {selectedSong && (
-        <div className="flex flex-wrap items-center justify-between gap-x-3">
-          <h2 className="text-[15px] font-semibold">신청할 곡</h2>
-          <button type="button" onClick={clearSelectedSong} className="min-h-11 rounded-lg px-2 text-sm underline underline-offset-4" style={muted}>
-            다른 곡 찾기
-          </button>
-        </div>
-      )}
-
-      {showSearch && (
-        <>
-          <label className="block text-[12.5px] font-medium mb-1" htmlFor="req-search" style={muted}>
-            곡 검색 (제목 · 가수)
-          </label>
-          <input
-            id="req-search"
-            ref={searchRef}
-            data-testid="request-search"
-            type="search"
-            value={search.value}
-            {...search.inputProps}
-            enterKeyHint="search"
-            autoComplete="off"
-            placeholder="예: 꽃길, 김세정"
-            className="book-input w-full rounded-lg border px-3 py-2.5 text-[14px] outline-none"
-            style={{ ...box, color: "var(--book-text, #fff)" }}
-          />
-
-          {!query.trim() && (
-            <div className="flex gap-1.5 mt-2" role="group" aria-label="정렬">
-              {SORTS.map((o) => (
-                <button
-                  key={o.id}
-                  type="button"
-                  data-testid={`request-sort-${o.id}`}
-                  aria-pressed={sort === o.id}
-                  onClick={() => {
-                    setSort(o.id);
-                    setShown(PAGE_SIZE);
-                  }}
-                  className="rounded-full border px-3 min-h-[32px] text-[12.5px]"
-                  style={sort === o.id ? { backgroundColor: "var(--book-accent, #fbbf24)", color: "#14161F", borderColor: "transparent" } : box}
-                >
-                  {o.label}
-                </button>
-              ))}
-            </div>
-          )}
-        </>
-      )}
-
-      <div aria-live="polite" className="min-h-[24px] mt-2 text-[13px]" data-testid="request-message" style={msg ? { color: msg.kind === "ok" ? "#22c55e" : "#f87171" } : undefined}>
-        {msg?.text}
-      </div>
-
-      <ul className="flex flex-col gap-2 mt-2" aria-label={selectedSong ? "선택한 곡" : "검색 결과"} data-testid="request-results">
-        {loading && <li className="text-[13px]" style={muted}>노래책을 불러오는 중…</li>}
-        {!loading && error && <li role="status" className="text-[13px]" style={muted}>노래책을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</li>}
-        {!loading && !error && results.length === 0 && (query.trim() ? <li className="text-[13px]" style={muted}>검색 결과가 없어요. 노래책에 있는 곡만 신청할 수 있어요.</li> : <li className="text-[13px]" style={muted}>노래책에 곡이 아직 없어요.</li>)}
-        {!loading && !error && results.map((s) => {
-          const st = statusOf(s);
-          const inQueue = st === "queued" || st === "playing";
-          const sent = sentIds.has(s.id) || st === "pending";
-          return (
-            <li key={s.id} className="flex items-center gap-3 rounded-xl border px-3 py-2.5" style={box} data-testid="request-result">
-              <div className="min-w-0 flex-1">
-                <div className={`text-[14px] font-medium ${selectedSong ? "[overflow-wrap:anywhere]" : "truncate"}`}>{s.title}</div>
-                <div className={`text-[12px] ${selectedSong ? "[overflow-wrap:anywhere]" : "truncate"}`} style={muted}>{s.artist}</div>
+    <main className="viewer-room book-focus min-h-screen px-4 py-7 sm:px-8" style={bookStyle} data-testid="request-page">
+      <div className="mx-auto max-w-6xl">
+        <nav className="mb-6 flex items-center gap-2 text-sm" aria-label="노래책 탐색">
+          <Link to="/" className="inline-flex shrink-0 items-center gap-1"><ChevronLeft size={16} />노래책 선택</Link>
+          <span aria-hidden> / </span>
+          <Link to={`/books/${ownerId}${backSearch}`} className="truncate">{bookTitle}</Link>
+        </nav>
+        <header className="mb-6">
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">신청곡 보내기</h1>
+            <span className="viewer-state" role="status" data-open={queue?.accepting && !queueError}>
+              {queueError ? "접수 상태 미확인" : !queue ? "접수 확인 중" : closed ? "접수 마감" : "접수 중"}
+            </span>
+          </div>
+          <p className="viewer-muted mt-2 text-sm leading-relaxed">
+            {!queue && queueError ? <button type="button" className="underline" onClick={() => void loadQueue()}>접수 상태를 불러오지 못했어요. 다시 시도</button>
+              : closed ? <span data-testid="request-closed">지금은 신청을 받지 않아요. 접수가 열리면 신청할 수 있어요.</span>
+              : "로그인 없이 신청할 수 있어요. 방송인이 승인하면 대기열에 올라가요."}
+          </p>
+        </header>
+        <div className="viewer-grid">
+          <section className="viewer-catalog min-w-0" aria-label="신청곡 선택">
+            <div className="viewer-panel mb-5 p-4 sm:p-5">
+              <div className="grid items-center gap-3 sm:grid-cols-[1fr_minmax(11rem,45%)]">
+                <div>
+                  <label className="font-semibold" htmlFor="req-name">신청자 닉네임</label>
+                  <p className="viewer-muted mt-1 text-xs leading-relaxed" id="name-note">승인되면 닉네임이 대기열과 방송에 표시될 수 있어요.</p>
+                </div>
+                <input id="req-name" ref={nameRef} data-testid="request-name" value={name} maxLength={NAME_MAX}
+                  aria-describedby="name-note" onChange={(e) => setName(e.target.value)} placeholder="방송에 표시할 이름"
+                  className="book-input viewer-name w-full rounded-xl border px-4 py-3 text-sm" />
               </div>
-              <button
-                type="button"
-                data-testid="request-submit"
-                data-state={st ?? (sentIds.has(s.id) ? "pending" : "open")}
-                disabled={closed || busyId !== null || inQueue || sent}
-                onClick={() => void request(s)}
-                className="shrink-0 inline-flex items-center gap-1.5 rounded-lg px-3 min-h-11 text-[13px] font-semibold disabled:opacity-40"
-                style={{ backgroundColor: "var(--book-accent, #fbbf24)", color: requestButtonText }}
-              >
-                <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                {busyId === s.id ? "보내는 중…" : st === "playing" ? "재생 중" : inQueue ? "대기열에 있음" : sent ? "확인 대기 중" : "신청"}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      {!loading && !error && !selectedSong && matched.length > 0 && (
-        <div className="mt-3 text-center text-[12.5px]" style={muted} data-testid="request-count">
-          {matched.length}곡 중 {results.length}곡 표시
-          {results.length < matched.length && (
-            <button
-              type="button"
-              data-testid="request-more"
-              onClick={() => setShown((n) => n + PAGE_SIZE)}
-              className="ml-3 rounded-lg border px-3 min-h-[36px] font-medium"
-              style={box}
-            >
-              더 보기
-            </button>
-          )}
-        </div>
-      )}
+              <input ref={honeypotRef} name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" data-testid="request-website"
+                style={{ position: "absolute", left: "-9999px", width: 1, height: 1, opacity: 0 }} />
+            </div>
 
-      <section className="mt-8" aria-labelledby="queue-h">
-        <h2 id="queue-h" className="text-[15px] font-semibold mb-2">
-          지금 대기열 {queue && queue.pendingCount > 0 && <span className="text-[12px] font-normal" style={muted}>· 확인 대기 {queue.pendingCount}곡</span>}
-        </h2>
-        {queueError && <p className="text-[12.5px]" style={muted}>대기열을 불러오지 못했어요.</p>}
-        {queue && queue.queue.length === 0 && !queueError && <p className="text-[13px]" style={muted} data-testid="queue-empty">아직 대기열이 비어 있어요.</p>}
-        <ol className="flex flex-col gap-1.5" data-testid="public-queue">
-          {queue?.queue.map((q) => (
-            <li key={q.id} className="rounded-lg border px-3 py-2 text-[13.5px] flex items-baseline gap-2" style={box}>
-              <span aria-hidden="true">{q.status === "playing" ? "▶" : "•"}</span>
-              <span className="min-w-0 flex-1 truncate">
-                <b>{q.title}</b> <span style={muted}>{q.artist}</span>
-              </span>
-              <span className="text-[12px] shrink-0" style={muted}>🙋 {q.requesterName}</span>
-            </li>
-          ))}
-        </ol>
-      </section>
-    </div>
+            {requestedSongId !== null && !loading && !error && !selectedSong && (
+              <p role="status" className="viewer-muted mb-3 text-sm">이 노래책에서 신청할 곡을 찾지 못했어요. 다른 곡을 검색해 주세요.</p>
+            )}
+            {selectedSong && (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-semibold">신청할 곡</h2>
+                <button type="button" onClick={clearSelectedSong} className="min-h-11 px-2 text-sm underline">다른 곡 찾기</button>
+              </div>
+            )}
+            {showSearch && (
+              <>
+                <QuickSearch inputRef={searchRef} value={query} testId="request-search" label="곡 제목, 가수, 초성 검색"
+                  onChange={(value) => { if (value !== query) { setQuery(value); setShown(PAGE_SIZE); } }} />
+                <div className="my-3 flex flex-wrap items-center justify-between gap-2 text-[13px]">
+                  {!query.trim() ? (
+                    <div className="viewer-sort flex gap-1" role="group" aria-label="정렬">
+                      {SORTS.map((o) => (
+                        <button key={o.id} type="button" data-testid={`request-sort-${o.id}`} aria-pressed={sort === o.id}
+                          onClick={() => { setSort(o.id); setShown(PAGE_SIZE); }}>{o.label}</button>
+                      ))}
+                    </div>
+                  ) : <p role="status">검색 결과 <strong>{available.length}곡</strong></p>}
+                  <label className="flex min-h-9 cursor-pointer items-center gap-2">
+                    <input type="checkbox" checked={availableOnly} onChange={(e) => { setAvailableOnly(e.target.checked); setShown(PAGE_SIZE); }} />
+                    이미 신청된 곡 숨기기
+                  </label>
+                </div>
+                {!loading && !error && chatMatches !== null && chatMatches.length > 1 && (
+                  <p role="status" className="viewer-muted mb-3 text-sm">일치하는 곡이 여러 개예요. 가수와 버전을 확인해 주세요.</p>
+                )}
+              </>
+            )}
+
+            <div aria-live="polite" data-testid="request-message" className="viewer-feedback">
+              {msg && (
+                <div className="viewer-panel mb-3 flex items-center gap-2 p-3 text-sm">
+                  {msg.kind === "ok" ? <Check size={17} className="shrink-0" /> : <span aria-hidden>!</span>}
+                  <span className="min-w-0 flex-1 break-words">{msg.text}</span>
+                  <button aria-label="안내 닫기" className="p-2" onClick={() => setMsg(null)}><X size={16} /></button>
+                </div>
+              )}
+            </div>
+            <ul aria-label={selectedSong ? "선택한 곡" : "검색 결과"} data-testid="request-results" className="viewer-list viewer-panel">
+              {loading && <li>노래책을 불러오는 중…</li>}
+              {!loading && error && <li role="alert">노래책을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</li>}
+              {!loading && !error && !results.length && (
+                <li>{availableOnly && matched.length ? "모두 신청된 곡이에요. 숨기기를 해제하면 다시 볼 수 있어요."
+                  : query.trim() ? "검색 결과가 없어요. 제목 일부나 가수 이름으로 찾아보세요." : "노래책에 곡이 아직 없어요."}</li>
+              )}
+              {!loading && !error && results.map((s, index) => {
+                const status = statusOf(s) ?? (sentIds.has(s.id) ? "pending" : "open");
+                return (
+                  <li key={s.id} data-testid="request-result">
+                    <span className="viewer-number hidden sm:inline" aria-hidden>{String(index + 1).padStart(2, "0")}</span>
+                    <div className="min-w-0 flex-1">
+                      <strong className="block break-words text-[15px]">{s.title}</strong>
+                      <p className="viewer-muted mt-0.5 break-words text-[13px]">{s.artist}</p>
+                    </div>
+                    <button type="button" data-testid="request-submit" data-state={status}
+                      disabled={!queue || closed || busyId !== null || status !== "open"} onClick={() => void request(s)}
+                      className="viewer-send" title={s.title + " · " + s.artist}>
+                      {busyId === s.id ? "보내는 중…" : status === "playing" ? "재생 중" : status === "queued" ? "대기열에 있음"
+                        : status === "pending" ? "확인 대기 중" : !queue ? (queueError ? "조회 실패" : "확인 중") : closed ? "접수 마감" : <><Send size={15} aria-hidden />신청</>}
+                      <span className="sr-only"> · {s.title} / {s.artist}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            {!loading && !error && !selectedSong && available.length > 0 && (
+              <div className="viewer-muted mt-4 text-center text-sm" data-testid="request-count">
+                {available.length}곡 중 {results.length}곡 표시
+                {results.length < available.length && (
+                  <button type="button" data-testid="request-more" onClick={() => setShown((n) => n + PAGE_SIZE)}
+                    className="viewer-panel ml-3 min-h-10 px-4">더 보기</button>
+                )}
+              </div>
+            )}
+          </section>
+
+          <aside className="viewer-side viewer-panel" aria-labelledby="queue-h">
+            <div className="viewer-now">
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <h2 className="flex items-center gap-2 text-sm font-semibold"><AudioLines size={17} />현재 곡</h2>
+                <button onClick={() => void loadQueue()} className="p-1.5" aria-label="대기열 새로고침"><RefreshCw size={15} /></button>
+              </div>
+              <div className="flex min-w-0 items-center gap-4">
+                <div className="viewer-record" aria-hidden />
+                <div className="min-w-0">
+                  <p className="break-words text-xl font-bold">{current?.title ?? (queue ? "재생 중인 곡이 없어요" : queueError ? "조회 실패" : "확인 중…")}</p>
+                  {current && <p className="viewer-muted mt-1 break-words text-sm">{current.artist} · {current.requesterName} 님 신청</p>}
+                </div>
+              </div>
+            </div>
+            {queueError && <p role="alert" className="px-5 pt-4 text-sm">대기열 갱신에 실패했어요. {queue && "마지막 목록을 표시합니다."} 새로고침해 주세요.</p>}
+            <div className="flex flex-wrap items-center justify-between gap-2 px-5 pb-3 pt-5">
+              <h2 id="queue-h" className="flex items-center gap-2 font-semibold"><ListMusic size={18} />재생 대기 {waiting.length}곡</h2>
+              {queue && <span className="viewer-muted inline-flex items-center gap-1 text-xs"><Clock3 size={13} />확인 대기 {queue.pendingCount}곡</span>}
+            </div>
+            {queue && !waiting.length && !queueError && (
+              <p className="viewer-muted px-5 pb-5 text-sm" data-testid="queue-empty">다음 곡이 아직 없어요.</p>
+            )}
+            <ol data-testid="public-queue" className="viewer-waiting">
+              {waiting.map((q, index) => (
+                <li key={q.id}>
+                  <span className="viewer-number">{String(index + 1).padStart(2, "0")}</span>
+                  <div className="min-w-0">
+                    <strong className="block break-words text-sm">{q.title}</strong>
+                    <span className="viewer-muted block break-words text-xs">{q.artist} · {q.requesterName} 님 신청</span>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </aside>
+        </div>
+      </div>
+    </main>
   );
 }

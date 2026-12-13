@@ -50,6 +50,15 @@ export const profileRepository = {
     return (data as ProfileRow[]).map(rowToProfile);
   },
 
+  async getDisplayName(id: string): Promise<string | null> {
+    if (!isSupabaseConfigured || !supabase) {
+      return id === DEMO_PROFILE.id ? DEMO_PROFILE.name : null;
+    }
+    const { data, error } = await supabase.from("profiles").select("name").eq("id", id).maybeSingle();
+    if (error) throw error;
+    return data?.name ?? null;
+  },
+
   async getById(id: string): Promise<Profile | null> {
     if (!isSupabaseConfigured || !supabase) {
       return id === DEMO_PROFILE.id ? DEMO_PROFILE : null;
