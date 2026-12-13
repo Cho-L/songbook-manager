@@ -14,9 +14,19 @@ import { handleYoutubeSearch } from "../src/server/youtubeSearchHandler";
 import { handleSongRequests } from "../src/server/songRequestHandler";
 import { handleOverlayConfig } from "../src/server/overlayConfigHandler";
 
+export { ChzzkBridge } from "../src/server/chzzkBridge";
+
 export default {
   async fetch(request, env, _ctx) {
     const url = new URL(request.url);
+
+    if (url.pathname.startsWith("/api/chzzk/")) {
+      if (!env.CHZZK_BRIDGE || !env.CHZZK_SITE_ORIGIN || url.origin !== env.CHZZK_SITE_ORIGIN) {
+        return Response.json({ error: "unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+      }
+      const id = env.CHZZK_BRIDGE.idFromName("active-broadcasts");
+      return env.CHZZK_BRIDGE.get(id).fetch(request);
+    }
 
     if (url.pathname === "/api/youtube-search") {
       return handleYoutubeSearch(request, env);

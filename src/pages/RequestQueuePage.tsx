@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowDown, ArrowUp, Check, ChevronLeft, Copy, Play, RefreshCw, SkipForward, X } from "lucide-react";
 import { confirmAsync, notify } from "../components/ui/feedback";
+import { ChzzkRequests } from "../components/ChzzkRequests";
 import { useBookDesign } from "../hooks/useBookDesign";
 import { getBookAppearance } from "../utils/bookAppearance";
 import { getChromeCssVars } from "../utils/color";
@@ -141,7 +142,7 @@ export function RequestQueuePage() {
     <li className="rounded-xl border px-3 py-2.5 flex flex-wrap items-center gap-2" style={box} data-testid="request-row" data-status={r.status}>
       <div className="min-w-0 flex-1 basis-48">
         <div className="text-[14px] font-medium truncate">{r.title}</div>
-        <div className="text-[12px] truncate" style={muted}>{r.artist} · 🙋 {r.requesterName}</div>
+        <div className="text-[12px] truncate" style={muted}>{r.artist} · {r.source === "chzzk" ? "치지직" : "🙋"} {r.requesterName}</div>
       </div>
       <div className="flex flex-wrap items-center gap-1.5">{children}</div>
     </li>
@@ -175,6 +176,8 @@ export function RequestQueuePage() {
           마지막 갱신 {updatedText}{error ? " · 연결 실패 — 마지막으로 받은 목록을 보여 주는 중이에요" : ""}. OBS 브라우저 소스가 지금 열려 있는지는 이 화면에서 알 수 없어요 (서버가 OBS에 줄 대기열과 같은지만 확인해요).
         </div>
       </section>
+
+      {ownerId && <ChzzkRequests settingsDirty={Boolean(dirty) || busy} key={ownerId} bookId={ownerId} accepting={Boolean(settings?.accepting)} />}
 
       {error && (
         <div role="alert" className="rounded-xl border px-4 py-3 text-[13px] mb-4" style={{ ...box, color: "#f87171" }} data-testid="request-error">

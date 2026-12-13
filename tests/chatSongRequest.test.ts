@@ -12,10 +12,10 @@ const bindings = [
 ] as const;
 const catalog: Song[] = books.map((ownerId, index) => ({
   id: `20000000-0000-4000-8000-00000000000${index}`, ownerId, title: "밤편지", artist: "아이유",
-  tags: [], favorite: false, createdAt: "", updatedAt: "",
+  tags: [], favorite: false, createdAt: "", updatedAt: "2026-12-10T10:00:00.123456Z",
 }));
 const env = { SUPABASE_URL: "https://fixture.invalid", SUPABASE_SERVICE_ROLE_KEY: "fixture-only" };
-const request = { senderId: "viewer-42", nickname: "별빛", message: "!신청 밤편 / IU" };
+const request = { messageTime: Date.now(), senderId: "viewer-42", nickname: "별빛", message: "!신청 밤편 / IU" };
 
 test("four channels send the same command to four separate songbooks", async () => {
   const writes: Record<string, string>[] = [];
@@ -24,7 +24,12 @@ test("four channels send the same command to four separate songbooks", async () 
     reads.push(book);
     return catalog;
   }, async (url, init) => {
-    assert.equal(String(url), "https://fixture.invalid/rest/v1/rpc/submit_chat_song_request");
+    const body = JSON.parse(String(init?.body));
+    const verified = body.p_source === "chzzk";
+    assert.equal(String(url), "https://fixture.invalid/rest/v1/rpc/" +
+      (verified ? "submit_verified_chat_song_request" : "submit_chat_song_request"));
+    assert.equal(body.p_song_updated_at, verified ? catalog[0].updatedAt : undefined);
+    assert.equal(body.p_message_time, verified ? request.messageTime : undefined);
     writes.push(JSON.parse(String(init?.body)));
     return Response.json({ ok: true, id: `request-${writes.length}` });
   });
