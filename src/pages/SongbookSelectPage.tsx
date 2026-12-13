@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { LogIn, LogOut, ShieldCheck, ChevronRight, Music2, Search, Play } from "lucide-react";
+import { LogIn, LogOut, ShieldCheck, ChevronRight, Music2, Send, Play } from "lucide-react";
+import { QuickSearch } from "../components/layout/QuickSearch";
+import { matchBook } from "../utils/lobbySearch";
+import type { Song } from "../types/song";
 import type { Profile } from "../types/user";
 import { profileRepository } from "../services/profileRepository";
 import { songRepository } from "../services/songRepository";
@@ -13,6 +16,7 @@ import "./SongbookSelectPage.css";
 
 interface BookCardData {
   profile: Profile;
+  songs: Song[];
   songCount: number;
   accentColor: string;
   title: string | null;
@@ -90,6 +94,9 @@ export function SongbookSelectPage() {
                 : null;
             return {
               profile,
+              // Keep the search fields only. Lyrics, notes and chords can be large.
+              songs: songs.map(({ id, ownerId, title, artist, tags, composer, lyricist, genre, titleAliases, artistAliases, favorite, createdAt, updatedAt }) =>
+                ({ id, ownerId, title, artist, tags, composer, lyricist, genre, titleAliases, artistAliases, favorite, createdAt, updatedAt })),
               songCount: songs.length,
               accentColor: design.accentColor,
               title: design.title,
@@ -112,10 +119,10 @@ export function SongbookSelectPage() {
   }, []);
 
   const visibleBooks = useMemo(() => {
-    const filtered = query.trim()
-      ? books.filter((b) => displayName(b).toLowerCase().includes(query.trim().toLowerCase()))
-      : books;
-    return sortBooks(filtered, sortBy);
+    return sortBooks(books, sortBy).flatMap((book) => {
+      const match = matchBook(displayName(book), book.profile.name, book.songs, query);
+      return match ? [{ book, match }] : [];
+    });
   }, [books, query, sortBy]);
 
   return (
@@ -165,7 +172,7 @@ export function SongbookSelectPage() {
             오늘은 무슨 노래?
           </h1>
           <p className="max-w-sm text-sm leading-relaxed text-[#f8e3eb] sm:text-base">
-            노래책을 열고 부르고 싶은 곡을 골라보세요.
+            노래책이나 곡을 검색하고 원하는 방송에 신청해 보세요.
           </p>
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
             <Link to="/broadcast-demo"
@@ -180,24 +187,16 @@ export function SongbookSelectPage() {
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h2 id="lobby-books" className="text-xl font-bold tracking-tight sm:text-2xl">노래책</h2>
             {!loading && !error && books.length > 0 && (
-              <p className="text-sm text-[#6e5468]">{books.length}개</p>
+              <p className="text-sm text-[#6e5468]">{query.trim() ? `검색 결과 ${visibleBooks.length}개` : `${books.length}개`}</p>
             )}
           </div>
           {loading && <p role="status" className="mt-5 text-sm text-[#6e5468]">불러오는 중...</p>}
           {error && <p role="alert" className="mt-5 text-sm text-[#9e2c50]">{error}</p>}
 
-          {!loading && !error && books.length > 1 && (
+          {!loading && !error && books.length > 0 && (
             <div className="lobby-controls mt-4 flex flex-wrap items-center gap-2.5">
-              <div className="relative min-w-[10rem] grow sm:max-w-xs">
-                <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#845976]" />
-                <input
-                  type="search"
-                  aria-label="노래책 검색"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="노래책 검색"
-                  className="min-h-[44px] w-full rounded-xl border border-[#dfcbd7] bg-white pl-9 pr-3 text-base text-[#352134] placeholder:text-[#7a6074] sm:text-sm"
-                />
+              <div className="min-w-[12rem] grow sm:max-w-lg">
+                <QuickSearch value={query} onChange={setQuery} label="노래책, 방송인, 곡 제목, 가수 검색" />
               </div>
               <SortSelect value={sortBy} onChange={setSortBy} options={BOOK_SORT_OPTIONS} ariaLabel="노래책 정렬 기준" />
             </div>
@@ -223,33 +222,35 @@ export function SongbookSelectPage() {
           {/* 노래책 카드 그리드 */}
           {!loading && !error && visibleBooks.length > 0 && (
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
-              {visibleBooks.map((book) => (
-                <button
-                  key={book.profile.id}
-                  onClick={() => navigate(`/books/${book.profile.id}`)}
-                  className="lobby-room group flex min-h-[9rem] min-w-0 flex-col gap-3 p-4 text-left sm:p-5"
-                  style={{ "--book-accent": book.accentColor } as React.CSSProperties}
-                >
-                  <div className="flex items-center justify-between">
-                    <span
-                      className="size-9 rounded-xl flex items-center justify-center"
-                      style={{ backgroundColor: `color-mix(in srgb, ${book.accentColor} 16%, transparent)` }}
-                    >
-                      <Music2 className="h-[18px] w-[18px]" style={{ color: book.accentColor }} />
-                    </span>
-                    <ChevronRight className="size-5 text-[#78536d] group-hover:text-[#552441] transition-colors" />
-                  </div>
-                  <div className="min-w-0 flex-1 flex flex-col">
-                    <div className="text-[17px] font-bold text-[#382237] break-words leading-snug">{displayName(book)}</div>
-                    {book.description && (
-                      <div className="text-[13px] text-[#674b60] line-clamp-2 mt-1">{book.description}</div>
-                    )}
-                    <div className="text-[12px] text-[#73596b] mt-auto pt-2 tabular-nums">
-                      {book.songCount}곡
-                      {book.lastUpdatedAt && ` · 최근 수정 ${formatDate(book.lastUpdatedAt)}`}
+              {visibleBooks.map(({ book, match }) => (
+                <article key={book.profile.id} className="lobby-room flex min-w-0 flex-col"
+                  style={{ "--book-accent": book.accentColor } as React.CSSProperties}>
+                  <Link to={`/books/${book.profile.id}${match.search}`} className="lobby-open group flex flex-1 flex-col gap-3 p-5">
+                    <div className="flex items-center gap-3">
+                      <span className="lobby-record" aria-hidden="true" />
+                      <div className="min-w-0 grow">
+                        <h3 className="text-lg font-bold text-[#382237] break-words leading-snug">{displayName(book)}</h3>
+                        <p className="mt-1 text-xs text-[#73596b]">{book.songCount}곡
+                          {book.lastUpdatedAt && ` · 최근 수정 ${formatDate(book.lastUpdatedAt)}`}</p>
+                      </div>
+                      <ChevronRight aria-hidden className="size-5 shrink-0 text-[#78536d]" />
                     </div>
-                  </div>
-                </button>
+                    {match.first ? (
+                      <div className="lobby-match">
+                        <strong>{match.count}곡 일치</strong>
+                        <span className="truncate">{match.first.title} · {match.first.artist}</span>
+                      </div>
+                    ) : book.description && (
+                      <p className="line-clamp-2 break-words text-sm text-[#674b60]">{book.description}</p>
+                    )}
+                  </Link>
+                  {book.songCount > 0 && (
+                    <Link className="lobby-request" aria-label={`${displayName(book)} 신청곡 보내기`}
+                      to={`/books/${book.profile.id}/request${match.search}`}>
+                      <Send size={15} aria-hidden />신청곡 보내기
+                    </Link>
+                  )}
+                </article>
               ))}
             </div>
           )}
