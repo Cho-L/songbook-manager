@@ -35,16 +35,14 @@ export function useBookDesign(ownerId: string | undefined) {
 
   const update = useCallback(
     async (patch: Partial<BookDesign>) => {
-      if (!ownerId) return;
-      // 낙관적 업데이트 — Preview에 바로 반영
-      setDesign((prev) => ({ ...prev, ...patch }));
+      if (!ownerId) return "노래책을 찾을 수 없어요.";
       try {
         const saved = await bookDesignRepository.update(ownerId, patch);
         setDesign(saved);
-        setError(null);
+        return null;
       } catch (e) {
         console.error("노래책 디자인 저장 실패:", e);
-        setError(e instanceof Error ? e.message : "디자인 저장에 실패했어요.");
+        return e instanceof Error ? e.message : "디자인 저장에 실패했어요.";
       }
     },
     [ownerId]

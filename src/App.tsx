@@ -121,7 +121,7 @@ function BookRoutes() {
         path="/design"
         element={
           <RequireOwner>
-            <BookDesignPage />
+            <BookDesignPage key={ownerId} songs={songs} />
           </RequireOwner>
         }
       />

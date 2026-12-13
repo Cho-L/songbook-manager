@@ -1,13 +1,17 @@
 import { Header } from "../components/layout/Header";
 import { useNavigate, useParams } from "react-router-dom";
-import { ChevronLeft } from "lucide-react";
+import "./BookDesignPage.css";
+import { useEffect, useRef, useState } from "react";
+import { confirmAsync } from "../components/ui/feedback";
+import { useFavorites } from "../hooks/useFavorites";
+import { ChevronLeft, Check, RotateCcw, LayoutGrid, List, MicVocal, Eye, Palette } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { useBookDesign } from "../hooks/useBookDesign";
 import { getBookAppearance } from "../utils/bookAppearance";
 import { canManageBook } from "../utils/permissions";
 import { getChromeCssVars, hasLowTextContrast } from "../utils/color";
 import { BOOK_DESIGN_PRESETS, KARAOKE_BOOK_LOOK } from "../types/bookDesign";
-import type { BookBackdrop, BookDesignPreset, BookFont, SongDisplayMode } from "../types/bookDesign";
+import type { BookDesign, BookDesignPreset } from "../types/bookDesign";
 import { PreviewContrastNotice } from "../components/ui/PreviewContrastNotice";
 import { SongListItem } from "../components/song/SongListItem";
 import type { Song } from "../types/song";
@@ -47,230 +51,178 @@ const SAMPLE_SONGS: Song[] = [
   },
 ];
 
-export function BookDesignPage() {
+const COLORS = [
+  ["accentColor", "강조색"], ["backgroundColor", "배경색"],
+  ["surfaceColor", "카드 표면색"], ["textColor", "텍스트 색상"],
+] as const;
+
+export function BookDesignPage({ songs }: { songs: Song[] }) {
   const { ownerId } = useParams();
   const navigate = useNavigate();
   const { profile: currentUser } = useAuth();
-  const { design, loading, error, update } = useBookDesign(ownerId);
+  const { design: saved, loading, error, update } = useBookDesign(ownerId);
+  const { favoriteIds } = useFavorites(ownerId);
+  const previewRef = useRef<HTMLElement>(null);
+  const [draft, setDraft] = useState<BookDesign | null>(null);
+  const [compare, setCompare] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [complete, setComplete] = useState(false);
+  const design = draft ?? saved;
+  const changed = (Object.keys(design) as (keyof BookDesign)[]).filter(key => design[key] !== saved[key]);
+  const dirty = changed.length > 0;
+  const preview = compare ? saved : design;
+  const examples = songs.length ? songs : SAMPLE_SONGS;
+  const defaultTitle = currentUser?.id === ownerId ? currentUser?.name + "의 노래책" : "노래책";
+  const lowContrast = hasLowTextContrast(design.textColor, design.backgroundColor);
 
-  if (!canManageBook(currentUser, ownerId)) {
-    return (
-      <div className="max-w-md mx-auto px-5 pt-10 text-center text-[#b7bccb] text-sm">
-        이 노래책을 관리할 권한이 없어요.
-      </div>
-    );
+  useEffect(() => {
+    if (!dirty) return;
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  function change(values: Partial<BookDesign>) {
+    setSaveError(null);
+    setDraft(prev => ({ ...(prev ?? saved), ...values }));
+    setCompare(false);
+    setComplete(false);
   }
 
-  const labelCls = "text-xs text-[#b7bccb] mb-1.5 block";
-  const inputCls =
-    "w-full rounded-lg bg-white/[0.06] border border-white/10 px-3 py-2.5 text-[14px] text-white outline-none focus:border-amber-400/50";
-  const selectCls = inputCls;
+  async function discard(leave: boolean) {
+    if (dirty && !await confirmAsync({
+      title: leave ? "꾸미기를 마칠까요?" : "저장한 디자인으로 되돌릴까요?",
+      message: "저장하지 않은 변경 사항이 사라져요.",
+      confirmLabel: leave ? "저장하지 않고 나가기" : "변경 사항 버리기",
+      tone: "danger",
+    })) return;
+    setSaveError(null);
+    setDraft(null);
+    setCompare(false);
+    if (leave) navigate(`/books/${ownerId}`);
+  }
+
+  async function save() {
+    if (saving || !dirty || compare) return;
+    setSaving(true);
+    const failure = await update(Object.fromEntries(changed.map(key => [key, design[key]])));
+    setSaving(false);
+    setSaveError(failure);
+    if (!failure) {
+      setDraft(null);
+      setComplete(true);
+    }
+  }
+
+  if (!canManageBook(currentUser, ownerId)) {
+    return <p className="p-10 text-center">이 노래책을 관리할 권한이 없어요.</p>;
+  }
+  if (loading) return <p className="p-10 text-center" role="status">디자인을 불러오는 중…</p>;
+  if (error) return <div className="p-10 text-center">
+    <p role="alert">디자인을 불러오지 못했어요. 기존 설정은 그대로예요.</p>
+    <button className="mt-3 underline" onClick={() => window.location.reload()}>다시 시도</button>
+  </div>;
 
   return (
-    <div className="settings-editor max-w-md lg:max-w-5xl mx-auto min-h-screen px-5 lg:px-8 pt-8 pb-16">
-      <button
-        onClick={() => navigate(`/books/${ownerId}`)}
-        className="flex items-center gap-1 py-1.5 text-[13px] text-[#b7bccb] hover:text-white/70"
-      >
-        <ChevronLeft className="h-4 w-4" /> 노래책으로
-      </button>
-      <h1 className="text-xl font-semibold font-serif mt-4">노래책 꾸미기</h1>
-      <p className="text-[#b7bccb] text-[13px] mt-1.5 max-w-xl">
-        여기서 바꾼 디자인은 이 노래책을 보는 모든 사람에게 똑같이 보여요 (SongMode
-        개인 설정과는 별개예요).
-      </p>
-
-      {error && (
-        <p className="text-[13px] text-red-400 mt-3">
-          {error} — 값은 화면에만 보이고 저장은 안 됐을 수 있어요.
-        </p>
-      )}
-
-      {/* 데스크톱: 설정(좌) + 미리보기(우, sticky). 모바일: 설정 → 미리보기 순서로 1열 */}
-      <div className="mt-6 lg:grid lg:grid-cols-[1fr_400px] lg:gap-10 lg:items-start">
-        <div className="flex flex-col gap-5 order-2 lg:order-1">
-          <div>
-            <label className={labelCls}>디자인 프리셋</label>
-            <select aria-label="디자인 프리셋"
-              className={selectCls}
-              value={design.preset}
-              onChange={(e) => {
-                const preset = e.target.value as BookDesignPreset;
-                update({ preset, ...BOOK_DESIGN_PRESETS[preset] });
-              }}
-            >
-              {PRESET_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value} className="bg-[#14161F]">
-                  {o.label}
-                </option>
-              ))}
-            </select>
-            <p className="text-[11px] text-[#b7bccb] mt-1.5">
-              프리셋을 고르면 아래 색상들이 한 번에 바뀌어요. 그 다음 색상은
-              자유롭게 다시 조정할 수 있어요.
-            </p>
-          </div>
-
-          <fieldset disabled={loading} className="rounded-xl border border-white/10 bg-white/[0.04] p-4 disabled:opacity-60">
-            <legend className="px-1 text-sm font-semibold">배경과 글꼴</legend>
-            <button type="button"
-              className="mb-3 min-h-[44px] rounded-lg border border-fuchsia-300/30 bg-fuchsia-300/10 px-3 text-sm font-semibold text-fuchsia-100"
-              onClick={() => void update(KARAOKE_BOOK_LOOK)}>
-              코인노래방 스타일 적용
-            </button>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="text-sm">
-                배경 이미지
-                <select className={`${selectCls} mt-1`} value={design.backdrop}
-                  onChange={(e) => void update({ backdrop: e.target.value as BookBackdrop })}>
-                  <option value="none" className="bg-[#14161F]">없음</option>
-                  <option value="karaoke" className="bg-[#14161F]">코인노래방 로비</option>
-                </select>
-              </label>
-              <label className="text-sm">
-                노래책 글꼴
-                <select className={`${selectCls} mt-1`} value={design.font}
-                  onChange={(e) => void update({ font: e.target.value as BookFont })}>
-                  <option value="default" className="bg-[#14161F]">기본</option>
-                  <option value="clean" className="bg-[#14161F]">깔끔한 고딕</option>
-                  <option value="serif" className="bg-[#14161F]">차분한 명조</option>
-                </select>
-              </label>
-            </div>
-          </fieldset>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div>
-              <label className={labelCls}>강조색</label>
-              <input aria-label="강조색"
-                type="color"
-                value={design.accentColor}
-                onChange={(e) => update({ accentColor: e.target.value })}
-                className="w-full h-10 rounded-lg bg-white/[0.06] border border-white/10 cursor-pointer"
-              />
-            </div>
-            <div>
-              <label className={labelCls}>배경색</label>
-              <input aria-label="배경색"
-                type="color"
-                value={design.backgroundColor}
-                onChange={(e) => update({ backgroundColor: e.target.value })}
-                className="w-full h-10 rounded-lg bg-white/[0.06] border border-white/10 cursor-pointer"
-              />
-            </div>
-            <div>
-              <label className={labelCls}>카드 표면색</label>
-              <input aria-label="카드 표면색"
-                type="color"
-                value={design.surfaceColor}
-                onChange={(e) => update({ surfaceColor: e.target.value })}
-                className="w-full h-10 rounded-lg bg-white/[0.06] border border-white/10 cursor-pointer"
-              />
-            </div>
-            <div>
-              <label className={labelCls}>텍스트 색상</label>
-              <input aria-label="텍스트 색상"
-                type="color"
-                value={design.textColor}
-                onChange={(e) => update({ textColor: e.target.value })}
-                className="w-full h-10 rounded-lg bg-white/[0.06] border border-white/10 cursor-pointer"
-              />
-            </div>
-          </div>
-
-          <div className="grid sm:grid-cols-2 gap-5">
-            <div>
-              <label className={labelCls}>노래책 제목 (비워두면 기본값)</label>
-              <input aria-label="노래책 제목 (비워두면 기본값)"
-                className={inputCls}
-                value={design.title ?? ""}
-                onChange={(e) => update({ title: e.target.value || null })}
-                placeholder={`${currentUser?.name ?? "나"}의 노래책`}
-              />
-            </div>
-            <div>
-              <label className={labelCls}>소개 문구 (선택)</label>
-              <input aria-label="소개 문구 (선택)"
-                className={inputCls}
-                value={design.description ?? ""}
-                onChange={(e) => update({ description: e.target.value || null })}
-                placeholder="예: 매주 화요일 밴드 연습곡 모음"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className={labelCls}>곡 표시 방식</label>
-            <select aria-label="곡 표시 방식"
-              className={selectCls}
-              value={design.songDisplay}
-              onChange={(e) => update({ songDisplay: e.target.value as SongDisplayMode })}
-            >
-              <option value="list" className="bg-[#14161F]">
-                리스트형 — 정보 밀도 높은 세로 목록
-              </option>
-              <option value="card" className="bg-[#14161F]">
-                카드형 — 데스크톱에서 그리드로 표시
-              </option>
-            </select>
-          </div>
-        </div>
-
-        {/* 실시간 미리보기: 실제 HomePage와 동일한 SongListItem을 그대로 재사용 */}
-        <div className="order-1 lg:order-2 mb-8 lg:mb-0 lg:sticky lg:top-8">
-          <p className="text-[11px] text-[#b7bccb] mb-2">미리보기</p>
-          <PreviewContrastNotice labels={hasLowTextContrast(design.textColor, design.backgroundColor) ? ["노래책 글자"] : []} />
-          <div
-            className="book-preview rounded-2xl border overflow-hidden p-4"
-            style={
-              {
-                ...getBookAppearance(design),
-                borderColor: "rgba(255,255,255,0.1)",
-                "--book-accent": design.accentColor,
-                "--book-background": design.backgroundColor,
-                "--book-surface": design.surfaceColor,
-                "--book-text": design.textColor,
-                ...getChromeCssVars(design.backgroundColor),
-                color: design.textColor,
-              } as React.CSSProperties
-            }
-          >
-            <Header
-              title={design.title || `${currentUser?.name ?? "나"}의 노래책`}
-              description={design.description}
-              totalCount={SAMPLE_SONGS.length}
-              favoriteCount={1}
-            />
-
-            <div
-              className={
-                design.songDisplay === "card"
-                  ? "grid grid-cols-1 gap-3 mt-4"
-                  : "flex flex-col gap-2 mt-4"
-              }
-            >
-              {SAMPLE_SONGS.map((song, index) => (
-                <SongListItem
-                  key={song.id}
-                  song={song}
-                  trackNumber={index + 1}
-                  isFavorite={song.id === "preview-1"}
-                  onClick={() => {}}
-                  onPlayClick={() => {}}
-                  displayMode={design.songDisplay}
-                />
-              ))}
-            </div>
-
-            <button
-              className="text-[12px] px-3 py-1.5 rounded-full mt-4"
-              style={{ backgroundColor: design.accentColor, color: "var(--book-accent-foreground)" }}
-            >
-              버튼 예시
-            </button>
-          </div>
-        </div>
+    <main className="settings-editor design-studio">
+      <div className="studio-top">
+        <button disabled={saving} onClick={() => discard(true)}><ChevronLeft size={16}/>노래책으로</button>
+        <button className="preview-jump" onClick={() => previewRef.current?.focus()}>미리보기</button>
+        <span role="status">{saving ? "저장 중…" : dirty ? "저장 전" : complete ? "저장 완료" : ""}</span>
+        <button disabled={!dirty || saving} onClick={() => discard(false)}><RotateCcw size={15}/>되돌리기</button>
+        <button className="design-save" disabled={!dirty || saving || compare} onClick={save}><Check size={17}/>저장</button>
+        {saveError && <p role="alert" className="basis-full text-red-300">저장하지 못했어요. 변경 내용은 남아 있어요. {saveError}</p>}
       </div>
-    </div>
+      <h1>노래책 꾸미기</h1>
+      <p className="studio-note">저장하면 방문자에게도 적용돼요. 노래 부르기 개인 설정은 그대로 유지돼요.</p>
+      <div className="design-grid">
+        <fieldset disabled={saving} className="min-w-0 space-y-4">
+          <section>
+            <h2><Palette size={19}/>스타일</h2>
+            <button className="karaoke-look" onClick={() => change(KARAOKE_BOOK_LOOK)}>
+              <MicVocal size={21}/>코인노래방 스타일 적용
+            </button>
+            <h3>색상 프리셋</h3>
+            <div className="palette-options">
+              {PRESET_OPTIONS.map(({value, label}) => {
+                const colors = BOOK_DESIGN_PRESETS[value];
+                return <button key={value} aria-label={label + " 색상 프리셋"} aria-pressed={COLORS.every(([key]) => design[key] === colors[key])}
+                  onClick={() => change({ preset: value, ...colors })}>
+                  <span aria-hidden="true" style={{ background: colors.backgroundColor, color: colors.textColor }}>
+                    가<i style={{ background: colors.accentColor }}/>
+                  </span>{label}
+                </button>;
+              })}
+            </div>
+            <div className="color-options">
+              {COLORS.map(([key, label]) => <label key={key}>{label}
+                <input type="color" aria-label={label} value={design[key]} onChange={e => change({ [key]: e.target.value })}/>
+              </label>)}
+            </div>
+            <PreviewContrastNotice labels={lowContrast ? ["노래책 글자"] : []}/>
+            {lowContrast && <button className="text-sm text-amber-200 underline" onClick={() =>
+              change({ textColor: getChromeCssVars(design.backgroundColor)["--book-chrome-text"] })
+            }>읽기 좋은 글자색으로 변경</button>}
+          </section>
+          <section>
+            <h2>배경과 글꼴</h2>
+            <div className="style-choices" role="group" aria-label="배경 이미지">
+              <button aria-pressed={design.backdrop === "none"} onClick={() => change({ backdrop: "none" })}>단색 배경</button>
+              <button aria-pressed={design.backdrop === "karaoke"} onClick={() => change({ backdrop: "karaoke" })}>코인노래방 로비</button>
+            </div>
+            <div className="style-choices" role="group" aria-label="노래책 글꼴">
+              {([["default","기본"], ["clean","깔끔한 고딕"], ["serif","차분한 명조"]] as const).map(([font,label]) =>
+                <button key={font} aria-pressed={design.font === font} style={{fontFamily: getBookAppearance({...design, font}).fontFamily}}
+                  onClick={() => change({font})}>{label}</button>)}
+            </div>
+          </section>
+          <section>
+            <h2>표지와 곡 목록</h2>
+            <label>노래책 제목
+              <input type="text" value={design.title ?? ""} placeholder={defaultTitle} onChange={e => change({title: e.target.value || null})}/>
+            </label>
+            <label>소개 문구
+              <input type="text" value={design.description ?? ""} placeholder="예: 매주 화요일에 만나요" onChange={e => change({description: e.target.value || null})}/>
+            </label>
+            <div className="style-choices" role="group" aria-label="곡 표시 방식">
+              <button aria-pressed={design.songDisplay === "list"} onClick={() => change({songDisplay:"list"})}><List size={17}/>목록형</button>
+              <button aria-pressed={design.songDisplay === "card"} onClick={() => change({songDisplay:"card"})}><LayoutGrid size={17}/>카드형</button>
+            </div>
+          </section>
+        </fieldset>
+        <aside ref={previewRef} tabIndex={-1} aria-label="노래책 미리보기" className="design-preview">
+          <div className="preview-bar">
+            <h2><Eye size={18}/>미리보기</h2>
+            <div className="style-choices">
+              <button disabled={saving} aria-pressed={!compare} onClick={() => setCompare(false)}>편집 중</button>
+              <button disabled={!dirty || saving} aria-pressed={compare} onClick={() => setCompare(true)}>저장된 모습</button>
+            </div>
+          </div>
+          <div className="book-preview" style={{
+            ...getBookAppearance(preview),
+            ...getChromeCssVars(preview.backgroundColor),
+            "--book-accent": preview.accentColor,
+            "--book-background": preview.backgroundColor,
+            "--book-surface": preview.surfaceColor,
+            "--book-text": preview.textColor,
+            color: preview.textColor,
+          } as React.CSSProperties}>
+            <Header title={preview.title || defaultTitle} description={preview.description}
+              totalCount={examples.length} favoriteCount={songs.length ? songs.filter(s => favoriteIds.has(s.id)).length : 1}/>
+            <div inert className={preview.songDisplay === "card" ? "preview-cards" : "mt-4 space-y-2"}>
+              {examples.slice(0,4).map((song,index) => <SongListItem key={song.id} song={song} trackNumber={index+1}
+                isFavorite={songs.length ? favoriteIds.has(song.id) : index === 0} onFavoriteClick={() => {}} onClick={() => {}} onPlayClick={() => {}}
+                displayMode={preview.songDisplay}/>)}
+            </div>
+          </div>
+          <p className="studio-note">{songs.length ? "등록한 곡 " + Math.min(4,songs.length) + "곡으로 미리 보고 있어요." : "등록곡이 없어 예시 곡으로 보여드려요."}
+            {compare && " 저장하려면 편집 중으로 돌아가세요."}</p>
+        </aside>
+      </div>
+    </main>
   );
 }
