@@ -1,36 +1,31 @@
-import { Star } from "lucide-react";
+import type { ReactNode } from "react";
+import { Music2, Star } from "lucide-react";
+import "./BookHeader.css";
 
 interface HeaderProps {
   title?: string;
   description?: string | null;
   totalCount: number;
   favoriteCount: number;
+  children?: ReactNode;
 }
 
-export function Header({ title = "나의 노래책", description, totalCount, favoriteCount }: HeaderProps) {
+export function Header({ title = "나의 노래책", description, totalCount, favoriteCount, children }: HeaderProps) {
   return (
-    <div className="px-5 pt-7 pb-4">
-      <h1
-        className="text-2xl font-semibold tracking-tight font-serif"
-        style={{ color: "var(--book-text, #ffffff)" }}
-      >
-        {title}
-      </h1>
-      {description && (
-        <p
-          className="text-[13px] mt-1 opacity-70"
-          style={{ color: "var(--book-text, #ffffff)" }}
-        >
-          {description}
-        </p>
-      )}
-      <div className="flex gap-4 mt-1.5 text-[13px]" style={{ color: "var(--book-chrome-muted, rgba(255,255,255,0.7))" }}>
-        <span>전체 {totalCount}곡</span>
-        <span className="flex items-center gap-1">
-          <Star className="h-3 w-3" style={{ fill: "var(--book-accent, #fbbf24)", color: "var(--book-accent, #fbbf24)" }} />
-          즐겨찾기 {favoriteCount}곡
-        </span>
+    <header className="book-cover">
+      <div className="book-art" aria-hidden="true">
+        <div className="book-vinyl" />
+        <div className="book-sleeve">
+          <Music2 size="30%" strokeWidth={1.6} />
+        </div>
       </div>
-    </div>
+      <div className="book-stats">
+        <span><Music2 size={16} aria-hidden /> 전체 {totalCount}곡</span>
+        <span><Star size={15} aria-hidden /> 즐겨찾기 {favoriteCount}곡</span>
+      </div>
+      <h1 className="font-serif">{title}</h1>
+      {description && <p>{description}</p>}
+      {children && <div className="book-actions">{children}</div>}
+    </header>
   );
 }

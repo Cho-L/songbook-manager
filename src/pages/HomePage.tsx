@@ -417,7 +417,7 @@ export function HomePage({
 
   return (
     <div
-      className="book-focus max-w-md lg:max-w-6xl mx-auto pb-24 relative min-h-screen"
+      className="book-focus personal-book pb-24 relative min-h-screen"
       style={
         {
           "--book-accent": design.accentColor,
@@ -435,16 +435,9 @@ export function HomePage({
           onClick={() => navigate("/")}
           className={NAV_LINK}
         >
-          <ChevronLeft className="h-4 w-4" /> 노래책 선택으로
+          <ChevronLeft className="h-4 w-4" /> 노래책 선택
         </button>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          {ownerId && songs.length > 0 && (
-            <Link to={`/books/${ownerId}/request${query.trim() ? "?" + new URLSearchParams({ q: query }) : ""}`}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold"
-              style={{ background: "var(--book-accent)", color: "var(--book-accent-foreground)" }}>
-              <Send size={15} aria-hidden /> 신청곡 보내기
-            </Link>
-          )}
           <UpdateNotice className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-[color:var(--book-chrome-text)] hover:underline" />
           {isOwner && (
             <button
@@ -491,12 +484,6 @@ export function HomePage({
               <Send className="h-3.5 w-3.5" /> 신청곡 대기열
             </button>
           )}
-          <button
-            onClick={() => navigate(`/books/${ownerId}/playlists`)}
-            className={NAV_LINK}
-          >
-            <ListMusic className="h-3.5 w-3.5" /> 플레이리스트
-          </button>
           {currentUser && (
             <button
               onClick={() => navigate("/settings")}
@@ -517,109 +504,119 @@ export function HomePage({
         </div>
       </div>
 
-      {/* 데스크톱: 노래책 제목/소개/곡수(좌) + 검색·정렬·선택(우) 가로 배치. 모바일: 기존처럼 세로로 쌓임 */}
-      <div className="lg:grid lg:grid-cols-[1fr_380px] lg:gap-6 lg:items-start lg:px-3">
-        <Header
-          title={design.title || (bookOwner ? `${bookOwner.name}의 노래책` : "노래책")}
-          description={design.description}
-          totalCount={songs.length}
-          favoriteCount={favoriteCount}
-        />
+      <Header
+        title={design.title || (bookOwner ? `${bookOwner.name}의 노래책` : "노래책")}
+        description={design.description}
+        totalCount={songs.length}
+        favoriteCount={favoriteCount}
+      >
+        {ownerId && songs.length > 0 && (
+          <Link to={`/books/${ownerId}/request${query.trim() ? "?" + new URLSearchParams({ q: query }) : ""}`} className="book-request">
+            <Send size={16} aria-hidden /> 신청곡 보내기
+          </Link>
+        )}
+        <Link to={`/books/${ownerId}/playlists`}>
+          <ListMusic size={18} aria-hidden /> 플레이리스트
+        </Link>
+      </Header>
 
-        <div className="lg:pt-7">
-          <SearchBar
-            value={query}
-            onChange={setQuery}
-            favOnly={favOnly}
-            onToggleFavOnly={() => setFavOnly(!favOnly)}
-            actions={
-              <>
-                {isOwner && songs.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={toggleSelectionMode}
-                    aria-pressed={selectionMode}
-                    title="여러 노래를 골라 한 번에 삭제하거나 즐겨찾기·플레이리스트에 담아요"
-                    className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border transition-[filter] duration-150 hover:brightness-110 active:brightness-95 aria-pressed:font-semibold"
-                    style={{
-                      backgroundColor: "var(--book-chrome-surface, rgba(255,255,255,0.05))",
-                      borderColor: selectionMode ? "var(--book-accent, #fbbf24)" : "var(--book-chrome-border, rgba(255,255,255,0.1))",
-                      color: selectionMode ? "var(--book-chrome-text, #ffffff)" : "var(--book-chrome-muted, rgba(255,255,255,0.5))",
-                    }}
-                  >
-                    {selectionMode ? <X className="h-3.5 w-3.5" /> : <CheckSquare className="h-3.5 w-3.5" />}
-                    {selectionMode ? "선택 취소" : "여러 곡 선택"}
-                  </button>
-                )}
-                <span className="ml-auto">
-                  <SortSelect value={sortBy} onChange={setSortBy} options={SONG_SORT_OPTIONS} />
-                </span>
-              </>
-            }
-          />
-
-          {selectionMode && (
-            <div className="px-5 mb-2 flex flex-wrap items-center gap-2 text-[12.5px]">
-              <span className="text-[color:var(--book-chrome-text,rgba(255,255,255,0.7))]">{selectedCount}곡 선택됨</span>
+      <SearchBar
+        value={query}
+        onChange={setQuery}
+        favOnly={favOnly}
+        onToggleFavOnly={() => setFavOnly(!favOnly)}
+        actions={
+          <>
+            {isOwner && songs.length > 0 && (
               <button
-                onClick={selectAllOnPage}
-                className="hover:brightness-110"
-                style={{ color: "var(--book-accent, #fbbf24)" }}
+                type="button"
+                onClick={toggleSelectionMode}
+                aria-pressed={selectionMode}
+                title="여러 노래를 골라 한 번에 삭제하거나 즐겨찾기·플레이리스트에 담아요"
+                className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border transition-[filter] duration-150 hover:brightness-110 active:brightness-95 aria-pressed:font-semibold"
+                style={{
+                  backgroundColor: "var(--book-chrome-surface, rgba(255,255,255,0.05))",
+                  borderColor: selectionMode ? "var(--book-accent, #fbbf24)" : "var(--book-chrome-border, rgba(255,255,255,0.1))",
+                  color: selectionMode ? "var(--book-chrome-text, #ffffff)" : "var(--book-chrome-muted, rgba(255,255,255,0.5))",
+                }}
               >
-                이 페이지 전체 선택
+                {selectionMode ? <X className="h-3.5 w-3.5" /> : <CheckSquare className="h-3.5 w-3.5" />}
+                {selectionMode ? "선택 취소" : "여러 곡 선택"}
               </button>
-              <button onClick={deselectAllOnPage} className="text-[color:var(--book-chrome-muted,rgba(255,255,255,0.5))] hover:text-[color:var(--book-chrome-text,rgba(255,255,255,0.7))]">
-                전체 해제
+            )}
+            <span className="ml-auto">
+              <SortSelect value={sortBy} onChange={setSortBy} options={SONG_SORT_OPTIONS} />
+            </span>
+          </>
+        }
+      />
+
+      {selectionMode && (
+        <div className="px-5 mb-2 flex flex-wrap items-center gap-2 text-[12.5px]">
+          <span className="text-[color:var(--book-chrome-text,rgba(255,255,255,0.7))]">{selectedCount}곡 선택됨</span>
+          <button
+            onClick={selectAllOnPage}
+            className="hover:brightness-110"
+            style={{ color: "var(--book-accent, #fbbf24)" }}
+          >
+            이 페이지 전체 선택
+          </button>
+          <button onClick={deselectAllOnPage} className="text-[color:var(--book-chrome-muted,rgba(255,255,255,0.5))] hover:text-[color:var(--book-chrome-text,rgba(255,255,255,0.7))]">
+            전체 해제
+          </button>
+          {selectedCount > 0 && (
+            <div className="flex flex-wrap items-center gap-2 w-full">
+              <button
+                onClick={() => handleBulkFavorite(true)}
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[var(--book-chrome-surface,rgba(255,255,255,0.05))] border border-[color:var(--book-chrome-border,rgba(255,255,255,0.1))] text-[color:var(--book-chrome-muted,rgba(255,255,255,0.5))]"
+              >
+                <Star className="h-3.5 w-3.5" /> 즐겨찾기
               </button>
-              {selectedCount > 0 && (
-                <div className="flex flex-wrap items-center gap-2 w-full">
+              <button
+                onClick={() => handleBulkFavorite(false)}
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[var(--book-chrome-surface,rgba(255,255,255,0.05))] border border-[color:var(--book-chrome-border,rgba(255,255,255,0.1))] text-[color:var(--book-chrome-muted,rgba(255,255,255,0.5))]"
+              >
+                <StarOff className="h-3.5 w-3.5" /> 즐겨찾기 해제
+              </button>
+              {playlists.length > 0 && (
+                <div className="relative">
                   <button
-                    onClick={() => handleBulkFavorite(true)}
+                    onClick={() => setShowPlaylistPicker((v) => !v)}
                     className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[var(--book-chrome-surface,rgba(255,255,255,0.05))] border border-[color:var(--book-chrome-border,rgba(255,255,255,0.1))] text-[color:var(--book-chrome-muted,rgba(255,255,255,0.5))]"
                   >
-                    <Star className="h-3.5 w-3.5" /> 즐겨찾기
+                    <ListPlus className="h-3.5 w-3.5" /> 플레이리스트
                   </button>
-                  <button
-                    onClick={() => handleBulkFavorite(false)}
-                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[var(--book-chrome-surface,rgba(255,255,255,0.05))] border border-[color:var(--book-chrome-border,rgba(255,255,255,0.1))] text-[color:var(--book-chrome-muted,rgba(255,255,255,0.5))]"
-                  >
-                    <StarOff className="h-3.5 w-3.5" /> 즐겨찾기 해제
-                  </button>
-                  {playlists.length > 0 && (
-                    <div className="relative">
-                      <button
-                        onClick={() => setShowPlaylistPicker((v) => !v)}
-                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[var(--book-chrome-surface,rgba(255,255,255,0.05))] border border-[color:var(--book-chrome-border,rgba(255,255,255,0.1))] text-[color:var(--book-chrome-muted,rgba(255,255,255,0.5))]"
-                      >
-                        <ListPlus className="h-3.5 w-3.5" /> 플레이리스트
-                      </button>
-                      {showPlaylistPicker && (
-                        <div className="absolute z-10 mt-1 right-0 rounded-lg bg-[var(--book-background,#1c1e2a)] border border-[color:var(--book-chrome-border,rgba(255,255,255,0.1))] py-1 min-w-[140px]">
-                          {playlists.map((p) => (
-                            <button
-                              key={p.id}
-                              onClick={() => handleBulkAddToPlaylist(p.id)}
-                              className="block w-full text-left px-3 py-2 text-[12.5px] text-[color:var(--book-chrome-text,rgba(255,255,255,0.7))] hover:bg-[var(--book-chrome-surface,rgba(255,255,255,0.05))]"
-                            >
-                              {p.name}
-                            </button>
-                          ))}
-                        </div>
-                      )}
+                  {showPlaylistPicker && (
+                    <div className="absolute z-10 mt-1 right-0 rounded-lg bg-[var(--book-background,#1c1e2a)] border border-[color:var(--book-chrome-border,rgba(255,255,255,0.1))] py-1 min-w-[140px]">
+                      {playlists.map((p) => (
+                        <button
+                          key={p.id}
+                          onClick={() => handleBulkAddToPlaylist(p.id)}
+                          className="block w-full text-left px-3 py-2 text-[12.5px] text-[color:var(--book-chrome-text,rgba(255,255,255,0.7))] hover:bg-[var(--book-chrome-surface,rgba(255,255,255,0.05))]"
+                        >
+                          {p.name}
+                        </button>
+                      ))}
                     </div>
                   )}
-                  <button
-                    onClick={handleBulkDelete}
-                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-red-500/10 border border-red-400/30 text-red-400"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" /> 삭제
-                  </button>
                 </div>
               )}
+              <button
+                onClick={handleBulkDelete}
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-red-500/10 border border-red-400/30 text-red-400"
+              >
+                <Trash2 className="h-3.5 w-3.5" /> 삭제
+              </button>
             </div>
           )}
         </div>
-      </div>
+      )}
+
+      {!loading && !error && (query.trim() || favOnly) && (
+        <p role="status" className="px-5 lg:px-8 mb-3 text-sm text-[color:var(--book-chrome-muted)]">
+          {favOnly ? "즐겨찾기" : "검색 결과"} {filtered.length}곡
+        </p>
+      )}
 
       {loading && <p className="px-5 lg:px-8 text-[color:var(--book-chrome-muted,rgba(255,255,255,0.5))] text-sm mt-6">불러오는 중...</p>}
       {error && <p className="px-5 lg:px-8 text-red-400 text-sm mt-6">{error}</p>}
@@ -645,9 +642,10 @@ export function HomePage({
             }
           >
             {design.songDisplay !== "card" && <SongListHeader selectionMode={selectionMode} />}
-            {paginated.map((song) => (
+            {paginated.map((song, index) => (
               <SongListItem
                 key={song.id}
+                trackNumber={(currentPage - 1) * pageSize + index + 1}
                 song={song}
                 isFavorite={favoriteIds.has(song.id)}
                 onClick={() => navigate(`/books/${ownerId}/songs/${song.id}`, listOrigin)}
@@ -812,7 +810,7 @@ export function HomePage({
           onClick={() => navigate(`/books/${ownerId}/songs/new`, listOrigin)}
           aria-label="노래 추가"
           className="fixed bottom-20 right-5 h-12 pl-4 pr-5 flex items-center justify-center gap-1.5 rounded-full text-[#14161F] text-[14px] font-semibold shadow-lg z-40 transition-[filter] hover:brightness-110 active:brightness-95"
-          style={{ backgroundColor: design.accentColor, maxWidth: "28rem" }}
+          style={{ backgroundColor: design.accentColor, color: "var(--book-accent-foreground)", maxWidth: "28rem" }}
         >
           <Plus className="h-5 w-5" strokeWidth={2.5} /> 노래 추가
         </button>

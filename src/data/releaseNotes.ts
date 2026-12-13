@@ -8,6 +8,21 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 4,
+    date: "2026-12-13",
+    title: "내 노래책에 레코드 표지가 생겼어요",
+    changes: [
+      {
+        title: "내 색상으로 꾸미는 표지",
+        description: "‘노래책 꾸미기’에서 강조색을 바꾸면 표지의 레코드도 함께 바뀌어요. 기존 배경과 글꼴은 그대로 유지돼요.",
+      },
+      {
+        title: "곡 찾기와 신청",
+        description: "검색창을 넓히고 결과 곡 수를 표시했어요. 신청곡과 플레이리스트는 노래책 제목 아래에서 열 수 있어요.",
+      },
+    ],
+  },
+  {
     version: 3,
     date: "2026-12-13",
     title: "듣고 싶은 곡을 홈에서 바로 찾아보세요",

@@ -19,12 +19,12 @@ export function SearchBar({
 }: SearchBarProps) {
   return (
     <div
-      className="px-5 sticky top-0 z-10 backdrop-blur pb-3 pt-1"
+      className="book-tools px-5 lg:px-8 sticky top-0 z-10 backdrop-blur pb-4 pt-2"
       style={{ backgroundColor: "color-mix(in srgb, var(--book-background, #14161F) 95%, transparent)" }}
     >
       <QuickSearch value={value} onChange={onChange} testId="song-search" label="제목, 가수, 장르, 태그 검색" />
       {/* 검색 아래 "도구 줄": 필터 칩(왼쪽) + 선택/정렬(오른쪽)을 한 줄로 묶는다 */}
-      <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-2">
+      <div className="book-filters flex flex-wrap items-center gap-x-2 gap-y-2">
       <button
         type="button"
         onClick={onToggleFavOnly}

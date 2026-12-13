@@ -4,6 +4,7 @@ import { DifficultyDots } from "./DifficultyDots";
 
 interface SongListItemProps {
   song: Song;
+  trackNumber?: number;
   isFavorite: boolean;
   onClick: () => void;
   selectionMode?: boolean;
@@ -22,18 +23,19 @@ const LIST_COL = {
   artist: "lg:w-56",
   key: "lg:w-16",
   difficulty: "lg:w-20",
-  actions: "lg:w-14",
+  actions: "lg:w-32",
 };
 
 /** 데스크톱 리스트형 상단의 가벼운 컬럼 헤더 — 카드형/모바일에서는 렌더링하지 않는다(hidden lg:flex). */
 export function SongListHeader({ selectionMode = false }: { selectionMode?: boolean }) {
   return (
     <div
-      className="hidden lg:flex items-center gap-3 px-4 pb-0.5 text-[11px] tracking-wide border border-transparent"
+      className="hidden lg:flex items-center gap-3 px-4 pb-1 text-[13px] tracking-wide border border-transparent"
       style={{ color: "var(--book-chrome-muted, rgba(255,255,255,0.7))" }}
       aria-hidden="true"
     >
       {selectionMode && <span className="w-5 shrink-0" />}
+      <span className="w-9 shrink-0 text-center">#</span>
       <div className="flex-1 min-w-0 flex items-center gap-4">
         <span className="flex-1 min-w-0">제목</span>
         <span className={`shrink-0 ${LIST_COL.artist}`}>가수</span>
@@ -58,7 +60,7 @@ function SelectCheckbox({ selected }: { selected: boolean }) {
       }
       aria-hidden="true"
     >
-      {selected && <Check className="h-3.5 w-3.5 text-[#14161F]" strokeWidth={3} />}
+      {selected && <Check className="h-3.5 w-3.5 text-[color:var(--book-accent-foreground)]" strokeWidth={3} />}
     </span>
   );
 }
@@ -108,19 +110,21 @@ function SongPlayButton({ onPlay }: { onPlay: () => void }) {
       }}
       aria-label="노래 부르기"
       title="노래 부르기 화면으로"
-      className="flex size-11 shrink-0 items-center justify-center rounded-full transition-[filter] duration-150 hover:brightness-110 active:brightness-95 lg:size-7"
+      className="track-play flex size-11 shrink-0 items-center justify-center rounded-full transition-[filter] duration-150 hover:brightness-110 active:brightness-95 lg:h-9 lg:w-auto lg:gap-1.5 lg:px-3"
       style={{
         backgroundColor: "var(--book-accent, #fbbf24)",
         color: "var(--book-accent-foreground, #14161f)",
       }}
     >
       <Play className="size-4 lg:size-3.5" fill="currentColor" aria-hidden="true" />
+      <span className="hidden lg:inline text-[13px] font-semibold">부르기</span>
     </button>
   );
 }
 
 export function SongListItem({
   song,
+  trackNumber,
   isFavorite,
   onClick,
   selectionMode = false,
@@ -156,52 +160,56 @@ export function SongListItem({
         tabIndex={0}
         onKeyDown={handleRowKeyDown}
         aria-pressed={selectionMode ? selected : undefined}
-        className="text-left rounded-2xl border flex flex-col gap-4 transition-[filter] duration-150 hover:brightness-110 active:brightness-95 w-full h-full p-5 cursor-pointer"
+        className="min-w-0 text-left rounded-2xl border flex flex-col gap-4 transition-[filter] duration-150 hover:brightness-110 active:brightness-95 w-full h-full p-5 cursor-pointer"
         style={
           selectedStyle ?? {
             backgroundColor: "color-mix(in srgb, var(--book-surface, #ffffff) 6%, transparent)",
-            borderColor: "color-mix(in srgb, var(--book-surface, #ffffff) 10%, transparent)",
+            borderColor: "color-mix(in srgb, var(--book-surface, #ffffff) 10%, var(--book-chrome-border))",
           }
         }
       >
         {/* 상단: 선택 체크박스 또는 장르 태그 */}
-        <div className="flex items-start justify-between gap-2">
+        <div className="flex items-center justify-between gap-2">
+          {trackNumber !== undefined && (
+            <span className="text-xs font-semibold tabular-nums text-[color:var(--book-chrome-muted)]" aria-hidden>
+              TRACK {String(trackNumber).padStart(2, "0")}
+            </span>
+          )}
           {selectionMode ? (
             <SelectCheckbox selected={selected} />
           ) : (
             <span
-              className="text-[11px] uppercase tracking-wide"
+              className="truncate text-xs tracking-wide"
               style={{ color: "var(--book-chrome-muted, rgba(255,255,255,0.3))" }}
             >
-              {song.genre || "곡"}
+              {song.genre}
             </span>
           )}
         </div>
 
         {/* 제목/아티스트 영역 */}
         <div>
-          <div className="text-[17px] font-semibold leading-snug [overflow-wrap:anywhere]">{song.title}</div>
+          <div className="text-lg font-semibold leading-snug [overflow-wrap:anywhere]">{song.title}</div>
           <div
-            className="text-[13px] truncate mt-1"
+            className="text-sm truncate mt-1"
             style={{ color: "var(--book-chrome-muted, rgba(255,255,255,0.5))" }}
           >
             {song.artist}
           </div>
         </div>
 
-        {/* 메타데이터 영역 */}
-        <div
+        {(song.key || song.difficulty) ? <div
           className="flex items-center gap-3 text-[11px]"
           style={{ color: "var(--book-chrome-muted, rgba(255,255,255,0.35))" }}
         >
-          {song.key && <span className="text-[12px]">Key {song.key}</span>}
+          {song.key && <span className="text-[12px] truncate">Key {song.key}</span>}
           <DifficultyDots value={song.difficulty} />
-        </div>
+        </div> : null}
 
         {/* 구분선 + 액션 영역 */}
         <div
           className="flex items-center justify-between pt-3 mt-auto border-t"
-          style={{ borderColor: "color-mix(in srgb, var(--book-surface, #ffffff) 8%, transparent)" }}
+          style={{ borderColor: "var(--book-chrome-border)" }}
         >
           {!selectionMode ? (
             <FavoriteStar isFavorite={isFavorite} onFavoriteClick={onFavoriteClick} size="md" />
@@ -222,7 +230,7 @@ export function SongListItem({
       tabIndex={0}
       onKeyDown={handleRowKeyDown}
       aria-pressed={selectionMode ? selected : undefined}
-      className="text-left rounded-xl border px-4 py-3.5 flex items-center gap-3 transition-[filter] duration-150 hover:brightness-110 active:brightness-95 w-full cursor-pointer"
+      className="book-track text-left rounded-xl border px-4 py-3 flex items-center gap-3 transition-[filter] duration-150 hover:brightness-110 active:brightness-95 w-full cursor-pointer"
       style={
         selectedStyle ?? {
           backgroundColor: "var(--book-chrome-surface, rgba(255,255,255,0.04))",
@@ -231,28 +239,39 @@ export function SongListItem({
       }
     >
       {selectionMode && <SelectCheckbox selected={selected} />}
+      {trackNumber !== undefined && (
+        <span aria-hidden className="track-position hidden lg:block w-9 shrink-0 text-center text-sm tabular-nums text-[color:var(--book-chrome-muted)]">
+          {String(trackNumber).padStart(2, "0")}
+        </span>
+      )}
       {/* 데스크톱(lg)에서는 제목/가수를 별도 컬럼으로 분리 — SongListHeader와 폭 상수를 공유해 수직 정렬 */}
-      <div className="min-w-0 flex-1 lg:flex lg:items-center lg:gap-4">
-        <div className="text-[15px] font-medium [overflow-wrap:anywhere] max-lg:line-clamp-2 lg:min-w-0 lg:flex-1 lg:truncate">{song.title}</div>
+      <div className="track-info min-w-0 flex-1">
+        <div className="track-title font-semibold [overflow-wrap:anywhere]">{song.title}</div>
         <div
-          className={`text-[12.5px] truncate mt-0.5 lg:mt-0 lg:shrink-0 ${LIST_COL.artist}`}
+          className={`track-artist truncate shrink-0 ${LIST_COL.artist}`}
           style={{ color: "var(--book-chrome-muted, rgba(255,255,255,0.45))" }}
         >
           {song.artist}
           {song.genre ? ` · ${song.genre}` : ""}
         </div>
+        {(song.key || song.difficulty) ? (
+          <div className="track-mobile-meta">
+            {song.key && <span className="truncate">Key {song.key}</span>}
+            {song.difficulty ? <DifficultyDots value={song.difficulty} /> : null}
+          </div>
+        ) : null}
       </div>
       <div className="flex items-center gap-3 shrink-0">
         <span
-          className={`${song.key ? "hidden sm:inline-block" : "hidden lg:inline-block"} text-[11.5px] ${LIST_COL.key}`}
+          className={`track-key truncate text-sm ${LIST_COL.key}`}
           style={{ color: "var(--book-chrome-muted, rgba(255,255,255,0.4))" }}
         >
-          {song.key ? `Key ${song.key}` : ""}
+          {song.key || "—"}
         </span>
-        <div className={LIST_COL.difficulty}>
-          <DifficultyDots value={song.difficulty} />
+        <div className={`track-difficulty ${LIST_COL.difficulty}`}>
+          {song.difficulty ? <DifficultyDots value={song.difficulty} /> : <span className="opacity-60">—</span>}
         </div>
-        <div className={`flex items-center gap-3 lg:justify-end ${LIST_COL.actions}`}>
+        <div className={`track-actions flex items-center gap-3 lg:justify-end ${LIST_COL.actions}`}>
           {!selectionMode && (
             <FavoriteStar isFavorite={isFavorite} onFavoriteClick={onFavoriteClick} size="sm" />
           )}

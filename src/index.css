@@ -132,7 +132,7 @@ body {
   outline-offset: 3px;
 }
 
-.viewer-record, .desk-disc {
+.viewer-record, .desk-disc, .book-vinyl {
   flex: none;
   aspect-ratio: 1;
   border-radius: 50%;
