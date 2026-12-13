@@ -1,3 +1,4 @@
+import { SoopPrivacyPage } from "./pages/SoopPrivacyPage";
 import { Route, Routes, useParams } from "react-router-dom";
 import { useSongs } from "./hooks/useSongs";
 import { SongbookSelectPage } from "./pages/SongbookSelectPage";
@@ -135,6 +136,7 @@ function AppShell() {
     <div className="min-h-screen bg-[#14161F] text-[#F2F0EA]">
       <Routes>
         <Route path="/" element={<SongbookSelectPage />} />
+        <Route path="/privacy/soop" element={<SoopPrivacyPage />} />
         <Route path="/broadcast-demo" element={<BroadcastDemoPage />} />
         <Route path="/admin/login" element={<AdminLoginPage />} />
         <Route path="/admin" element={<AdminPage />} />

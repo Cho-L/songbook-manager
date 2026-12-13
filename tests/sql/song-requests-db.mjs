@@ -98,6 +98,41 @@ ok("approved_at 자동 기록", !!(await db.query(`select approved_at a from son
 await db.exec(`delete from songs where id='${songs.s4}'`);
 const kept = (await db.query(`select title, song_id from song_requests where title='곡4'`)).rows[0];
 ok("곡 삭제 후에도 신청 기록(제목) 보존, song_id=null", kept && kept.song_id === null);
+// Install the guard before the existing chat RPC tests to cover web → soop assignment.
+const retentionSQL = fs.readFileSync(R + "migrations/20261213_soop_retention.sql", "utf8");
+const undoRetention = fs.readFileSync(R + "migrations/20261213_soop_retention_rollback.sql", "utf8");
+await db.exec(retentionSQL);
+await db.exec(retentionSQL);
+const purge = "select songbook_maintenance.purge_expired_soop() n";
+for (const role of ["anon", "authenticated", "service_role"]) {
+  ok("retention denied to " + role, !!(await tryQ(role, B, purge)).err);
+}
+await db.exec(`insert into song_requests (book_id,title,requester_name,requester_key,source,status,requested_at)
+  select book::uuid,'retention','fixture',repeat('a',64),src,st,now()-interval '721 hours'
+  from unnest(array['${A}','${B}']) book
+  cross join unnest(array['soop','web','admin','chzzk']) src
+  cross join unnest(array['pending','approved','playing','done','rejected','canceled']) st`);
+for (const change of ["requested_at=now()", "source='web'"]) {
+  const result = await tryQ("authenticated", B, `update song_requests set ${change} where source='soop' and book_id='${B}'`);
+  ok("owner cannot alter SOOP retention via " + change, result.err?.includes("immutable"));
+}
+await db.exec("update song_requests set position=42 where source='soop'");
+const countExpired = await db.query(purge);
+ok("expired SOOP rows removed across books and states", countExpired.rows[0].n === 12);
+ok("all other sources preserved", (await db.query("select count(*)::int n from song_requests where title='retention' and source<>'soop'")).rows[0].n === 36);
+// The insert and purge share one statement clock, including at exactly 720 hours.
+await db.exec(`do $$
+begin
+  insert into song_requests (book_id,title,requester_name,requester_key,source,requested_at)
+  select '${B}','boundary','fixture',repeat('a',64),'soop',statement_timestamp()-interval '720 hours'+delta
+  from unnest(array[interval '-1 second', interval '0 seconds', interval '1 second']) delta;
+  if songbook_maintenance.purge_expired_soop() <> 2 or songbook_maintenance.purge_expired_soop() <> 0 then
+    raise exception 'Incorrect boundary';
+  end if;
+end $$`);
+ok("30-day cutoff inclusive and repeated runs safe", (await db.query("select count(*)::int n from song_requests where title='boundary'")).rows[0].n === 1);
+await db.exec("delete from song_requests where title in ('retention','boundary')");
+
 // Chat bridge permissions and shared queue rules.
 await db.exec(fs.readFileSync(R + "migrations/20261207_chat_song_requests.sql", "utf8"));
 const chatSql = "select public.submit_chat_song_request($1,$2,$3,$4,$5) r";
@@ -151,6 +186,11 @@ ok("chat request is pending with its platform and no raw viewer ID", chatResult?
 ok("chat RPC reuses queue cooldown", (await tryQ("service_role", "", chatSql, chatArgs)).rows?.[0]?.r?.code === "cooldown");
 await db.exec(fs.readFileSync(R + "migrations/20261207_chat_song_requests_rollback.sql", "utf8"));
 ok("chat rollback preserves existing requests", (await db.query("select source from song_requests where id = $1", [chatResult?.id])).rows[0]?.source === "soop");
+
+await db.exec(undoRetention);
+await db.exec(undoRetention);
+ok("retention rollback preserves current queue", (await db.query("select source from song_requests where id=$1", [chatResult?.id])).rows[0]?.source === "soop");
+ok("retention function removed", (await db.query("select to_regprocedure('songbook_maintenance.purge_expired_soop()') is null gone")).rows[0].gone);
 
 // 롤백
 await db.exec(fs.readFileSync(R + "migrations/20261011_song_requests_rollback.sql", "utf8"));

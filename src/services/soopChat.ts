@@ -70,6 +70,8 @@ export async function connectSoopChat(
     // The current SDK resolves connect() before the socket joins the room.
     const ready = new Promise<void>((resolve) => sdk!.handleReady(() => resolve()));
     sdk.handleMessageReceived((action, data) => {
+      // QUIT is this connection leaving. OUT refers to other participants.
+      if (action === "QUIT") return interruptedBySdk();
       if (closed || !active || action !== "MESSAGE" || !data || typeof data !== "object") return;
       const { userId, userNickname, message, userStatus } = data as Record<string, unknown>;
       if (typeof userId !== "string" || !userId.trim()

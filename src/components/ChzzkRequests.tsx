@@ -18,14 +18,14 @@ const callbackErrors: Record<string, string> = {
   taken: "이미 다른 노래책에 연결된 채널이에요. 기존 연결을 먼저 해제해 주세요.",
 };
 
-export function ChzzkRequests({ bookId, accepting, settingsDirty }: { bookId: string; accepting: boolean; settingsDirty: boolean }) {
+export function ChzzkRequests({ bookId, accepting, settingsDirty, soopActive }: { soopActive: boolean; bookId: string; accepting: boolean; settingsDirty: boolean }) {
   const [params, setParams] = useSearchParams();
   const [status, setStatus] = useState<Status | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const pending = useRef<{ action: Action } | null>(null);
-  const blockRedirect = useRef(settingsDirty);
-  useLayoutEffect(() => { blockRedirect.current = settingsDirty; }, [settingsDirty]);
+  const blockRedirect = useRef(settingsDirty || soopActive);
+  useLayoutEffect(() => { blockRedirect.current = settingsDirty || soopActive; }, [settingsDirty, soopActive]);
   const connected = useRef(false);
   const [callbackError, setCallbackError] = useState(() => {
     const key = params.get("chzzk") ?? "";
@@ -56,9 +56,9 @@ export function ChzzkRequests({ bookId, accepting, settingsDirty }: { bookId: st
         setError("다른 화면에서 연결 상태가 변경됐어요. 다시 확인해 주세요.");
         return;
       }
-      if (response.status === 503) {
+      if (response.status === 503 || response.status === 404) {
         setStatus(null);
-        setError("서버에서 치지직 연결을 준비 중이에요.");
+        setError(connected.current || action !== "status" ? "치지직 연결을 사용할 수 없어요." : "");
         return;
       }
       if (!response.ok) throw new Error();
@@ -117,38 +117,42 @@ export function ChzzkRequests({ bookId, accepting, settingsDirty }: { bookId: st
   if (!status && !error && !callbackError) return null;
   const button = "rounded-lg border border-current px-3 min-h-10 font-medium disabled:opacity-50";
   const last = status?.last;
+  const live = status?.connected && accepting && status.accepting;
+  const label = busy ? "처리 중" : !status ? "확인 필요" : !status.connected ? (callbackError ? "재연결 필요" : "미연결")
+    : !accepting ? "전체 접수 꺼짐" : live ? "채팅 접수 중" : "연결됨 · 접수 꺼짐";
   return (
-    <section aria-label="치지직 채팅 신청" className="mb-4 rounded-xl border p-4 text-[13px]"
-      style={{ backgroundColor: "var(--book-chrome-surface)", borderColor: "var(--book-chrome-border)" }}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-semibold text-[15px]">치지직 채팅 신청</h2>
-          <p className="mt-1">시청자가 <strong>!신청 곡제목</strong>을 보내면 확인 대기에 추가돼요.</p>
-        </div>
-        {status?.connected ? (
-          <div className="flex gap-2">
-            <button className={button} disabled={busy || (!accepting && !status.accepting)}
-              onClick={() => void run(status.accepting ? "disable" : "enable", status.connectionId)}>
-              {status.accepting ? "채팅 접수 끄기" : "채팅 접수 켜기"}
-            </button>
-            <button className="px-2 underline" disabled={busy} onClick={() => void run("disconnect", status.connectionId)}>연결 해제</button>
-          </div>
-        ) : status && (
-          <button className={button} disabled={busy || settingsDirty} onClick={() => void run("start")}>치지직 연결</button>
-        )}
+    <section aria-label="치지직 채팅 신청" className="flex flex-col gap-2 rounded-xl border p-4 text-[13px] leading-relaxed"
+      style={{ backgroundColor: "var(--book-chrome-surface)", borderColor: "var(--book-chrome-border)", color: "var(--book-chrome-text)" }}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-semibold text-[15px]">치지직 채팅 신청</h2>
+        <span role="status" className="inline-flex items-center gap-1.5 rounded-full border border-current px-2 py-0.5 text-xs font-medium">
+          <span aria-hidden className={`size-2 rounded-full ${live && !busy ? "bg-emerald-500" : "bg-current opacity-50"}`} />{label}
+        </span>
       </div>
-      <div aria-live="polite" className="mt-2">
-        {status?.connected && <p>
-          <a className="underline" href={`https://chzzk.naver.com/${encodeURIComponent(status.channelId ?? "")}`}
-            rel="noreferrer" target="_blank">{status.channelName || status.channelId}</a>
-          {" · "}{!accepting ? "전체 접수 꺼짐" : status.accepting ? "채팅 접수 중" : "채팅 접수 꺼짐"}
-        </p>}
-        {status?.connected && !accepting && <p>아래에서 ‘시청자 신청곡 받기’를 켜고 저장해 주세요.</p>}
+      {status?.connected && <p className="break-all">연결 채널 · <a className="underline" href={`https://chzzk.naver.com/${encodeURIComponent(status.channelId ?? "")}`}
+        rel="noreferrer" target="_blank">{status.channelName || status.channelId}</a></p>}
+      <p>접수 중에 <strong>!신청 곡제목</strong>을 보내면 확인 대기에 추가돼요.</p>
+      <p style={{ color: "var(--book-chrome-muted)" }}>연결은 최대 12시간 유지돼요. 방송을 마치면 연결을 해제해 주세요.</p>
+      <div aria-live="polite" className="space-y-1 empty:hidden">
+        {status?.connected && !accepting && <p>아래에서 ‘시청자 신청곡 받기’를 켜고 저장해 주세요.{status.accepting && " 치지직 접수도 다시 시작돼요."}</p>}
         {status && !status.connected && settingsDirty && <p>연결하기 전에 수정한 접수 설정을 먼저 저장해 주세요.</p>}
-        {status && <p>연결은 최대 12시간 유지돼요. 방송을 마치면 연결을 해제해 주세요.</p>}
+        {status && !status.connected && soopActive && <p>SOOP 연결을 유지하려면 <a className="underline" href={`/books/${bookId}/requests`} target="_blank" rel="noreferrer">새 탭에서 치지직을 연결</a>해 주세요.</p>}
         {last && <p>최근 신청 · {chatFeedback(last)}</p>}
         {callbackError && <p>{callbackError}</p>}
         {error && <p>{error} <button className="underline" onClick={() => void run("status")}>다시 확인</button></p>}
+      </div>
+      <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
+        {status?.connected ? (
+          <>
+            <button className={button} disabled={busy || (!accepting && !status.accepting)}
+              onClick={() => void run(status.accepting ? "disable" : "enable", status.connectionId)}>
+              {status.accepting ? "치지직 접수 끄기" : "치지직 접수 켜기"}
+            </button>
+            <button className="px-2 underline min-h-10" disabled={busy} onClick={() => void run("disconnect", status.connectionId)}>치지직 연결 해제</button>
+          </>
+        ) : status && (
+          <button className={button} disabled={busy || settingsDirty || soopActive} onClick={() => void run("start")}>{callbackError ? "치지직 다시 연결" : "치지직 연결"}</button>
+        )}
       </div>
     </section>
   );

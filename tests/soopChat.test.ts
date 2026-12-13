@@ -108,3 +108,15 @@ test("fails promptly if connect reports failure before joining", async () => {
   await assert.rejects(connect(), /soop_connection_failed/);
   assert.deepEqual(counts(), { closed: 0, disconnected: 1 });
 });
+
+test("a SOOP self QUIT ends the session even if chat closed is delayed", async () => {
+  const { sdk, connect, counts, requests } = fixture();
+  await connect();
+  sdk.message("OUT", {});
+  sdk.message("MESSAGE", request);
+  sdk.message("QUIT", {});
+  sdk.message("MESSAGE", request);
+  sdk.end();
+  assert.equal(requests.length, 1);
+  assert.deepEqual(counts(), { closed: 1, disconnected: 1 });
+});
