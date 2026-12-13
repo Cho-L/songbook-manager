@@ -133,6 +133,14 @@ await db.exec(`select pg_sleep(0.01); update song_request_settings set max_queue
 const guarded = await checked();
 ok("unrelated edits preserve the window for a fresh request", guarded?.ok);
 ok("verified RPC still observes cooldown", (await checked())?.code === "cooldown");
+args[4] = "soop";
+ok("SOOP shares the verified chat cooldown", (await checked())?.code === "cooldown");
+await db.exec("begin");
+await db.query("delete from song_requests where id=$1", [guarded?.id]);
+const soop = await checked();
+const soopRow = await db.query("select source, status from song_requests where id=$1", [soop?.id]);
+ok("verified SOOP request enters pending under SOOP", soop?.ok && soopRow.rows[0]?.source === "soop" && soopRow.rows[0]?.status === "pending");
+await db.exec("rollback");
 await db.exec(fs.readFileSync(R + "migrations/20261213_chat_intake_guards_rollback.sql", "utf8"));
 const preserved = await db.query("select source, status from song_requests where id=$1", [guarded?.id]);
 ok("guard rollback preserves pending chat", preserved.rows[0]?.source === "chzzk" && preserved.rows[0]?.status === "pending");

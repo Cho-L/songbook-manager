@@ -14,7 +14,7 @@ test("CHZZK rehearsal ignores foreign channels, normal chat and ambiguous matche
     { title: "밤편지", artist: "다른 가수" },
   ]));
   const result = waitForSongRequest(socket, "A", songs);
-  const chat = { channelId: "A", senderChannelId: "viewer", content: "!신청 Through" };
+  const chat = { messageTime: Date.now(), profile: { nickname: "시청자" }, channelId: "A", senderChannelId: "viewer", content: "!신청 Through" };
   socket.emit("CHAT", "{");
   socket.emit("CHAT", { ...chat, channelId: "B" });
   socket.emit("CHAT", { ...chat, content: "밤편지" });
@@ -34,4 +34,15 @@ test("CHZZK rehearsal stops on revocation and rejects malformed backup", async (
   socket.emit("SYSTEM", { type: "revoked" });
   await assert.rejects(result, { stage: "chat", status: 403 });
   assert.equal(socket.listenerCount("CHAT"), 0);
+});
+
+test("CHZZK rehearsal flags missing queue fields without printing viewer data", async () => {
+  for (const messageTime of [undefined, Math.floor(Date.now() / 1000), Date.now()]) {
+    const socket = probe();
+    const result = waitForSongRequest(socket, "A", loadSongs());
+    socket.emit("CHAT", { channelId: "A", senderChannelId: "private", content: "!신청 밤편지", messageTime });
+    const text = await result;
+    assert.match(text, /전송 시각|닉네임/);
+    assert.doesNotMatch(text, /private|성공/);
+  }
 });

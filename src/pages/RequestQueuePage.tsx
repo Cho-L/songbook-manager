@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowDown, ArrowUp, Check, ChevronLeft, Copy, Play, RefreshCw, SkipForward, X } from "lucide-react";
 import { confirmAsync, notify } from "../components/ui/feedback";
+import { SoopRequests } from "../components/SoopRequests";
 import { ChzzkRequests } from "../components/ChzzkRequests";
 import { useBookDesign } from "../hooks/useBookDesign";
 import { getBookAppearance } from "../utils/bookAppearance";
@@ -142,7 +143,7 @@ export function RequestQueuePage() {
     <li className="rounded-xl border px-3 py-2.5 flex flex-wrap items-center gap-2" style={box} data-testid="request-row" data-status={r.status}>
       <div className="min-w-0 flex-1 basis-48">
         <div className="text-[14px] font-medium truncate">{r.title}</div>
-        <div className="text-[12px] truncate" style={muted}>{r.artist} · {r.source === "chzzk" ? "치지직" : "🙋"} {r.requesterName}</div>
+        <div className="text-[12px] truncate" style={muted}>{r.artist} · {r.source === "chzzk" ? "치지직" : r.source === "soop" ? "SOOP" : "🙋"} {r.requesterName}</div>
       </div>
       <div className="flex flex-wrap items-center gap-1.5">{children}</div>
     </li>
@@ -177,6 +178,7 @@ export function RequestQueuePage() {
         </div>
       </section>
 
+      {ownerId && <SoopRequests key={ownerId} bookId={ownerId} accepting={Boolean(settings?.accepting)} />}
       {ownerId && <ChzzkRequests settingsDirty={Boolean(dirty) || busy} key={ownerId} bookId={ownerId} accepting={Boolean(settings?.accepting)} />}
 
       {error && (
