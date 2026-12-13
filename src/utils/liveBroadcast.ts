@@ -53,6 +53,7 @@ export interface LiveState {
   lines: string[];
   /** lines 와 같은 위치의 한글 발음 ("" = 없음). 발음이 하나도 없으면 필드 자체가 없다 (예전 발신자/수신자와 호환) */
   pron?: string[];
+  trans?: string[];
   /**
    * lines 와 같은 위치의 "MR 재생 시간(초)" — 이 시각이 되면 그 줄이 시작된다 (싱크 보정값이 이미 반영됨).
    * 있으면 OBS 가 수신한 재생 위치(pos)로 줄 전환을 스스로 계산한다. 없으면(예전 발신자) lineIndex 만 쓴다.
@@ -532,20 +533,22 @@ export function buildLiveLyrics(
   lyricLines: LyricLine[],
   currentLineIndex: number,
   offsetSec = 0
-): { lines: string[]; lineIndex: number; pron?: string[]; times: number[] } {
+): { lines: string[]; lineIndex: number; pron?: string[]; trans?: string[]; times: number[] } {
   const lines: string[] = [];
   const pron: string[] = [];
+  const trans: string[] = [];
   const times: number[] = [];
   let lineIndex = -1;
   lyricLines.forEach((l, i) => {
     if (l.time === null) return;
     lines.push(l.text);
     pron.push(l.pron ?? "");
+    trans.push(l.trans ?? "");
     times.push(Math.round(((l.time as number) + offsetSec) * 100) / 100);
     if (i <= currentLineIndex) lineIndex = lines.length - 1;
   });
   // 원문 줄과 발음 줄은 같은 인덱스로 함께 바뀐다. 발음이 하나도 없으면 필드를 아예 보내지 않는다.
-  return pron.some(Boolean) ? { lines, lineIndex, pron, times } : { lines, lineIndex, times };
+  return { lines, lineIndex, times, ...(pron.some(Boolean) ? { pron } : {}), ...(trans.some(Boolean) ? { trans } : {}) };
 }
 
 export function toLiveSong(song: Song, requester?: string): LiveSong {

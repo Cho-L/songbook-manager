@@ -1,3 +1,4 @@
+import { TranslationEditor } from "../components/song/TranslationEditor";
 import { useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Check, X } from "lucide-react";
@@ -361,6 +362,7 @@ export function SongFormPage({ songs, onAdd, onUpdate }: SongFormPageProps) {
             value={form.lyrics}
             onChange={(e) => setField("lyrics", e.target.value)}
           />
+          <TranslationEditor raw={form.lyrics} onChange={(value) => setField("lyrics", value)} />
         </div>
       </div>
     </div>

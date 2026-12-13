@@ -187,13 +187,14 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
     if (!song || !ownerId) return null;
     const idx = playlistId ? playlistSongIds.indexOf(song.id) : -1;
     const inPlaylist = idx >= 0;
-    const { lines, lineIndex, pron, times } = buildLiveLyrics(isSynced ? lyricLines : [], currentLineIndex, offsetSec);
+    const { lines, lineIndex, pron, trans, times } = buildLiveLyrics(isSynced ? lyricLines : [], currentLineIndex, offsetSec);
     return {
       bookId: ownerId,
       mode: "song",
       song: toLiveSong(song, requesterName),
       lines,
       ...(pron ? { pron } : {}),
+      ...(trans ? { trans } : {}),
       lineIndex,
       synced: isSynced,
       // 실제 플레이어가 알려 준 상태만 보낸다 (이벤트가 아직 없으면 보내지 않는다 → 오버레이는 상태 표시 생략)

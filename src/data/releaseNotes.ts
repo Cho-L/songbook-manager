@@ -8,6 +8,21 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 5,
+    date: "2026-12-13",
+    title: "OBS에 원문과 발음을 같은 크기로 띄워 보세요",
+    changes: [
+      {
+        title: "원하는 자막만 골라서 표시",
+        description: "Overlay Studio의 ‘가사 → 자막 구성’에서 두 줄이나 세 줄을 선택하고, 순서와 크기, 색상, 굵기를 조절하세요.",
+      },
+      {
+        title: "가사에 한국어 번역 추가",
+        description: "곡 편집의 ‘가사 번역’에서 번역을 직접 입력하거나 여러 줄을 붙여넣으세요. 싱크가 있는 원문에 맞춰 OBS에 표시돼요.",
+      },
+    ],
+  },
+  {
     version: 4,
     date: "2026-12-13",
     title: "내 노래책에 레코드 표지가 생겼어요",

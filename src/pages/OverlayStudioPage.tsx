@@ -1,3 +1,5 @@
+import { decodeTracks, highlightedTrack, trackLabels } from "../utils/lyricTracks";
+import { TrackControls } from "../components/overlay/TrackControls";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Check, ChevronLeft, Copy, ExternalLink, RotateCcw, Save } from "lucide-react";
@@ -35,6 +37,7 @@ const SAMPLE_LIVE: LiveState = {
   v: 1, bookId: "sample", mode: "concert",
   song: { id: "s3", title: "샘플 곡 제목 — 아주 길어서 줄바꿈이 필요한 한글 노래 제목 예시", artist: "샘플 가수", key: "Bb", bpm: 87, difficulty: 3, requester: "샘플시청자" },
   lines: ["夜空を見上げて", "きみの声が聞こえる", "風がそっと歌う", "その先へ"],
+  trans: ["밤하늘을 올려다보면", "네 목소리가 들려", "바람이 살며시 노래해", "그 너머로"],
   pron: ["요조라오 미아게테", "키미노 코에가 키코에루", "", "소노 사키에"],
   lineIndex: 1, synced: true, index: 2, total: 8,
   queue: [
@@ -190,10 +193,23 @@ export function OverlayStudioPage() {
   const inset = draft.box.padding + draft.box.borderW;
   const ov = draft.overlay;
   const overlayText = ov.textColor || "ffffff";
-  const overlayBackground = ov.bgColor || "000000";
+  const overlayBackground = ov.bgColor || "14161f";
+  const tracks = kind === "lyrics" ? decodeTracks(ov.lyricsTracks) : null;
+  const [smallText, setSmallText] = useState(false);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const elements = panelRef.current?.querySelectorAll("[data-track]");
+      setSmallText(!!elements && Array.from(elements).some((el) => parseFloat(getComputedStyle(el).fontSize) < 16));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [draft, panelW]);
   const overlayWarnings = ov.background !== "solid" || kind === "queue" ? [] : [
     ...((kind === "song" || ov.showTitle || ov.showArtist) && hasLowTextContrast(overlayText, overlayBackground) ? ["기본 글자"] : []),
-    ...(kind === "lyrics" && hasLowTextContrast(ov.lyricAccent ? ov.accent : overlayText, overlayBackground) ? ["현재 가사"] : []),
+    ...(tracks ? tracks.filter((row) => {
+      const auto = ov.lyricAccent && row.id === highlightedTrack(tracks) ? ov.accent : overlayText;
+      return row.visible && hasLowTextContrast(row.color || auto, overlayBackground);
+    }).map((row) => trackLabels[row.id]) :
+      kind === "lyrics" && hasLowTextContrast(ov.lyricAccent ? ov.accent : overlayText, overlayBackground) ? ["현재 가사"] : []),
   ];
 
   return (
@@ -244,6 +260,11 @@ export function OverlayStudioPage() {
           <p className="text-[11.5px] mt-1.5" style={muted}>샘플 데이터로 그린 모습이에요. 실제 OBS 화면은 브라우저 소스 크기 전체를 사용해요.</p>
 
           <PreviewContrastNotice labels={overlayWarnings} />
+          {tracks && smallText && (
+            <p role="status" className="mt-2 rounded-lg bg-[#352814] p-3 text-sm text-[#fff0ca]">
+              샘플 자막 중 16px보다 작은 줄이 있어요. OBS 화면 높이를 늘리거나 표시할 줄 수를 줄여 보세요.
+            </p>
+          )}
 
           {/* 주소 */}
           <div className="rounded-xl border px-4 py-3 mt-4" style={box}>
@@ -417,13 +438,14 @@ function OverlayControls({ kind, s, onChange, onPreset, field }: { kind: "song" 
           {kind === "song" && <Toggle label="신청자" checked={s.showRequester} onChange={(v) => onChange({ showRequester: v })} testId="o-requester" />}
           {kind === "song" && <Toggle label="다음 곡" checked={s.showNext} onChange={(v) => onChange({ showNext: v })} testId="o-next" />}
           {kind === "lyrics" && <Toggle label="현재 가사 강조색" checked={s.lyricAccent} onChange={(v) => onChange({ lyricAccent: v })} testId="o-lyricaccent" />}
-          {kind === "lyrics" && <Toggle label="한글 발음 줄 (있을 때)" checked={s.lyricsPron === "on"} onChange={(v) => onChange({ lyricsPron: v ? "on" : "off" })} testId="o-lyricpron" />}
-          {kind === "lyrics" && s.lyricsPron === "on" && (
+          {kind === "lyrics" && !s.lyricsTracks && <Toggle label="한글 발음 줄 (있을 때)" checked={s.lyricsPron === "on"} onChange={(v) => onChange({ lyricsPron: v ? "on" : "off" })} testId="o-lyricpron" />}
+          {kind === "lyrics" && !s.lyricsTracks && s.lyricsPron === "on" && (
             <Toggle label="한글 발음 우선" checked={s.lyricsPronFirst} onChange={(v) => onChange({ lyricsPronFirst: v })} testId="o-pron-first" />
           )}
         </div>
         {kind === "lyrics" && (
           <div className="mt-2">
+            <TrackControls settings={s} onChange={onChange} />
             <Row label="가사 줄 보기">
               <select data-testid="o-lyricsmode" className={inputCls} style={field} value={s.lyricsMode} onChange={(e) => onChange({ lyricsMode: e.target.value as OverlaySettings["lyricsMode"] })}>
                 <option value="current">현재 줄만</option><option value="next">현재 + 다음 줄</option><option value="prevnext">이전 + 현재 + 다음</option>
@@ -436,7 +458,9 @@ function OverlayControls({ kind, s, onChange, onPreset, field }: { kind: "song" 
         <legend className="px-1 text-[12.5px] font-semibold">글자 · 색 · 배경</legend>
         <div className="grid grid-cols-2 gap-2.5">
           <Row label="글자 크기 % (60~200)"><input type="number" data-testid="o-size" className={inputCls} style={field} value={s.size} onChange={(e) => onChange({ size: Number(e.target.value) })} /></Row>
-          <Row label="굵기 (400~800)"><input type="number" step={100} data-testid="o-weight" className={inputCls} style={field} value={s.fontWeight} onChange={(e) => onChange({ fontWeight: Number(e.target.value) })} /></Row>
+          {kind === "lyrics" && s.lyricsTracks ?
+            <Row label="줄 간격 % (130~180)"><input type="number" min={130} max={180} step={5} className={inputCls} style={field} value={Math.max(130, s.lineHeight)} onChange={(e) => onChange({ lineHeight: Math.max(130, Number(e.target.value)) })} /></Row> :
+          <Row label="굵기 (400~800)"><input type="number" step={100} data-testid="o-weight" className={inputCls} style={field} value={s.fontWeight} onChange={(e) => onChange({ fontWeight: Number(e.target.value) })} /></Row>}
           <Row label="글자 색 (비우면 자동)"><ColorInput auto testId="o-textcolor" value={s.textColor} onChange={(v) => onChange({ textColor: v })} field={field} /></Row>
           <Row label="강조 색"><ColorInput auto testId="o-accent" value={s.accent} onChange={(v) => onChange({ accent: v, useBookAccent: false })} field={field} /></Row>
           <Row label="배경">

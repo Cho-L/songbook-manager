@@ -1,3 +1,4 @@
+import { TrackControls } from "../components/overlay/TrackControls";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Check, ChevronLeft, Copy, Download, ExternalLink, RefreshCw, Upload } from "lucide-react";
@@ -64,6 +65,7 @@ const SAMPLE_STATE: LiveState = {
   mode: "concert",
   song: { id: "s3", title: "샘플 곡 제목", artist: "샘플 가수", key: "Bb", bpm: 87, difficulty: 3, requester: "샘플시청자" },
   lines: ["夜空を見上げて", "きみの声が聞こえる", "風がそっと歌う", "その先へ"],
+  trans: ["밤하늘을 올려다보면", "네 목소리가 들려", "바람이 살며시 노래해", "그 너머로"],
   pron: ["요조라오 미아게테", "키미노 코에가 키코에루", "", "소노 사키에"],
   lineIndex: 1,
   synced: true,
@@ -971,6 +973,7 @@ export function OverlaySettingsPage() {
             </Group>
 
             <Group legend="가사 표시">
+              <TrackControls settings={settings} onChange={(patch) => setSettings((old) => ({ ...old, ...patch }))} />
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2" role="radiogroup" aria-label="가사 표시">
                 {(
                   [
@@ -1010,8 +1013,8 @@ export function OverlaySettingsPage() {
               </div>
               <div className="mt-2">
                 <Toggle label="현재 가사를 강조색으로" checked={settings.lyricAccent} onChange={(v) => update("lyricAccent", v)} />
-                <Toggle label="한글 발음 줄 (가사에 발음이 있을 때)" checked={settings.lyricsPron === "on"} onChange={(v) => update("lyricsPron", v ? "on" : "off")} />
-                {settings.lyricsPron === "on" && (
+                {!settings.lyricsTracks && <Toggle label="한글 발음 줄 (가사에 발음이 있을 때)" checked={settings.lyricsPron === "on"} onChange={(v) => update("lyricsPron", v ? "on" : "off")} />}
+                {!settings.lyricsTracks && settings.lyricsPron === "on" && (
                   <Toggle label="한글 발음 우선" checked={settings.lyricsPronFirst} onChange={(v) => update("lyricsPronFirst", v)} />
                 )}
               </div>

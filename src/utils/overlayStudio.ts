@@ -140,7 +140,9 @@ export function buildStudioUrl(origin: string, kind: OverlayKind, bookId: string
 /** 설정이 전부 URL 에 담긴 "독립형 주소" — DB 저장이 없어도, 어느 브라우저에서도 같은 모습. (box 의 테두리/반경/여백은 담기지 않는다) */
 export function buildPortableUrl(origin: string, c: StudioConfig, bookId: string, liveKey?: string): string {
   if (c.kind === "queue") return buildQueueOverlayUrl(origin, bookId, c.queue);
-  return `${origin}/overlay?${serializeOverlaySettings(c.overlay, bookId, liveKey)}`;
+  // An older general overlay profile must not replace a custom portable lyric layout.
+  const fixed = c.kind === "lyrics" && c.overlay.lyricsTracks ? "&fx=1" : "";
+  return `${origin}/overlay?${serializeOverlaySettings(c.overlay, bookId, liveKey)}${fixed}`;
 }
 
 /** 이 종류의 오버레이가 쓰는 설정을 한 줄로 요약 (미리보기 캡션) */

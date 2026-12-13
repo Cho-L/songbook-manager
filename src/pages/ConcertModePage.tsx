@@ -224,13 +224,14 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
       return { bookId: ownerId, mode: "finished", lines: [], lineIndex: -1, synced: false, index: total, total, queue };
     }
     if (!song) return null;
-    const { lines, lineIndex, pron, times } = buildLiveLyrics(isSynced ? lyricLines : [], currentLineIndex, offsetSec);
+    const { lines, lineIndex, pron, trans, times } = buildLiveLyrics(isSynced ? lyricLines : [], currentLineIndex, offsetSec);
     return {
       bookId: ownerId,
       mode: "concert",
       song: toLiveSong(song, requested?.request.requesterName),
       lines,
       ...(pron ? { pron } : {}),
+      ...(trans ? { trans } : {}),
       lineIndex,
       synced: isSynced,
       ...(phase !== "idle" ? { playback: phase === "playing" ? ("playing" as const) : phase === "buffering" ? ("waiting" as const) : ("paused" as const) } : {}),
