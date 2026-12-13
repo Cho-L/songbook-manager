@@ -1,7 +1,13 @@
 import { TranslationEditor } from "../components/song/TranslationEditor";
+import "./SongFormPage.css";
+import { LyricReader } from "../components/song/LyricReader";
+import { confirmAsync } from "../components/ui/feedback";
+import { useBookDesign } from "../hooks/useBookDesign";
+import { getBookAppearance } from "../utils/bookAppearance";
+import { getChromeCssVars, hasLowTextContrast } from "../utils/color";
 import { useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { Check, X } from "lucide-react";
+import { Check, X, Headphones, AudioLines, SlidersHorizontal, Disc3, ChevronDown } from "lucide-react";
 import type { Song, SongFormInput } from "../types/song";
 import { YouTubeSearchPicker } from "../components/song/YouTubeSearchPicker";
 import { bookListTarget } from "../utils/bookListNavigation";
@@ -9,6 +15,7 @@ import { normalizeLyrics } from "../utils/lyrics";
 import { parseAliasInput } from "../utils/songAliases";
 
 interface SongFormPageProps {
+  loading: boolean;
   songs: Song[];
   onAdd: (input: SongFormInput) => Promise<Song>;
   onUpdate: (id: string, input: SongFormInput) => Promise<Song | null>;
@@ -76,8 +83,8 @@ function validate(form: FormState): FormErrors {
   const errors: FormErrors = {};
   if (!form.title.trim()) errors.title = "제목을 입력해주세요";
   if (!form.artist.trim()) errors.artist = "가수를 입력해주세요";
-  if (form.bpm && (isNaN(Number(form.bpm)) || Number(form.bpm) <= 0)) {
-    errors.bpm = "BPM은 숫자로 입력해주세요";
+  if (form.bpm && (!Number.isFinite(Number(form.bpm)) || Number(form.bpm) <= 0)) {
+    errors.bpm = "BPM은 0보다 큰 숫자로 입력해주세요";
   }
   if (
     form.difficulty &&
@@ -92,31 +99,60 @@ function validate(form: FormState): FormErrors {
 
 const inputCls =
   "w-full rounded-lg bg-white/[0.06] border border-white/10 px-3 py-2.5 text-[15px] text-white placeholder-white/30 outline-none focus:border-amber-400/50 focus:ring-1 focus:ring-amber-400/30 transition";
-const labelCls = "text-xs text-white/45 mb-1.5 block";
+const labelCls = "text-sm text-white/85 mb-1.5 block";
 
-export function SongFormPage({ songs, onAdd, onUpdate }: SongFormPageProps) {
-  const { ownerId, id } = useParams();
+export function SongFormPage(props: SongFormPageProps) {
+  const { id, ownerId } = useParams();
+  const song = props.songs.find(item => item.id === id);
+  const navigate = useNavigate();
+  if (id && props.loading) return <p role="status" className="p-10 text-center">곡을 불러오는 중…</p>;
+  if (id && !song) return <div className="p-10 text-center">
+    <p>수정할 곡을 불러오지 못했어요.</p>
+    <button className="mt-4 underline" onClick={() => navigate(bookListTarget(ownerId, null))}>노래책으로</button>
+  </div>;
+  return <SongEditor key={ownerId + "/" + id} editingSong={song} onAdd={props.onAdd} onUpdate={props.onUpdate}/>;
+}
+
+function SongEditor({ editingSong, onAdd, onUpdate }: Pick<SongFormPageProps, "onAdd" | "onUpdate"> & { editingSong?: Song }) {
+  const { ownerId } = useParams();
   const navigate = useNavigate();
   const { state } = useLocation();
-  const editingSong = id ? songs.find((s) => s.id === id) : undefined;
+  const { design } = useBookDesign(ownerId);
   const isEditing = Boolean(editingSong);
-
-  const [form, setForm] = useState<FormState>(
-    editingSong ? songToForm(editingSong) : emptyForm
-  );
+  const [initial] = useState(() => editingSong ? songToForm(editingSong) : emptyForm);
+  const [form, setForm] = useState(initial);
+  const dirty = (Object.keys(form) as (keyof FormState)[]).some(key => form[key] !== initial[key]);
+  const previewStyle = {
+    ...getBookAppearance(design),
+    ...getChromeCssVars(design.backgroundColor),
+    "--book-background": design.backgroundColor,
+    "--book-accent": design.accentColor,
+    "--detail-pron": hasLowTextContrast(design.accentColor, design.backgroundColor) ? "var(--book-chrome-text)" : design.accentColor,
+    color: "var(--book-chrome-text)",
+  } as React.CSSProperties;
   const [errors, setErrors] = useState<FormErrors>({});
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [showYouTubeSearch, setShowYouTubeSearch] = useState(!editingSong?.youtubeVideoId);
 
   function setField<K extends keyof FormState>(key: K, value: FormState[K]) {
+    if (errors[key]) setErrors(prev => ({ ...prev, [key]: undefined }));
+    setSaveError(null);
     setForm((prev) => ({ ...prev, [key]: value }));
   }
 
   async function handleSave() {
+    if (saving) return;
     const validationErrors = validate(form);
     setErrors(validationErrors);
-    if (Object.keys(validationErrors).length > 0) return;
+    const firstError = Object.keys(validationErrors)[0];
+    if (firstError) {
+      const field = document.getElementById("editor-" + firstError);
+      const section = field?.closest("details");
+      if (section) section.open = true;
+      field?.focus();
+      return;
+    }
 
     const tags = form.tags
       .split(",")
@@ -145,7 +181,7 @@ export function SongFormPage({ songs, onAdd, onUpdate }: SongFormPageProps) {
     setSaveError(null);
     try {
       if (isEditing && editingSong) {
-        await onUpdate(editingSong.id, input);
+        if (!await onUpdate(editingSong.id, input)) throw new Error("곡을 찾지 못해 저장하지 못했어요.");
         navigate(`/books/${ownerId}/songs/${editingSong.id}`, { state });
       } else {
         const created = await onAdd(input);
@@ -158,7 +194,13 @@ export function SongFormPage({ songs, onAdd, onUpdate }: SongFormPageProps) {
     }
   }
 
-  function handleCancel() {
+  async function handleCancel() {
+    if (dirty && !await confirmAsync({
+      title: "편집을 그만둘까요?",
+      message: "저장하지 않은 내용이 사라져요.",
+      confirmLabel: "변경 내용 버리기",
+      tone: "danger",
+    })) return;
     navigate(
       isEditing && editingSong
         ? `/books/${ownerId}/songs/${editingSong.id}`
@@ -168,202 +210,217 @@ export function SongFormPage({ songs, onAdd, onUpdate }: SongFormPageProps) {
   }
 
   return (
-    <div className="max-w-md lg:max-w-3xl mx-auto pb-16">
-      <div className="flex items-center justify-between px-4 lg:px-8 pt-5 pb-2">
-        <button
-          onClick={handleCancel}
-          className="flex items-center gap-1 px-3 min-h-[40px] -ml-3 rounded-lg text-[14px] text-white/70 hover:text-white"
-          aria-label="취소"
-        >
-          <X className="h-4 w-4" /> 취소
-        </button>
-        <span className="text-sm text-white/70 font-medium">
-          {isEditing ? "노래 수정" : "노래 추가"}
-        </span>
-        <button
-          onClick={handleSave}
-          disabled={saving}
-          className="flex items-center gap-1.5 px-4 min-h-[40px] -mr-1 rounded-full text-[14px] font-semibold bg-amber-400 text-[#14161F] disabled:opacity-50 hover:brightness-110"
-          aria-label="저장"
-        >
-          <Check className="h-4 w-4" /> {saving ? "저장 중..." : "저장"}
-        </button>
-      </div>
-
-      {saveError && (
-        <p className="px-5 text-[13px] text-red-400 mt-1">{saveError}</p>
-      )}
-
-      <div className="px-5 lg:px-8 pt-3 flex flex-col gap-4">
-        <div className="lg:grid lg:grid-cols-2 lg:gap-3 lg:space-y-0 space-y-4">
-          <div>
-            <label className={labelCls}>제목 *</label>
-            <input aria-label="제목"
-              className={inputCls}
-              value={form.title}
-              onChange={(e) => setField("title", e.target.value)}
-            />
-            {errors.title && (
-              <p className="text-xs text-red-400 mt-1">{errors.title}</p>
-            )}
-          </div>
-          <div>
-            <label className={labelCls}>가수 *</label>
-            <input aria-label="가수"
-              className={inputCls}
-              value={form.artist}
-              onChange={(e) => setField("artist", e.target.value)}
-            />
-            {errors.artist && (
-              <p className="text-xs text-red-400 mt-1">{errors.artist}</p>
-            )}
-          </div>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className={labelCls}>작곡가</label>
-            <input aria-label="작곡가"
-              className={inputCls}
-              value={form.composer}
-              onChange={(e) => setField("composer", e.target.value)}
-            />
-          </div>
-          <div>
-            <label className={labelCls}>작사가</label>
-            <input aria-label="작사가"
-              className={inputCls}
-              value={form.lyricist}
-              onChange={(e) => setField("lyricist", e.target.value)}
-            />
-          </div>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className={labelCls}>장르</label>
-            <input aria-label="장르"
-              className={inputCls}
-              value={form.genre}
-              onChange={(e) => setField("genre", e.target.value)}
-            />
-          </div>
-          <div>
-            <label className={labelCls}>키</label>
-            <input aria-label="키"
-              className={inputCls}
-              value={form.key}
-              onChange={(e) => setField("key", e.target.value)}
-            />
-          </div>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className={labelCls}>BPM</label>
-            <input aria-label="BPM"
-              className={inputCls}
-              inputMode="numeric"
-              value={form.bpm}
-              onChange={(e) => setField("bpm", e.target.value)}
-            />
-            {errors.bpm && (
-              <p className="text-xs text-red-400 mt-1">{errors.bpm}</p>
-            )}
-          </div>
-          <div>
-            <label className={labelCls}>난이도 (1~5)</label>
-            <input aria-label="난이도 (1~5)"
-              className={inputCls}
-              inputMode="numeric"
-              value={form.difficulty}
-              onChange={(e) => setField("difficulty", e.target.value)}
-            />
-            {errors.difficulty && (
-              <p className="text-xs text-red-400 mt-1">{errors.difficulty}</p>
-            )}
-          </div>
-        </div>
-        <div>
-          <label className={labelCls}>태그 (쉼표로 구분)</label>
-          <input aria-label="태그 (쉼표로 구분)"
-            className={inputCls}
-            value={form.tags}
-            onChange={(e) => setField("tags", e.target.value)}
-            placeholder="발라드, 연습곡"
-          />
-        </div>
-
-        <div>
-          <label className={labelCls}>제목 별칭 (다른 언어/표기, 쉼표로 구분)</label>
-          <input aria-label="제목 별칭"
-            className={inputCls}
-            value={form.titleAliases}
-            onChange={(e) => setField("titleAliases", e.target.value)}
-            placeholder="Dear Name, 愛称"
-          />
-        </div>
-        <div>
-          <label className={labelCls}>가수 별칭 (쉼표로 구분)</label>
-          <input aria-label="가수 별칭"
-            className={inputCls}
-            value={form.artistAliases}
-            onChange={(e) => setField("artistAliases", e.target.value)}
-            placeholder="IU, 이지은"
-          />
-        </div>
-
-        <div>
-          <label className={labelCls}>YouTube 영상 (MR)</label>
-          {!showYouTubeSearch && form.youtubeVideoId ? (
-            <div className="rounded-lg bg-white/[0.04] border border-white/[0.06] px-3 py-2.5 flex items-center justify-between">
-              <span className="text-[13px] text-white/70">
-                현재 지정 영상: {form.youtubeVideoId}
-              </span>
-              <button
-                type="button"
-                onClick={() => setShowYouTubeSearch(true)}
-                className="text-[12px] text-amber-300 shrink-0 ml-3"
-              >
-                영상 변경
-              </button>
+    <div className="song-editor">
+      <header>
+        <h1>{isEditing ? "노래 수정" : "노래 추가"}</h1>
+        <button disabled={saving} onClick={handleCancel} aria-label="취소"><X size={16}/>취소</button>
+        <button disabled={saving} onClick={handleSave} aria-label="저장"><Check size={18}/>{saving ? "저장 중…" : "저장"}</button>
+        {saveError && <p role="alert" className="basis-full text-red-300">{saveError}</p>}
+      </header>
+      <div className="editor-layout">
+        <fieldset disabled={saving} className="min-w-0 space-y-4">
+          <section>
+            <h2><Disc3/>곡 정보</h2>
+            <p className="editor-hint">제목과 가수만 입력해도 저장할 수 있어요.</p>
+            <div className="lg:grid lg:grid-cols-2 lg:gap-3 lg:space-y-0 space-y-4">
+              <div>
+                <label htmlFor="editor-title" className={labelCls}>제목 *</label>
+                <input aria-label="제목" required placeholder="노래 제목"
+                  className={inputCls}
+                  id="editor-title" aria-invalid={!!errors.title} aria-describedby={errors.title ? "error-title" : undefined}
+                  value={form.title}
+                  onChange={(e) => setField("title", e.target.value)}
+                />
+                {errors.title && (
+                  <p id="error-title" role="alert" className="text-sm text-red-300 mt-1">{errors.title}</p>
+                )}
+              </div>
+              <div>
+                <label htmlFor="editor-artist" className={labelCls}>가수 *</label>
+                <input aria-label="가수" required placeholder="가수 이름"
+                  className={inputCls}
+                  id="editor-artist" aria-invalid={!!errors.artist} aria-describedby={errors.artist ? "error-artist" : undefined}
+                  value={form.artist}
+                  onChange={(e) => setField("artist", e.target.value)}
+                />
+                {errors.artist && (
+                  <p id="error-artist" role="alert" className="text-sm text-red-300 mt-1">{errors.artist}</p>
+                )}
+              </div>
             </div>
-          ) : (
-            <YouTubeSearchPicker
-              initialQuery={`${form.title} ${form.artist}`.trim()}
-              currentVideoId={form.youtubeVideoId || undefined}
-              onSelect={(videoId) => {
-                setField("youtubeVideoId", videoId);
-                setShowYouTubeSearch(false);
-              }}
-            />
-          )}
-        </div>
+          </section>
+          <section>
+            <h2><Headphones/>YouTube 반주 <small>선택</small></h2>
+            <div>
+              {!showYouTubeSearch && form.youtubeVideoId ? (
+                <div className="rounded-lg bg-white/[0.04] border border-white/[0.06] px-3 py-2.5 flex items-center justify-between">
+                  <span className="text-[13px] text-white/70">
+                    현재 지정 영상: {form.youtubeVideoId}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowYouTubeSearch(true)}
+                    className="text-[12px] text-amber-300 shrink-0 ml-3"
+                  >
+                    영상 변경
+                  </button>
+                </div>
+              ) : (
+                <YouTubeSearchPicker
+                  initialQuery={`${form.title} ${form.artist}`.trim()}
+                  currentVideoId={form.youtubeVideoId || undefined}
+                  onSelect={(videoId) => {
+                    setField("youtubeVideoId", videoId);
+                    setShowYouTubeSearch(false);
+                  }}
+                />
+              )}
+            </div>
 
-        <div className="lg:grid lg:grid-cols-2 lg:gap-3 space-y-4 lg:space-y-0">
-          <div>
-            <label className={labelCls}>메모</label>
-            <textarea aria-label="메모"
-              className={inputCls + " min-h-[70px]"}
-              value={form.memo}
-              onChange={(e) => setField("memo", e.target.value)}
-            />
+          </section>
+          <section>
+            <h2><AudioLines/>가사 <small>선택</small></h2>
+            <p className="editor-hint">한 줄씩 붙여 넣으세요. 싱크가 있는 가사도 그대로 사용할 수 있어요.</p>
+            <div>
+              <textarea aria-label="가사" placeholder="가사를 입력하거나 붙여 넣으세요"
+                className={inputCls + " min-h-[160px] lg:min-h-[280px]"}
+                value={form.lyrics}
+                onChange={(e) => setField("lyrics", e.target.value)}
+              />
+              <TranslationEditor raw={form.lyrics} onChange={(value) => setField("lyrics", value)} />
+            </div>
+          </section>
+          <details className="editor-more">
+            <summary><SlidersHorizontal/>상세 정보 <ChevronDown/></summary>
+            <p className="editor-hint">작곡·작사, 장르, 키, BPM, 난이도, 태그, 별칭, 메모, 코드</p>
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="editor-composer" className={labelCls}>작곡가</label>
+                  <input id="editor-composer" aria-label="작곡가"
+                    className={inputCls}
+                    value={form.composer}
+                    onChange={(e) => setField("composer", e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="editor-lyricist" className={labelCls}>작사가</label>
+                  <input id="editor-lyricist" aria-label="작사가"
+                    className={inputCls}
+                    value={form.lyricist}
+                    onChange={(e) => setField("lyricist", e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="editor-genre" className={labelCls}>장르</label>
+                  <input id="editor-genre" aria-label="장르"
+                    className={inputCls}
+                    value={form.genre}
+                    onChange={(e) => setField("genre", e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="editor-key" className={labelCls}>키</label>
+                  <input id="editor-key" aria-label="키"
+                    className={inputCls}
+                    value={form.key}
+                    onChange={(e) => setField("key", e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="editor-bpm" className={labelCls}>BPM</label>
+                  <input aria-label="BPM"
+                    className={inputCls}
+                    inputMode="numeric"
+                    id="editor-bpm" aria-invalid={!!errors.bpm} aria-describedby={errors.bpm ? "error-bpm" : undefined}
+                    value={form.bpm}
+                    onChange={(e) => setField("bpm", e.target.value)}
+                  />
+                  {errors.bpm && (
+                    <p id="error-bpm" role="alert" className="text-sm text-red-300 mt-1">{errors.bpm}</p>
+                  )}
+                </div>
+                <div>
+                  <label htmlFor="editor-difficulty" className={labelCls}>난이도 (1~5)</label>
+                  <input aria-label="난이도 (1~5)"
+                    className={inputCls}
+                    inputMode="numeric"
+                    id="editor-difficulty" aria-invalid={!!errors.difficulty} aria-describedby={errors.difficulty ? "error-difficulty" : undefined}
+                    value={form.difficulty}
+                    onChange={(e) => setField("difficulty", e.target.value)}
+                  />
+                  {errors.difficulty && (
+                    <p id="error-difficulty" role="alert" className="text-sm text-red-300 mt-1">{errors.difficulty}</p>
+                  )}
+                </div>
+              </div>
+              <div>
+                <label htmlFor="editor-tags" className={labelCls}>태그 (쉼표로 구분)</label>
+                <input id="editor-tags" aria-label="태그 (쉼표로 구분)"
+                  className={inputCls}
+                  value={form.tags}
+                  onChange={(e) => setField("tags", e.target.value)}
+                  placeholder="발라드, 연습곡"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="editor-titleAliases" className={labelCls}>제목 별칭 (다른 언어/표기, 쉼표로 구분)</label>
+                <input id="editor-titleAliases" aria-label="제목 별칭"
+                  className={inputCls}
+                  value={form.titleAliases}
+                  onChange={(e) => setField("titleAliases", e.target.value)}
+                  placeholder="Dear Name, 愛称"
+                />
+              </div>
+              <div>
+                <label htmlFor="editor-artistAliases" className={labelCls}>가수 별칭 (쉼표로 구분)</label>
+                <input id="editor-artistAliases" aria-label="가수 별칭"
+                  className={inputCls}
+                  value={form.artistAliases}
+                  onChange={(e) => setField("artistAliases", e.target.value)}
+                  placeholder="IU, 이지은"
+                />
+              </div>
+
+              <div className="lg:grid lg:grid-cols-2 lg:gap-3 space-y-4 lg:space-y-0">
+                <div>
+                  <label htmlFor="editor-memo" className={labelCls}>메모</label>
+                  <textarea id="editor-memo" aria-label="메모"
+                    className={inputCls + " min-h-[70px]"}
+                    value={form.memo}
+                    onChange={(e) => setField("memo", e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="editor-chords" className={labelCls}>코드</label>
+                  <textarea id="editor-chords" aria-label="코드"
+                    className={inputCls + " min-h-[70px] lg:min-h-[80px] font-mono"}
+                    value={form.chords}
+                    onChange={(e) => setField("chords", e.target.value)}
+                  />
+                </div>
+              </div>
+            </div>
+          </details>
+        </fieldset>
+        <aside aria-label="곡 미리보기" style={previewStyle}>
+          <div className="editor-caption"><Disc3 size={17}/>실시간 미리보기</div>
+          <h2>{form.title.trim() || "노래 제목"}</h2>
+          <p>{form.artist.trim() || "가수 이름"}</p>
+          <div className="editor-chips">
+            <span>{form.youtubeVideoId ? "MR 지정됨" : "MR 없음"}</span>
+            {form.key.trim() && <span>Key {form.key}</span>}
+            {form.bpm && !validate(form).bpm && <span>{form.bpm} BPM</span>}
+            {form.tags.split(",").map(t => t.trim()).filter(Boolean).map((t,i) => <span key={i}>#{t}</span>)}
           </div>
-          <div>
-            <label className={labelCls}>코드</label>
-            <textarea aria-label="코드"
-              className={inputCls + " min-h-[70px] lg:min-h-[80px] font-mono"}
-              value={form.chords}
-              onChange={(e) => setField("chords", e.target.value)}
-            />
-          </div>
-        </div>
-        <div>
-          <label className={labelCls}>가사</label>
-          <textarea aria-label="가사"
-            className={inputCls + " min-h-[160px] lg:min-h-[280px]"}
-            value={form.lyrics}
-            onChange={(e) => setField("lyrics", e.target.value)}
-          />
-          <TranslationEditor raw={form.lyrics} onChange={(value) => setField("lyrics", value)} />
-        </div>
+          {form.lyrics.trim() ? <LyricReader lyrics={normalizeLyrics(form.lyrics)}/> :
+            <div className="editor-empty"><AudioLines size={36}/>가사를 입력하면 여기에 표시돼요.</div>}
+        </aside>
       </div>
     </div>
   );
