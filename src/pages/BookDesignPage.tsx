@@ -1,3 +1,4 @@
+import { Header } from "../components/layout/Header";
 import { useNavigate, useParams } from "react-router-dom";
 import { ChevronLeft } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
@@ -220,7 +221,7 @@ export function BookDesignPage() {
           <p className="text-[11px] text-[#b7bccb] mb-2">미리보기</p>
           <PreviewContrastNotice labels={hasLowTextContrast(design.textColor, design.backgroundColor) ? ["노래책 글자"] : []} />
           <div
-            className="rounded-2xl border overflow-hidden p-4"
+            className="book-preview rounded-2xl border overflow-hidden p-4"
             style={
               {
                 ...getBookAppearance(design),
@@ -234,24 +235,25 @@ export function BookDesignPage() {
               } as React.CSSProperties
             }
           >
-            <p className="text-[15px] font-semibold font-serif">
-              {design.title || `${currentUser?.name ?? "나"}의 노래책`}
-            </p>
-            {design.description && (
-              <p className="text-[11px] mt-1 opacity-70">{design.description}</p>
-            )}
+            <Header
+              title={design.title || `${currentUser?.name ?? "나"}의 노래책`}
+              description={design.description}
+              totalCount={SAMPLE_SONGS.length}
+              favoriteCount={1}
+            />
 
             <div
               className={
                 design.songDisplay === "card"
-                  ? "grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4"
+                  ? "grid grid-cols-1 gap-3 mt-4"
                   : "flex flex-col gap-2 mt-4"
               }
             >
-              {SAMPLE_SONGS.map((song) => (
+              {SAMPLE_SONGS.map((song, index) => (
                 <SongListItem
                   key={song.id}
                   song={song}
+                  trackNumber={index + 1}
                   isFavorite={song.id === "preview-1"}
                   onClick={() => {}}
                   onPlayClick={() => {}}
@@ -262,7 +264,7 @@ export function BookDesignPage() {
 
             <button
               className="text-[12px] px-3 py-1.5 rounded-full mt-4"
-              style={{ backgroundColor: design.accentColor, color: "#14161F" }}
+              style={{ backgroundColor: design.accentColor, color: "var(--book-accent-foreground)" }}
             >
               버튼 예시
             </button>
