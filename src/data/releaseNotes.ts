@@ -1,5 +1,6 @@
 interface ReleaseNote {
   version: number;
+  date: string;
   title: string;
   changes: readonly { title: string; description: string }[];
 }
@@ -8,24 +9,26 @@ interface ReleaseNote {
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
     version: 3,
+    date: "2026-12-13",
     title: "듣고 싶은 곡을 홈에서 바로 찾아보세요",
     changes: [
       {
         title: "노래책 통합 검색",
-        description: "홈에서 제목이나 가수를 검색하면 해당 곡이 있는 노래책이 보여요. ‘신청곡 보내기’를 누르면 검색어도 그대로 이어져요.",
+        description: "홈에서 제목이나 가수로 곡을 찾아보세요. ‘신청곡 보내기’를 눌러도 검색어가 유지돼요.",
       },
       {
         title: "신청 전 대기열 확인",
-        description: "신청 화면에서 현재 곡과 재생 순서를 확인하고, 이미 신청된 곡은 숨길 수 있어요.",
+        description: "지금 부르는 곡과 다음 순서를 확인하세요. 이미 신청된 곡은 숨길 수 있어요.",
       },
       {
         title: "방송인용 신청곡 관리",
-        description: "신청곡 관리 화면에서 현재 곡과 다음 곡, 확인 대기 목록을 한눈에 볼 수 있어요.",
+        description: "‘신청곡 관리’에서 현재 곡, 다음 곡, 승인을 기다리는 신청을 한눈에 볼 수 있어요.",
       },
     ],
   },
   {
     version: 2,
+    date: "2026-12-06",
     title: "방송 중 신청곡과 공연 복구가 편해졌어요",
     changes: [
       {
@@ -44,6 +47,7 @@ export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   },
   {
     version: 1,
+    date: "2026-12-05",
     title: "방송 준비가 더 편해졌어요",
     changes: [
       {

@@ -445,7 +445,7 @@ export function HomePage({
               <Send size={15} aria-hidden /> 신청곡 보내기
             </Link>
           )}
-          <UpdateNotice className={NAV_LINK} />
+          <UpdateNotice className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-[color:var(--book-chrome-text)] hover:underline" />
           {isOwner && (
             <button
               type="button"

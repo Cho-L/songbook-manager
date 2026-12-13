@@ -179,7 +179,7 @@ export function SongbookSelectPage() {
               className="lobby-action inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
               <Play className="size-4" aria-hidden="true" /> 샘플 방송 체험
             </Link>
-            <UpdateNotice className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-medium text-[#fff8f2] hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white" />
+            <UpdateNotice className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/40 bg-[#30162b]/90 px-4 text-sm font-semibold text-white hover:bg-[#633051] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white" />
           </div>
         </section>
 

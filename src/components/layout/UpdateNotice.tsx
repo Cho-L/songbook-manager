@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef } from "react";
-import { Megaphone } from "lucide-react";
+import { ChevronDown, Megaphone, X } from "lucide-react";
 import { releaseNotes } from "../../data/releaseNotes";
+
+import "./UpdateNotice.css";
 
 const STORAGE_KEY = "songbook:read-update-version";
 const [latest, ...previous] = releaseNotes;
@@ -26,11 +28,14 @@ function markRead() {
 
 function Changes({ changes }: { changes: (typeof latest)["changes"] }) {
   return (
-    <ul className="mt-4 space-y-4">
-      {changes.map(({ title, description }) => (
+    <ul className="notice-changes">
+      {changes.map(({ title, description }, index) => (
         <li key={title}>
-          <p className="font-semibold text-[#352134]">{title}</p>
-          <p className="mt-1 text-sm leading-relaxed text-[#674b60]">{description}</p>
+          <span aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+          <div>
+            <strong>{title}</strong>
+            <p>{description}</p>
+          </div>
         </li>
       ))}
     </ul>
@@ -56,9 +61,20 @@ export function UpdateNotice({ className }: { className: string }) {
     return () => window.removeEventListener("storage", syncRead);
   }, []);
 
+  function resetHistory() {
+    const panel = dialogRef.current?.querySelector(".notice-body");
+    if (panel) {
+      panel.querySelectorAll("details").forEach((item) => { item.open = false; });
+      panel.scrollTop = 0;
+    }
+  }
+
   function open() {
     automatic.current = false;
-    if (!dialogRef.current?.open) dialogRef.current?.showModal();
+    if (!dialogRef.current?.open) {
+      dialogRef.current?.showModal();
+      resetHistory();
+    }
   }
 
   return (
@@ -74,23 +90,39 @@ export function UpdateNotice({ className }: { className: string }) {
           markRead();
           triggerRef.current?.focus({ preventScroll: true });
         }}
-        className="fixed inset-0 m-auto max-h-[85dvh] w-[calc(100%_-_2rem)] max-w-lg overflow-y-auto rounded-2xl border border-[#dfcbd7] bg-[#fff8fc] p-0 text-[#352134] shadow-xl backdrop:bg-[#241324]/60"
+        className="update-notice"
       >
-        <div className="p-5 sm:p-7">
-          <p className="text-sm font-medium text-[#73375e]">업데이트 소식</p>
-          <h2 id={headingId} className="mt-1 text-xl font-bold">{latest.title}</h2>
-          <Changes changes={latest.changes} />
-          {previous.map(({ version, title, changes }) => (
-            <details key={version} className="mt-5 border-t border-[#dfcbd7] pt-3">
-              <summary className="cursor-pointer text-sm font-medium text-[#73375e]">{title}</summary>
-              <Changes changes={changes} />
-            </details>
-          ))}
-          <form method="dialog" className="mt-6 flex justify-end">
-            <button type="submit" className="min-h-11 rounded-full bg-[#73375e] px-5 text-sm font-semibold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#73375e]">
-              닫기
-            </button>
-          </form>
+        <header>
+          <Megaphone size={20} aria-hidden="true" />
+          <h2 id={headingId}>업데이트 소식</h2>
+          <button type="button" aria-label="닫기" onClick={() => dialogRef.current?.close()}>
+            <X size={22} aria-hidden="true" />
+          </button>
+        </header>
+        <div className="notice-body" tabIndex={0} role="region" aria-label="업데이트 내역">
+          <section>
+            <div className="flex items-center gap-3">
+              <span className="notice-badge">최신</span>
+              <time dateTime={latest.date}>{latest.date.replaceAll("-", ".")}</time>
+            </div>
+            <h3>{latest.title}</h3>
+            <Changes changes={latest.changes} />
+          </section>
+          {previous.length > 0 && (
+            <section className="notice-history">
+              <h3>이전 업데이트</h3>
+              {previous.map(({ version, date, title, changes }) => (
+                <details key={version}>
+                  <summary>
+                    <time dateTime={date}>{date.replaceAll("-", ".")}</time>
+                    <span>{title}</span>
+                    <ChevronDown size={20} aria-hidden="true" />
+                  </summary>
+                  <Changes changes={changes} />
+                </details>
+              ))}
+            </section>
+          )}
         </div>
       </dialog>
     </>
