@@ -167,6 +167,7 @@ function waitForSystem<T>(socket: ChzzkProbeSocket, read: (message: Record<strin
 export async function verifyChzzkChatPermission(
   api: ReturnType<typeof createChzzkReadApi>,
   connect: (url: URL) => ChzzkProbeSocket,
+  onVerified?: (socket: ChzzkProbeSocket, channelId: string) => Promise<void>,
 ) {
   const channel = await api.authenticatedChannel();
   const socket = connect(await api.createChatSession());
@@ -186,6 +187,7 @@ export async function verifyChzzkChatPermission(
       }),
       api.subscribeChat(sessionKey),
     ]);
+    await onVerified?.(socket, channel.id);
     return { channelId: channel.id };
   } finally {
     socket.close();
