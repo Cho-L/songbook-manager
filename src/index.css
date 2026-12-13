@@ -94,3 +94,50 @@ body {
   outline: 2px solid #fbbf24;
   outline-offset: 2px;
 }
+
+/* Common search controls for the lobby, songbook and viewer queue. */
+.quick-search {
+  display: flex;
+  gap: .6rem;
+  align-items: center;
+  border: 1px solid var(--book-chrome-border);
+  border-radius: .85rem;
+  padding: 0 .7rem 0 .9rem;
+  color: var(--book-chrome-muted);
+  background: var(--book-chrome-surface);
+}
+.quick-search:focus-within {
+  outline: 2px solid var(--book-chrome-text);
+  outline-offset: 2px;
+}
+.quick-search input {
+  font-size: .9rem;
+  color: var(--book-chrome-text);
+  flex: 1;
+  min-width: 0;
+  min-height: 46px;
+  background: transparent;
+  outline: none;
+}
+.quick-search input::placeholder { color: var(--book-chrome-muted); }
+.quick-search input::-webkit-search-cancel-button { display: none; }
+.quick-search button { display: grid; place-items: center; width: 36px; height: 36px; }
+.quick-search kbd { font-size: 13px; padding: 1px 7px; border-radius: 6px; border: 1px solid var(--book-chrome-border); }
+@media (pointer: coarse) {
+  .quick-search kbd { display: none; }
+  .quick-search input { font-size: 16px; }
+}
+.book-focus :is(a, summary, .book-input):focus-visible {
+  outline: 2px solid var(--book-chrome-text, currentColor);
+  outline-offset: 3px;
+}
+
+.viewer-record, .desk-disc {
+  flex: none;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, #13131b 0 5%, var(--book-accent) 6% 31%, #171722 32% 35%, transparent 36%),
+    repeating-radial-gradient(circle, #ffffff19 0 1px, transparent 1px 3px),
+    conic-gradient(from -45deg, #14121e, #6a6373, #14121e 29% 50%, #5b5366, #14121e 80%);
+  box-shadow: 0 6px 20px #0003, 0 0 0 1px #ffffff30;
+}

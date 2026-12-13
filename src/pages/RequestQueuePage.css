@@ -39,16 +39,7 @@
     var(--desk-panel);
   border-color: var(--desk-line);
 }
-.desk-disc {
-  flex: none;
-  width: 5.5rem;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: radial-gradient(circle, #13131b 0 5%, var(--book-accent) 6% 31%, #171722 32% 35%, transparent 36%),
-    repeating-radial-gradient(circle, #ffffff19 0 1px, transparent 1px 3px),
-    conic-gradient(from -45deg, #14121e, #6a6373, #14121e 29% 50%, #5b5366, #14121e 80%);
-  box-shadow: 0 6px 20px #0003, 0 0 0 1px #ffffff30;
-}
+.desk-disc { width: 5.5rem; }
 .desk-next { border-top: 1px solid var(--desk-line); }
 .desk-column { min-width: 0; }
 .desk-column h2 { margin: .45rem 0 .9rem; }
