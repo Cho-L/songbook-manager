@@ -14,11 +14,22 @@ import { handleYoutubeSearch } from "../src/server/youtubeSearchHandler";
 import { handleSongRequests } from "../src/server/songRequestHandler";
 import { handleOverlayConfig } from "../src/server/overlayConfigHandler";
 
+export { SoopBridge } from "../src/server/soopBridge";
+import { soopCallback } from "../src/server/soopCallback";
 export { ChzzkBridge } from "../src/server/chzzkBridge";
 
 export default {
   async fetch(request, env, _ctx) {
     const url = new URL(request.url);
+
+    if (url.pathname.startsWith("/api/soop/")) {
+      if (!env.SOOP_BRIDGE || url.origin !== env.SOOP_SITE_ORIGIN) {
+        return Response.json({ error: "unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+      }
+      if (url.pathname === "/api/soop/callback" && request.method === "GET") return soopCallback();
+      const id = env.SOOP_BRIDGE.idFromName("active-soop-broadcasts");
+      return env.SOOP_BRIDGE.get(id).fetch(request);
+    }
 
     if (url.pathname.startsWith("/api/chzzk/")) {
       if (!env.CHZZK_BRIDGE || !env.CHZZK_SITE_ORIGIN || url.origin !== env.CHZZK_SITE_ORIGIN) {

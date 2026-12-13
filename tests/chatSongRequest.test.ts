@@ -25,11 +25,9 @@ test("four channels send the same command to four separate songbooks", async () 
     return catalog;
   }, async (url, init) => {
     const body = JSON.parse(String(init?.body));
-    const verified = body.p_source === "chzzk";
-    assert.equal(String(url), "https://fixture.invalid/rest/v1/rpc/" +
-      (verified ? "submit_verified_chat_song_request" : "submit_chat_song_request"));
-    assert.equal(body.p_song_updated_at, verified ? catalog[0].updatedAt : undefined);
-    assert.equal(body.p_message_time, verified ? request.messageTime : undefined);
+    assert.equal(String(url), "https://fixture.invalid/rest/v1/rpc/submit_verified_chat_song_request");
+    assert.equal(body.p_song_updated_at, catalog[0].updatedAt);
+    assert.equal(body.p_message_time, request.messageTime);
     writes.push(JSON.parse(String(init?.body)));
     return Response.json({ ok: true, id: `request-${writes.length}` });
   });

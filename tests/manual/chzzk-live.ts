@@ -36,6 +36,15 @@ export function waitForSongRequest(socket: ChzzkProbeSocket, channelId: string, 
       if (typeof event.senderChannelId !== "string" || !event.senderChannelId.trim()) return;
       const matches = findChatRequestSongs(songs, event.content);
       if (!matches) return;
+      if (typeof event.messageTime !== "number" || !Number.isSafeInteger(event.messageTime) ||
+          Math.abs(Date.now() - event.messageTime) > 300_000) {
+        finish("채팅을 수신했지만 밀리초 단위 전송 시각을 확인하지 못했어요. PC 시간과 이벤트 형식을 확인해 주세요.");
+        return;
+      }
+      if (typeof parseEvent(event.profile)?.nickname !== "string") {
+        finish("채팅을 수신했지만 신청자 닉네임을 확인하지 못했어요.");
+        return;
+      }
       if (!matches.length) {
         console.log("신청 수신 · 일치하는 곡이 없습니다. 다른 제목으로 다시 시도하세요.");
         return;
