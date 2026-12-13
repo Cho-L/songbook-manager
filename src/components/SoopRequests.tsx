@@ -38,12 +38,15 @@ export function SoopRequests({ bookId, accepting, onActive }: { onActive: (value
         </span>
       </div>
       {state.channelId && <p className="break-all">연결 채널 · {state.channelId}</p>}
-      <p>본인 방송에서 <strong>!신청 곡제목</strong>을 받으려면 이 탭을 열어 두세요.</p>
-      <p style={{ color: "var(--book-chrome-muted)" }}>이 페이지를 벗어나거나 새로고침하면 다시 연결해야 해요.{" "}
-        <a className="underline" href="/privacy/soop" target="_blank" rel="noreferrer">SOOP 개인정보 처리 안내</a>
-      </p>
+      <details className="text-xs">
+        <summary className="cursor-pointer">접수 중에는 이 탭을 열어 두세요</summary>
+        <p>본인 방송에서 <strong>!신청 곡제목</strong>을 받으려면 이 탭을 열어 두세요.</p>
+        <p style={{ color: "var(--book-chrome-muted)" }}>이 페이지를 벗어나거나 새로고침하면 다시 연결해야 해요.{" "}
+          <a className="underline" href="/privacy/soop" target="_blank" rel="noreferrer">SOOP 개인정보 처리 안내</a>
+        </p>
+      </details>
       <div aria-live="polite" className="space-y-1 empty:hidden">
-        {state.channelId && !accepting && <p>아래에서 ‘시청자 신청곡 받기’를 켜고 저장해 주세요.{state.enabled && " SOOP 접수도 다시 시작돼요."}</p>}
+        {state.channelId && !accepting && <p>접수 설정에서 ‘시청자 신청곡 받기’를 켜고 저장해 주세요.{state.enabled && " SOOP 접수도 다시 시작돼요."}</p>}
         {state.notice && <p>{state.channelId && "최근 신청 · "}{state.notice}</p>}
       </div>
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">

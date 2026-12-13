@@ -131,10 +131,13 @@ export function ChzzkRequests({ bookId, accepting, settingsDirty, soopActive }: 
       </div>
       {status?.connected && <p className="break-all">연결 채널 · <a className="underline" href={`https://chzzk.naver.com/${encodeURIComponent(status.channelId ?? "")}`}
         rel="noreferrer" target="_blank">{status.channelName || status.channelId}</a></p>}
-      <p>접수 중에 <strong>!신청 곡제목</strong>을 보내면 확인 대기에 추가돼요.</p>
-      <p style={{ color: "var(--book-chrome-muted)" }}>연결은 최대 12시간 유지돼요. 방송을 마치면 연결을 해제해 주세요.</p>
+      <details className="text-xs">
+        <summary className="cursor-pointer">신청 방법과 연결 시간</summary>
+        <p>접수 중에 <strong>!신청 곡제목</strong>을 보내면 확인 대기에 추가돼요.</p>
+        <p style={{ color: "var(--book-chrome-muted)" }}>연결은 최대 12시간 유지돼요. 방송을 마치면 연결을 해제해 주세요.</p>
+      </details>
       <div aria-live="polite" className="space-y-1 empty:hidden">
-        {status?.connected && !accepting && <p>아래에서 ‘시청자 신청곡 받기’를 켜고 저장해 주세요.{status.accepting && " 치지직 접수도 다시 시작돼요."}</p>}
+        {status?.connected && !accepting && <p>접수 설정에서 ‘시청자 신청곡 받기’를 켜고 저장해 주세요.{status.accepting && " 치지직 접수도 다시 시작돼요."}</p>}
         {status && !status.connected && settingsDirty && <p>연결하기 전에 수정한 접수 설정을 먼저 저장해 주세요.</p>}
         {status && !status.connected && soopActive && <p>SOOP 연결을 유지하려면 <a className="underline" href={`/books/${bookId}/requests`} target="_blank" rel="noreferrer">새 탭에서 치지직을 연결</a>해 주세요.</p>}
         {last && <p>최근 신청 · {chatFeedback(last)}</p>}
