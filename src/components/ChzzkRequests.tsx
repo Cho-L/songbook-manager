@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { supabase } from "../services/supabaseClient";
 import { SUBMIT_ERRORS } from "../utils/songRequest";
@@ -8,12 +8,17 @@ interface Status {
   connected: boolean;
   accepting?: boolean;
   channelId?: string;
+  channelName?: string;
+  connectionId?: string;
   last?: string;
 }
 const feedback: Record<string, string> = {
   pending: "신청 한 건이 확인 대기에 추가됐어요.",
   ambiguous: "여러 곡이 일치해요. !신청 제목 / 가수로 다시 신청해 주세요.",
   "not-found": "노래책에서 신청한 곡을 찾지 못했어요.",
+  stale_message: "접수 시작 이후에 보낸 채팅만 받을 수 있어요. 다시 신청해 주세요.",
+  song_changed: "곡 정보가 바뀌었어요. 최신 제목으로 다시 신청해 주세요.",
+  server_error: "신청 결과를 확인하지 못했어요. 확인 대기 목록을 확인해 주세요.",
   busy: "신청이 몰리고 있어요. 잠시 후 다시 시도해 주세요.",
 };
 const callbackErrors: Record<string, string> = {
@@ -22,58 +27,73 @@ const callbackErrors: Record<string, string> = {
   taken: "이미 다른 노래책에 연결된 채널이에요. 기존 연결을 먼저 해제해 주세요.",
 };
 
-export function ChzzkRequests({ bookId, accepting }: { bookId: string; accepting: boolean }) {
+export function ChzzkRequests({ bookId, accepting, settingsDirty }: { bookId: string; accepting: boolean; settingsDirty: boolean }) {
   const [params, setParams] = useSearchParams();
   const [status, setStatus] = useState<Status | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const pending = useRef<Action | null>(null);
+  const pending = useRef<{ action: Action } | null>(null);
+  const blockRedirect = useRef(settingsDirty);
+  useLayoutEffect(() => { blockRedirect.current = settingsDirty; }, [settingsDirty]);
   const connected = useRef(false);
   const [callbackError, setCallbackError] = useState(() => {
     const key = params.get("chzzk") ?? "";
     return Object.hasOwn(callbackErrors, key) ? callbackErrors[key] : "";
   });
 
-  const run = useCallback(async (action: Action) => {
+  const run = useCallback(async (action: Action, connectionId?: string) => {
     if (!supabase) return;
-    if (pending.current && (action === "status" || pending.current !== "status")) return;
-    pending.current = action;
+    if (pending.current && (action === "status" || pending.current.action !== "status")) return;
+    const request = { action };
+    pending.current = request;
     if (action !== "status") {
       setBusy(true);
       setCallbackError("");
     }
     try {
       const { data } = await supabase.auth.getSession();
-      if (data.session?.user.id !== bookId) return;
+      if (pending.current !== request) return;
+      if (data.session?.user.id !== bookId) throw new Error();
       const response = await fetch(`/api/chzzk/${action}?book=${encodeURIComponent(bookId)}`, {
-        method: "POST", headers: { Authorization: "Bearer " + data.session.access_token },
+        method: "POST", headers: { Authorization: "Bearer " + data.session.access_token,
+          ...(connectionId && { "X-Chzzk-Connection": connectionId }) },
         signal: AbortSignal.timeout(12000), redirect: "error",
       });
-      if (pending.current !== action) return;
+      if (pending.current !== request) return;
+      if (response.status === 409) {
+        setStatus(null);
+        setError("다른 화면에서 연결 상태가 변경됐어요. 다시 확인해 주세요.");
+        return;
+      }
       if (response.status === 503) {
+        setStatus(null);
         setError("서버에서 치지직 연결을 준비 중이에요.");
         return;
       }
       if (!response.ok) throw new Error();
       const result = await response.json();
-      if (pending.current !== action) return;
+      if (pending.current !== request) return;
       if (action === "start") {
         const login = new URL(result.url);
         if (login.origin !== "https://chzzk.naver.com" || login.pathname !== "/account-interlock") throw new Error();
+        if (blockRedirect.current) return;
         window.location.assign(login.href);
         return;
       }
-      if (typeof result.connected !== "boolean") throw new Error();
+      if (typeof result.connected !== "boolean" || (result.connected && !result.connectionId)) throw new Error();
       if (connected.current && !result.connected && action === "status") {
         setCallbackError("연결이 종료됐어요. 채팅 신청을 받으려면 다시 연결해 주세요.");
       }
+      if (result.connected) setCallbackError("");
       connected.current = result.connected;
       setStatus(result);
       setError("");
     } catch {
-      if (pending.current === action) setError("치지직 연결 상태를 확인하지 못했어요. 다시 확인해 주세요.");
+      if (pending.current !== request) return;
+      setStatus(null);
+      setError("치지직 연결 상태를 확인하지 못했어요. 다시 확인해 주세요.");
     } finally {
-      if (pending.current === action) pending.current = null;
+      if (pending.current === request) pending.current = null;
       if (action !== "status") setBusy(false);
     }
   }, [bookId]);
@@ -88,10 +108,16 @@ export function ChzzkRequests({ bookId, accepting }: { bookId: string; accepting
 
   useEffect(() => {
     const initial = window.setTimeout(() => void run("status"), 0);
+    const refresh = () => {
+      if (document.visibilityState === "visible") void run("status");
+    };
+    document.addEventListener("visibilitychange", refresh);
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible" && connected.current && !pending.current) void run("status");
     }, 15000);
     return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      pending.current = null;
       window.clearTimeout(initial);
       window.clearInterval(timer);
     };
@@ -111,22 +137,23 @@ export function ChzzkRequests({ bookId, accepting }: { bookId: string; accepting
         {status?.connected ? (
           <div className="flex gap-2">
             <button className={button} disabled={busy || (!accepting && !status.accepting)}
-              onClick={() => void run(status.accepting ? "disable" : "enable")}>
+              onClick={() => void run(status.accepting ? "disable" : "enable", status.connectionId)}>
               {status.accepting ? "채팅 접수 끄기" : "채팅 접수 켜기"}
             </button>
-            <button className="px-2 underline" disabled={busy} onClick={() => void run("disconnect")}>연결 해제</button>
+            <button className="px-2 underline" disabled={busy} onClick={() => void run("disconnect", status.connectionId)}>연결 해제</button>
           </div>
         ) : status && (
-          <button className={button} disabled={busy} onClick={() => void run("start")}>치지직 연결</button>
+          <button className={button} disabled={busy || settingsDirty} onClick={() => void run("start")}>치지직 연결</button>
         )}
       </div>
       <div aria-live="polite" className="mt-2">
         {status?.connected && <p>
           <a className="underline" href={`https://chzzk.naver.com/${encodeURIComponent(status.channelId ?? "")}`}
-            rel="noreferrer" target="_blank">연결된 채널</a>
+            rel="noreferrer" target="_blank">{status.channelName || status.channelId}</a>
           {" · "}{!accepting ? "전체 접수 꺼짐" : status.accepting ? "채팅 접수 중" : "채팅 접수 꺼짐"}
         </p>}
         {status?.connected && !accepting && <p>아래에서 ‘시청자 신청곡 받기’를 켜고 저장해 주세요.</p>}
+        {status && !status.connected && settingsDirty && <p>연결하기 전에 수정한 접수 설정을 먼저 저장해 주세요.</p>}
         {status && <p>연결은 최대 12시간 유지돼요. 방송을 마치면 연결을 해제해 주세요.</p>}
         {last && <p>최근 신청 · {feedback[last] ?? SUBMIT_ERRORS[last]?.message ?? "처리 결과를 확인해 주세요."}</p>}
         {callbackError && <p>{callbackError}</p>}

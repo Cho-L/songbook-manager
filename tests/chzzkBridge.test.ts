@@ -13,7 +13,7 @@ const env = {
   SUPABASE_URL: "https://db.example", SUPABASE_SERVICE_ROLE_KEY: "test-key",
 };
 
-function setup() {
+function setup(loss?: string) {
   const writes: Record<string, string>[] = [];
   const sockets = new Map<string, EventEmitter>();
   const ok = (content: object) => Response.json({ code: 200, content });
@@ -24,18 +24,20 @@ function setup() {
     switch (url.pathname) {
       case "/auth/v1/user": return Response.json({ id });
       case "/auth/v1/token": return ok({ accessToken: JSON.parse(String(init?.body)).code });
-      case "/open/v1/users/me": return ok({ channelId: id });
+      case "/open/v1/users/me": return ok({ channelId: id, channelName: "모의 채널" });
       case "/open/v1/sessions/auth": return ok({ url: "https://test.nchat.naver.com/?auth=" + id });
       case "/open/v1/sessions/events/subscribe/chat":
         sockets.get(id)?.emit("SYSTEM", { type: "subscribed", data: { eventType: "CHAT", channelId: id } });
+        if (loss === "disconnect") sockets.get(id)?.emit(loss);
+        else if (loss) sockets.get(id)?.emit("SYSTEM", JSON.stringify({ type: loss }));
         return ok({});
       case "/rest/v1/songs": {
         await catalogGate;
         const book = url.searchParams.get("owner_id")?.slice(3);
         return Response.json(url.searchParams.get("offset") === "0"
-          ? [{ owner_id: book, id: book, title: "밤편지", artist: "아이유" }] : []);
+          ? [{ owner_id: book, id: book, updated_at: "2026-12-01T00:00:00Z", title: "밤편지", artist: "아이유" }] : []);
       }
-      case "/rest/v1/rpc/submit_chat_song_request":
+      case "/rest/v1/rpc/submit_verified_chat_song_request":
         writes.push(JSON.parse(String(init?.body)));
         return Response.json({ ok: true, id: "request" });
       default: throw new Error("Unexpected endpoint");
@@ -46,11 +48,14 @@ function setup() {
     setImmediate(() => socket.emit("SYSTEM", { type: "connected", data: { sessionKey: "test" } }));
     return Object.assign(socket, { close() { socket.emit("disconnect"); } });
   });
-  const control = (book: string, action: string, user = book) => bridge.fetch(
-    new Request(`${origin}/api/chzzk/${action}?book=${book}`, {
-      method: "POST", headers: { Origin: origin, Authorization: "Bearer " + user },
-    }),
-  );
+  async function control(book: string, action: string, user = book, version?: string): Promise<Response> {
+    if (version === undefined && !["status", "start"].includes(action)) {
+      version = (await (await control(book, "status")).json()).connectionId;
+    }
+    return bridge.fetch(new Request(`${origin}/api/chzzk/${action}?book=${book}`, {
+      method: "POST", headers: { Origin: origin, Authorization: "Bearer " + user, "X-Chzzk-Connection": version ?? "" },
+    }));
+  }
   async function link(book: string, channel: string) {
     const start = await control(book, "start");
     const browser = start.headers.get("Set-Cookie")!.split(";")[0];
@@ -72,7 +77,7 @@ function setup() {
     return gate.resolve;
   } };
 }
-const chat = { channelId: "one", senderChannelId: "viewer", profile: { nickname: "시청자" }, content: "!신청 밤편" };
+const chat = { get messageTime() { return Date.now(); }, channelId: "one", senderChannelId: "viewer", profile: { nickname: "시청자" }, content: "!신청 밤편" };
 
 test("only the authenticated owner can connect, enable and receive their own channel", async (t) => {
   const { control, link, sockets, writes } = setup();
@@ -124,4 +129,37 @@ test("Worker socket upgrades using EIO3, dispatches events and releases its hear
   ws.dispatchEvent(new MessageEvent("message", { data: '42["CHAT",{"content":"!신청 밤편지"}]' }));
   socket.close();
   assert.deepEqual(events, [{ content: "!신청 밤편지" }]);
+});
+
+test("disconnect or loss of permission during subscription cannot publish a dead connection", async (t) => {
+  for (const reason of ["disconnect", "revoked", "unsubscribed"]) {
+    const { link, control } = setup(reason);
+    t.after(async () => { await control(a, "disconnect"); });
+    assert.match((await link(a, "one"))!, /chzzk=failed/);
+    assert.deepEqual(await (await control(a, "status")).json(), { connected: false });
+  }
+});
+
+test("stale controls and delayed chat cannot affect a replacement connection", async (t) => {
+  const { link, control, sockets, writes } = setup();
+  t.after(async () => { await control(a, "disconnect"); });
+  await link(a, "one");
+  const old = await (await control(a, "status")).json();
+  await control(a, "disconnect");
+  await link(a, "two");
+  for (const action of ["enable", "disable", "disconnect"]) {
+    assert.equal((await control(a, action, a, old.connectionId)).status, 409);
+    assert.equal((await control(a, action, a, "")).status, 409);
+  }
+  const current = await (await control(a, "status")).json();
+  assert.equal(current.channelName, "모의 채널");
+  assert.equal(current.accepting, false);
+  await control(a, "enable");
+  assert.equal((await control(a, "disable", a, current.connectionId)).status, 409);
+  for (const messageTime of [undefined, Date.now() - 60000]) {
+    sockets.get("two")!.emit("CHAT", { ...chat, channelId: "two", messageTime });
+  }
+  await delay(20);
+  assert.equal(writes.length, 0);
+  assert.equal((await (await control(a, "status")).json()).last, "stale_message");
 });

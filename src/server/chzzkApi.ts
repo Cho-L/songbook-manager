@@ -97,7 +97,7 @@ export function createChzzkReadApi(accessToken: string, fetchImpl: typeof fetch 
     async authenticatedChannel() {
       const result = await api(fetchImpl, "channel", "/open/v1/users/me", { token: accessToken });
       if (typeof result?.channelId !== "string" || !result.channelId.trim()) throw new ChzzkApiError("channel", 502);
-      return { id: result.channelId };
+      return { id: result.channelId, name: typeof result.channelName === "string" ? result.channelName.trim() : "" };
     },
     async createChatSession() {
       const result = await api(fetchImpl, "session", "/open/v1/sessions/auth", { token: accessToken });
@@ -172,19 +172,43 @@ export async function verifyChzzkChatPermission(
   const channel = await api.authenticatedChannel();
   const socket = connect(await api.createChatSession());
   try {
-    await subscribeVerifiedChat(api, socket, channel.id);
-    await onVerified?.(socket, channel.id);
+    await subscribeVerifiedChat(api, socket, channel.id, () => onVerified?.(socket, channel.id));
     return { channelId: channel.id };
   } finally {
     socket.close();
   }
 }
 
-export async function subscribeVerifiedChat(
+export async function subscribeVerifiedChat<T>(
   api: ReturnType<typeof createChzzkReadApi>,
   socket: ChzzkProbeSocket,
   channelId: string,
+  onReady: () => T,
 ) {
+  // SYSTEM acknowledgement can precede the HTTP response. Keep watching until handoff.
+  let lost = false;
+  const disconnect = () => { lost = true; };
+  const system = (raw: unknown) => {
+    try {
+      const event = object(typeof raw === "string" ? JSON.parse(raw) : raw);
+      if (event?.type === "revoked" || event?.type === "unsubscribed") disconnect();
+    } catch { disconnect(); }
+  };
+  socket.on("SYSTEM", system);
+  socket.on("disconnect", disconnect);
+  socket.on("connect_error", disconnect);
+  try {
+    await registerChat(api, socket, channelId);
+    if (lost) throw new ChzzkApiError("socket", 502);
+    return onReady();
+  } finally {
+    socket.removeListener("SYSTEM", system);
+    socket.removeListener("disconnect", disconnect);
+    socket.removeListener("connect_error", disconnect);
+  }
+}
+
+async function registerChat(api: ReturnType<typeof createChzzkReadApi>, socket: ChzzkProbeSocket, channelId: string) {
   const sessionKey = await waitForSystem(socket, (message) => {
     if (message.type !== "connected") return;
     const key = object(message.data)?.sessionKey;

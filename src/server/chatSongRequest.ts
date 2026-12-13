@@ -17,6 +17,7 @@ interface ChatEvent {
   senderId: string;
   nickname: string;
   message: string;
+  messageTime?: number;
 }
 
 type IntakeResult =
@@ -65,9 +66,14 @@ export function createChatSongRequestIntake(
       if (!matches.length) return { kind: "not-found" };
       if (matches.length > 1) return { kind: "ambiguous", matches: matches.length };
 
+      const verified = event.platform === "chzzk";
+      if (verified && (!Number.isSafeInteger(event.messageTime) || !matches[0].updatedAt)) {
+        return { kind: "rejected", code: "bad_request" };
+      }
       const identity = JSON.stringify(["chat", event.platform, event.channelId, event.senderId]);
       const requesterKey = await makeRequesterKey(identity, bookId, salt);
-      const result = await rpc(env, fetchImpl, "submit_chat_song_request", {
+      const result = await rpc(env, fetchImpl, verified ? "submit_verified_chat_song_request" : "submit_chat_song_request", {
+        ...(verified && { p_message_time: event.messageTime, p_song_updated_at: matches[0].updatedAt }),
         p_book_id: bookId,
         p_song_id: matches[0].id,
         p_name: name,

@@ -108,6 +108,35 @@ ok("chat RPC respects closed intake", (await tryQ("service_role", "", chatSql, c
 await db.exec(`insert into song_request_settings (book_id, accepting) values ('${B}', true)`);
 ok("chat RPC rejects a song in another book", (await tryQ("service_role", "", chatSql, [B, songs.s1, ...chatArgs.slice(2)])).rows?.[0]?.r?.code === "song_not_found");
 ok("chat RPC only accepts named chat platforms", (await tryQ("service_role", "", chatSql, [...chatArgs.slice(0, 4), "web"])).rows?.[0]?.r?.code === "bad_request");
+const guard = fs.readFileSync(R + "migrations/20261213_chat_intake_guards.sql", "utf8");
+await db.exec(guard);
+await db.exec(guard);
+const checkedSql = "select public.submit_verified_chat_song_request($1,$2,$3,$4,$5,$6,$7) r";
+const version = async () => (await db.query("select updated_at::text v from songs where id=$1", [songs.sB])).rows[0].v;
+const stamp = async () => (await db.query("select floor(extract(epoch from clock_timestamp())*1000)::text t")).rows[0].t;
+const args = [...chatArgs.slice(0, 4), "chzzk", await stamp(), await version()];
+const checked = async () => (await tryQ("service_role", "", checkedSql, args)).rows?.[0]?.r;
+for (const role of ["anon", "authenticated"]) {
+  ok("verified RPC blocks " + role, !!(await tryQ(role, B, checkedSql, args)).err);
+}
+await db.exec(`update song_request_settings set accepting=false where book_id='${B}'`);
+args[5] = await stamp();
+ok("closed intake blocks chat", (await checked())?.code === "closed");
+await db.exec(`select pg_sleep(0.01); update song_request_settings set accepting=true where book_id='${B}'`);
+ok("reopening rejects messages from the closed window", (await checked())?.code === "stale_message");
+await db.exec("select pg_sleep(0.01)");
+args[5] = await stamp();
+await db.exec(`update songs set title='새 제목' where owner_id='${B}'`);
+ok("song change after lookup prevents insertion", (await checked())?.code === "song_changed");
+args[6] = await version();
+await db.exec(`select pg_sleep(0.01); update song_request_settings set max_queue=40, accepting_since=clock_timestamp() where book_id='${B}'`);
+const guarded = await checked();
+ok("unrelated edits preserve the window for a fresh request", guarded?.ok);
+ok("verified RPC still observes cooldown", (await checked())?.code === "cooldown");
+await db.exec(fs.readFileSync(R + "migrations/20261213_chat_intake_guards_rollback.sql", "utf8"));
+const preserved = await db.query("select source, status from song_requests where id=$1", [guarded?.id]);
+ok("guard rollback preserves pending chat", preserved.rows[0]?.source === "chzzk" && preserved.rows[0]?.status === "pending");
+await db.query("delete from song_requests where id=$1", [guarded?.id]);
 const chatResult = (await tryQ("service_role", "", chatSql, chatArgs)).rows?.[0]?.r;
 const chatRow = (await db.query("select source, status, platform_user_id from song_requests where id = $1", [chatResult?.id])).rows[0];
 ok("chat request is pending with its platform and no raw viewer ID", chatResult?.ok && chatRow?.source === "soop" && chatRow.status === "pending" && chatRow.platform_user_id === null);

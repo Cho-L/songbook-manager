@@ -177,7 +177,7 @@ export function RequestQueuePage() {
         </div>
       </section>
 
-      {ownerId && <ChzzkRequests key={ownerId} bookId={ownerId} accepting={Boolean(settings?.accepting)} />}
+      {ownerId && <ChzzkRequests settingsDirty={Boolean(dirty) || busy} key={ownerId} bookId={ownerId} accepting={Boolean(settings?.accepting)} />}
 
       {error && (
         <div role="alert" className="rounded-xl border px-4 py-3 text-[13px] mb-4" style={{ ...box, color: "#f87171" }} data-testid="request-error">

@@ -14,7 +14,9 @@ interface Connection {
   channelId: string;
   socket: ChzzkProbeSocket;
   accepting: boolean;
-  generation: number;
+  connectionId: string;
+  channelName: string;
+  enabledAt: number;
   last: string;
   expires: ReturnType<typeof setTimeout>;
 }
@@ -92,18 +94,20 @@ export class ChzzkBridge {
         "Set-Cookie": `${cookie}=${browser}; HttpOnly; Secure; Path=/; SameSite=Lax; Max-Age=600`,
       });
     }
-    if (action === "disconnect") {
-      this.cancelLogin(bookId);
-      if (current) this.stop(bookId, current);
-      return json(200, { connected: false });
-    }
     if (!current) return json(action === "status" ? 200 : 409, { connected: false });
-    if (action === "enable" || action === "disable") {
+    if (action !== "status") {
+      if (request.headers.get("X-Chzzk-Connection") !== current.connectionId) return json(409, {});
+      if (action === "disconnect") {
+        this.stop(bookId, current);
+        return json(200, { connected: false });
+      }
       current.accepting = action === "enable";
-      current.generation++;
+      current.enabledAt = Date.now();
+      current.connectionId = crypto.randomUUID();
       current.last = "";
     }
-    return json(200, { connected: true, channelId: current.channelId, accepting: current.accepting, last: current.last });
+    const { channelId, channelName, connectionId, accepting, last } = current;
+    return json(200, { connected: true, channelId, channelName, connectionId, accepting, last });
   }
 
   private cancelLogin(bookId: string) {
@@ -135,13 +139,15 @@ export class ChzzkBridge {
     try {
       const api = createChzzkReadApi(await attempt.finish(url), this.request);
       const channel = await api.authenticatedChannel();
-      socket = await this.connect(await api.createChatSession(), this.request);
-      await subscribeVerifiedChat(api, socket, channel.id);
-      if (this.logins.get(state) !== login || this.connections.has(bookId)) return redirect("expired");
-      if ([...this.connections.values()].some((entry) => entry.channelId === channel.id)) return redirect("taken");
-      this.listen(bookId, channel.id, socket);
-      socket = undefined;
-      return redirect("connected");
+      const candidate = await this.connect(await api.createChatSession(), this.request);
+      socket = candidate;
+      return await subscribeVerifiedChat(api, candidate, channel.id, () => {
+        if (this.logins.get(state) !== login || this.connections.has(bookId)) return redirect("expired");
+        if ([...this.connections.values()].some((entry) => entry.channelId === channel.id)) return redirect("taken");
+        this.listen(bookId, channel.id, channel.name, candidate);
+        socket = undefined;
+        return redirect("connected");
+      });
     } catch {
       return redirect("failed");
     } finally {
@@ -158,10 +164,11 @@ export class ChzzkBridge {
     connection.socket.close();
   }
 
-  private listen(bookId: string, channelId: string, socket: ChzzkProbeSocket) {
+  private listen(bookId: string, channelId: string, channelName: string, socket: ChzzkProbeSocket) {
     const stop = () => this.stop(bookId, connection);
     const connection: Connection = {
-      channelId, socket, accepting: false, generation: 0, last: "", expires: setTimeout(stop, 12 * 3600_000),
+      channelId, channelName, socket, accepting: false, enabledAt: 0,
+      connectionId: crypto.randomUUID(), last: "", expires: setTimeout(stop, 12 * 3600_000),
     };
     this.connections.set(bookId, connection);
     socket.on("disconnect", stop);
@@ -172,14 +179,6 @@ export class ChzzkBridge {
 
     let queue = Promise.resolve();
     let backlog = 0;
-    let catalog: { songs: Song[]; until: number } | undefined;
-    const listSongs = async () => {
-      if (!catalog || Date.now() >= catalog.until) {
-        const songs = await this.readSongs(bookId);
-        catalog = { songs, until: Date.now() + 30_000 };
-      }
-      return catalog.songs;
-    };
     socket.on("CHAT", (raw) => {
       if (!connection.accepting || this.connections.get(bookId) !== connection) return;
       const event = parseEvent(raw);
@@ -193,14 +192,21 @@ export class ChzzkBridge {
         connection.last = "busy";
         return;
       }
-      const generation = connection.generation;
-      const active = () => this.connections.get(bookId) === connection && connection.accepting && connection.generation === generation;
+      if (typeof event.messageTime !== "number" || !Number.isSafeInteger(event.messageTime) ||
+          event.messageTime < connection.enabledAt) {
+        connection.last = "stale_message";
+        return;
+      }
+      const messageTime = Math.min(event.messageTime, Date.now());
+      const { connectionId } = connection;
+      const active = () => this.connections.get(bookId) === connection && connection.accepting && connection.connectionId === connectionId;
       backlog++;
       queue = queue.then(async () => {
         if (!active()) return;
-        const submit = createChatSongRequestIntake([{ platform: "chzzk", channelId, bookId }], this.env, listSongs,
+        const submit = createChatSongRequestIntake([{ platform: "chzzk", channelId, bookId }], this.env,
+          () => this.readSongs(bookId),
           (input, init) => active() ? this.request(input, init) : Promise.reject(new Error("Stopped")));
-        const result = await submit({ platform: "chzzk", channelId, senderId, nickname, message });
+        const result = await submit({ platform: "chzzk", channelId, senderId, nickname, message, messageTime });
         if (active()) connection.last = result.kind === "rejected" ? result.code : result.kind;
       }).catch(() => {
         if (active()) connection.last = "server_error";
@@ -212,7 +218,7 @@ export class ChzzkBridge {
     const key = this.env.SUPABASE_SERVICE_ROLE_KEY!;
     const url = new URL("/rest/v1/songs", this.env.SUPABASE_URL);
     url.searchParams.set("owner_id", "eq." + bookId);
-    url.searchParams.set("select", "id,owner_id,title,artist,title_aliases,artist_aliases");
+    url.searchParams.set("select", "id,owner_id,updated_at,title,artist,title_aliases,artist_aliases");
     url.searchParams.set("order", "id.asc");
     url.searchParams.set("limit", "500");
     const songs: Song[] = [];
@@ -225,7 +231,7 @@ export class ChzzkBridge {
       if (response.status === 400 && url.searchParams.get("select")?.includes("title_aliases")) {
         const failure = await response.json().catch(() => null);
         if (failure?.code === "42703" && /title_aliases|artist_aliases/.test(failure.message)) {
-          url.searchParams.set("select", "id,owner_id,title,artist");
+          url.searchParams.set("select", "id,owner_id,updated_at,title,artist");
           continue;
         }
       }
@@ -238,7 +244,7 @@ export class ChzzkBridge {
         songs.push({
           id: row.id, ownerId: bookId, title: row.title, artist: row.artist,
           titleAliases: row.title_aliases ?? [], artistAliases: row.artist_aliases ?? [],
-          tags: [], favorite: false, createdAt: "", updatedAt: "",
+          tags: [], favorite: false, createdAt: "", updatedAt: row.updated_at,
         });
       }
     }
