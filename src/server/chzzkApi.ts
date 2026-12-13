@@ -172,24 +172,32 @@ export async function verifyChzzkChatPermission(
   const channel = await api.authenticatedChannel();
   const socket = connect(await api.createChatSession());
   try {
-    const sessionKey = await waitForSystem(socket, (message) => {
-      if (message.type !== "connected") return;
-      const key = object(message.data)?.sessionKey;
-      if (typeof key !== "string" || !key.trim()) throw new ChzzkApiError("session", 502);
-      return key;
-    });
-    await Promise.all([
-      waitForSystem(socket, (message) => {
-        const data = object(message.data);
-        if (message.type !== "subscribed" || data?.eventType !== "CHAT") return;
-        if (data.channelId !== channel.id) throw new ChzzkApiError("chat", 403);
-        return true;
-      }),
-      api.subscribeChat(sessionKey),
-    ]);
+    await subscribeVerifiedChat(api, socket, channel.id);
     await onVerified?.(socket, channel.id);
     return { channelId: channel.id };
   } finally {
     socket.close();
   }
+}
+
+export async function subscribeVerifiedChat(
+  api: ReturnType<typeof createChzzkReadApi>,
+  socket: ChzzkProbeSocket,
+  channelId: string,
+) {
+  const sessionKey = await waitForSystem(socket, (message) => {
+    if (message.type !== "connected") return;
+    const key = object(message.data)?.sessionKey;
+    if (typeof key !== "string" || !key.trim()) throw new ChzzkApiError("session", 502);
+    return key;
+  });
+  await Promise.all([
+    waitForSystem(socket, (message) => {
+      const data = object(message.data);
+      if (message.type !== "subscribed" || data?.eventType !== "CHAT") return;
+      if (data.channelId !== channelId) throw new ChzzkApiError("chat", 403);
+      return true;
+    }),
+    api.subscribeChat(sessionKey),
+  ]);
 }
