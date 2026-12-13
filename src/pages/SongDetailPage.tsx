@@ -8,7 +8,7 @@ import { ChevronLeft, Mic, Pencil, Trash2, ListPlus, Send } from "lucide-react";
 import type { Song, SongFormInput } from "../types/song";
 import { songToInput } from "../utils/songInput";
 import { FavoriteButton } from "../components/song/FavoriteButton";
-import { LinkifiedText } from "../components/song/LinkifiedText";
+import { LyricReader } from "../components/song/LyricReader";
 import { useAuth } from "../hooks/useAuth";
 import { useFavorites } from "../hooks/useFavorites";
 import { usePlaylists } from "../hooks/usePlaylists";
@@ -49,18 +49,19 @@ export function SongDetailPage({ songs, onRemove, onUpdate }: SongDetailPageProp
   const { playlists } = usePlaylists(isOwner ? ownerId : undefined);
   const { design } = useBookDesign(ownerId);
   const bookStyle = {
+    "--detail-pron": hasLowTextContrast(design.accentColor, design.backgroundColor) ? "var(--book-chrome-text)" : design.accentColor,
     "--book-accent": design.accentColor,
     "--book-background": design.backgroundColor,
     "--book-surface": design.surfaceColor,
     "--book-text": design.textColor,
     ...getChromeCssVars(design.backgroundColor),
     ...getBookAppearance(design),
-    color: design.textColor,
+    color: hasLowTextContrast(design.textColor, design.backgroundColor) ? "var(--book-chrome-text)" : design.textColor,
   } as React.CSSProperties;
 
   if (!song) {
     return (
-      <div className="book-focus max-w-md lg:max-w-5xl mx-auto px-5 lg:px-8 pt-10 pb-10 min-h-screen text-center" style={bookStyle}>
+      <div className="book-focus px-5 lg:px-8 pt-10 pb-10 min-h-screen text-center" style={bookStyle}>
         <p style={{ color: "var(--book-chrome-muted, rgba(255,255,255,0.5))" }}>
           곡을 찾을 수 없어요.
         </p>
@@ -111,8 +112,8 @@ export function SongDetailPage({ songs, onRemove, onUpdate }: SongDetailPageProp
   }
 
   return (
-    <div className="book-focus max-w-md lg:max-w-5xl mx-auto pb-16 min-h-screen" style={bookStyle}>
-      <div className="flex items-center justify-between px-4 lg:px-8 pt-5 pb-2">
+    <div className="book-focus pb-16 min-h-screen" style={bookStyle}>
+      <div className="flex items-center justify-between max-w-6xl mx-auto px-4 lg:px-8 pt-5 pb-2">
         <button
           onClick={() => navigate(backToList, { replace: true })}
           className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-2 text-sm font-medium"
@@ -152,8 +153,8 @@ export function SongDetailPage({ songs, onRemove, onUpdate }: SongDetailPageProp
         </div>
       </div>
 
-      <div className="px-5 lg:px-8 pt-2 lg:grid lg:grid-cols-[minmax(0,350px)_minmax(0,1fr)] lg:gap-8 lg:items-start">
-        <div className="min-w-0 rounded-2xl border p-5 sm:p-6"
+      <div className="max-w-6xl mx-auto px-5 lg:px-8 pt-2 lg:grid lg:grid-cols-[minmax(0,390px)_minmax(0,1fr)] lg:gap-8 lg:items-start">
+        <div className="min-w-0 rounded-2xl border p-5 sm:p-6 [overflow-wrap:anywhere]"
           style={{ backgroundColor: "var(--book-chrome-surface)", borderColor: "var(--book-chrome-border)" }}>
           <h1 className="text-2xl font-semibold font-serif leading-tight [overflow-wrap:anywhere] lg:text-3xl">{song.title}</h1>
           <p className="mt-1 break-words text-sm">{song.artist}</p>
@@ -300,29 +301,9 @@ export function SongDetailPage({ songs, onRemove, onUpdate }: SongDetailPageProp
             </div>
           )}
 
-          {song.lyrics && (
-            <div className="mt-5">
-              <h2 className="mb-3 text-base font-semibold">가사</h2>
-              <div
-                className="text-[14.5px] leading-[1.9]"
-                style={{ color: "var(--book-text, #ffffff)", opacity: 0.85 }}
-              >
-                {song.lyrics.split(/\r?\n/).map((line, i) =>
-                  line === "" ? (
-                    <div key={i} className="h-4" aria-hidden="true" />
-                  ) : /^\{(발음|번역)\}/.test(line) ? (
-                    <p key={i} className="break-words text-[13px] opacity-60 -mt-1.5" data-testid="detail-pron">
-                      {line.replace(/^\{(발음|번역)\}[ \t]?/, "")}
-                    </p>
-                  ) : (
-                    <p key={i} className="break-words">
-                      <LinkifiedText text={line} />
-                    </p>
-                  )
-                )}
-              </div>
-            </div>
-          )}
+          <div className="not-first:mt-5">
+            <LyricReader key={song.id} lyrics={song.lyrics} />
+          </div>
         </div>
       </div>
     </div>
