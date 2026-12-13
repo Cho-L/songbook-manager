@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { notify } from "../components/ui/feedback";
 import { bookListTarget } from "../utils/bookListNavigation";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -6,7 +6,6 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Music2,
   Minus,
   Plus,
   Eye,
@@ -32,10 +31,10 @@ import { useFavorites } from "../hooks/useFavorites";
 import { usePlaylistSongIds } from "../hooks/usePlaylists";
 import { useWakeLock } from "../hooks/useWakeLock";
 import { usePreferences } from "../hooks/usePreferences";
-import { getChromeTones, isLightBackground } from "../utils/color";
+import { getChromeCssVars, getChromeTones, isLightBackground, hasLowTextContrast } from "../utils/color";
 import { RehearsalFollowUpEditor } from "../components/song/RehearsalFollowUpEditor";
 import { FavoriteButton } from "../components/song/FavoriteButton";
-import { LinkifiedText } from "../components/song/LinkifiedText";
+import { StageLyrics, Transport } from "../components/song/Performance";
 import { useLivePublisher } from "../hooks/useLivePublisher";
 import { useRequesterName } from "../hooks/useRequesterName";
 import { useAccountLiveKey } from "../hooks/useAccountLiveKey";
@@ -54,7 +53,7 @@ interface SongModePageProps {
 
 // index 0~3 = sm/md/lg/xl, Settings 페이지의 FontSize와 순서를 맞춘다.
 const FONT_SIZE_ORDER = ["sm", "md", "lg", "xl"] as const;
-const LYRICS_SCALE_CLASS = ["text-base", "text-lg", "text-xl", "text-2xl"];
+const LYRICS_SCALE_CLASS = ["text-base lg:text-lg", "text-lg lg:text-2xl", "text-xl lg:text-3xl", "text-2xl lg:text-4xl"];
 const CHORDS_SCALE_CLASS = ["text-sm", "text-base", "text-lg", "text-xl"];
 // 코드는 정렬이 중요해서 폰트 설정과 무관하게 항상 고정폭(font-mono)을 쓴다.
 // 가사만 사용자가 고른 폰트를 반영한다.
@@ -106,25 +105,6 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
   const [transposeSteps, setTransposeSteps] = useState(0);
 
   const lyricLines = useMemo(() => parseLyrics(song?.lyrics), [song?.lyrics]);
-  // 표시 방식: 원문만 / 원문 + 한글 발음 (이 브라우저에 기억). 발음이 없는 곡에서는 버튼도 나타나지 않는다.
-  const hasPron = lyricLines.some((l) => l.pron);
-  const [showPron, setShowPron] = useState(() => {
-    try {
-      return localStorage.getItem("songbook:show-pron") !== "0";
-    } catch {
-      return true;
-    }
-  });
-  function togglePron() {
-    setShowPron((v) => {
-      try {
-        localStorage.setItem("songbook:show-pron", v ? "0" : "1");
-      } catch {
-        // 저장소를 못 써도 이번 화면에서는 바뀐다
-      }
-      return !v;
-    });
-  }
   const isSynced = hasTimestamps(lyricLines) && Boolean(song?.youtubeVideoId);
   const isInPlaylist = Boolean(playlistId) && playlistSongIds.length > 0;
 
@@ -165,12 +145,13 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
   const playerContainerId = song ? `songmode-yt-player-${song.id}` : "songmode-yt-player";
   // 영상이 있는 곡은 항상 IFrame Player API를 쓴다 — 재생 가능 여부(onError)를
   // 감지하려면 정적 iframe이 아니라 이 방식이어야 한다. 가사 싱크/연속재생 여부와 무관.
-  const { currentTime, duration, playbackError, phase, seekCount, getNow, getRate } = useYouTubePlayer(
+  const player = useYouTubePlayer(
     playerContainerId,
     song?.youtubeVideoId,
     Boolean(song?.youtubeVideoId),
     goToNextInPlaylist
   );
+  const { currentTime, duration, playbackError, phase, seekCount, getNow, getRate } = player;
   // 곡별 가사 싱크 보정(이 브라우저에 저장). 자동 찾은 가사는 기존 "싱크 보정(warp)"이 이미 시간표에 반영돼 있으니 중복 적용하지 않는다.
   const lyricOffset = useLyricOffset(song?.id);
   const offsetSec = auto.applied ? 0 : lyricOffset.offset;
@@ -239,13 +220,6 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
     setAnchorMode(false);
   };
 
-  const lineRefs = useRef<Array<HTMLParagraphElement | null>>([]);
-  // 노래방 표시: 바로 다음에 부를 줄(빈 줄 건너뜀) / 밝은 배경에서는 더 진한 강조색
-  const nextLineIndex = useMemo(() => {
-    if (!isSynced) return -1;
-    for (let i = currentLineIndex + 1; i < lyricLines.length; i++) if (lyricLines[i].text.trim()) return i;
-    return -1;
-  }, [isSynced, currentLineIndex, lyricLines]);
   const lightBg = isLightBackground(preferences.backgroundColor);
 
   // 플로팅 플레이어: 원래 영상 자리(slot)가 화면에서 벗어나면, 같은 플레이어 요소를 CSS로 화면 구석에 띄운다.
@@ -263,14 +237,6 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
   }, [slotEl]);
   const floating = Boolean(slotEl) && !slotVisible;
   const float = useFloatingPlayerLayout(floating);
-
-  useEffect(() => {
-    if (!isSynced || currentLineIndex < 0) return;
-    lineRefs.current[currentLineIndex]?.scrollIntoView({
-      behavior: "smooth",
-      block: "center",
-    });
-  }, [isSynced, currentLineIndex]);
 
   // 임베드 재생이 불가능한 영상이면 검은 화면/먹통 상태로 SongMode에 머물지 않는다.
   // 현재 탭은 Songbook Manager에 남기고, YouTube 원본은 새 탭에서 연다.
@@ -321,10 +287,17 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
 
   return (
     <div
-      className="book-focus min-h-screen overflow-x-hidden"
-      style={{ backgroundColor: preferences.backgroundColor }}
+      className="performance solo-stage book-focus min-h-screen"
+      style={{
+        ...getChromeCssVars(preferences.backgroundColor),
+        "--book-background": preferences.backgroundColor,
+        "--stage-accent-ink": "var(--book-accent)",
+        "--book-accent": lightBg ? "#9e4608" : "#ffc45c",
+        "--book-accent-foreground": lightBg ? "#fff" : "#15111a",
+        backgroundColor: preferences.backgroundColor,
+      } as React.CSSProperties}
     >
-      <div className="flex items-center justify-between px-5 pt-6 pb-2 gap-3">
+      <div className="stage-nav">
         <button
           onClick={() =>
             navigate(
@@ -336,11 +309,11 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
               { state }
             )
           }
-          className={`p-2 -ml-2 shrink-0 ${tones.base}`}
+          className={`flex items-center text-sm gap-1 shrink-0 ${tones.base}`}
           aria-label="뒤로가기"
           title="돌아가기"
         >
-          <ChevronLeft className="h-6 w-6" />
+          <ChevronLeft size={18} /> 돌아가기
         </button>
         <span className={`text-[13px] shrink-0 ${tones.muted}`}>
           {song.key ? `Key ${song.key}` : ""}
@@ -349,7 +322,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
         </span>
       </div>
 
-      <header className="mx-auto w-full max-w-3xl px-6 pb-3">
+      <header className="stage-heading">
         {rehearsal && <p className={`mb-2 text-sm font-medium ${tones.strong}`}>리허설 · OBS 송출 꺼짐</p>}
         <div className="flex items-start justify-between gap-3 mb-1">
           <h1 className={`text-[26px] font-semibold font-serif min-w-0 [overflow-wrap:anywhere] ${tones.strong}`}>
@@ -377,7 +350,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
         )}
       </header>
 
-      <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center gap-2 px-6 pb-3">
+      <div className="stage-options flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={() => setShowPlaybackSettings((open) => !open)}
@@ -389,19 +362,6 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
           가사·재생 설정
           <ChevronDown className={`size-3.5 ${showPlaybackSettings ? "rotate-180" : ""}`} aria-hidden="true" />
         </button>
-        {hasPron && (
-          <button
-            type="button"
-            onClick={togglePron}
-            aria-pressed={showPron}
-            data-testid="pron-toggle"
-            title={showPron ? "원문만 보기" : "원문 + 한글 발음 보기"}
-            className={`text-[12px] px-3 py-1.5 rounded-full border ${showPron ? `${tones.chipBg} ${tones.chipBorder} ${tones.base}` : `${tones.muted} border-transparent`}`}
-          >
-            발음
-          </button>
-        )}
-
         {song.chords && (
           <button
             type="button"
@@ -609,7 +569,9 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
 
       </div>
 
-      <div className="px-6 pt-1 pb-24 max-w-3xl mx-auto w-full">
+      <div className={`stage-grid ${!song.youtubeVideoId && !song.chords ? "no-media" : ""}`}>
+        <div className="stage-rail">
+          <div className="stage-media">
         {song.youtubeVideoId ? (
           playbackError ? (
             <div
@@ -678,7 +640,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
                 )}
                 {/* IFrame Player API가 안쪽 div를 실제 iframe으로 교체한다 (재생시간/종료/오류 추적용).
                     React가 관리하는 wrapper로 한 겹 감싸서, 위 헤더가 생기고 사라질 때 YT가 바꿔치기한 노드를 기준으로 삽입하지 않게 한다. */}
-                <div className={floating ? "w-full" : "w-full h-full"} style={floating ? { height: videoHeight(float.layout.w) } : undefined}>
+                <div key={playerContainerId} className={floating ? "w-full" : "w-full h-full"} style={floating ? { height: videoHeight(float.layout.w) } : undefined}>
                   <div id={playerContainerId} className="w-full h-full" />
                 </div>
                 {floating && (
@@ -700,7 +662,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
           )
         ) : (
           <div
-            className={`w-full max-w-2xl mx-auto rounded-lg mb-6 border flex items-center justify-center py-4 lg:aspect-video ${tones.panelBg} ${tones.panelBorder}`}
+            className={`w-full max-w-2xl mx-auto rounded-lg mb-6 border flex items-center justify-center py-4 ${tones.panelBg} ${tones.panelBorder}`}
           >
             <div className="flex flex-col items-center text-center px-6">
               <Video className={`h-6 w-6 mb-2 ${tones.muted}`} strokeWidth={1.5} />
@@ -709,6 +671,8 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
           </div>
         )}
 
+            {song.youtubeVideoId && !playbackError && <Transport player={player} />}
+          </div>
         {song.chords && showChords && (
           <pre
             className={`whitespace-pre-wrap break-words font-mono mb-6 leading-relaxed max-w-2xl mx-auto ${CHORDS_SCALE_CLASS[chordsIndex]}`}
@@ -718,66 +682,18 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
           </pre>
         )}
 
+        </div>
+        <div className="stage-main">
         {/* 자동 가사 영역은 부모 글자색을 따른다. 밝은 배경에서는 기본(밝은) 글자색이 안 보이므로 어두운 글자색을 준다 */}
         <div className={lightBg ? "text-black/85" : undefined} data-testid="auto-lyrics-wrap">
           <AutoLyricsBar auto={auto} currentTime={currentTime} mrDuration={duration} />
         </div>
 
-        {lyricLines.length > 0 ? (
-          <div
-            className={`leading-[2.1] max-w-2xl mx-auto ${LYRICS_SCALE_CLASS[lyricsIndex]} ${LYRICS_FONT_FAMILY_CLASS[preferences.fontFamily] ?? ""}`}
-            style={{ color: preferences.lyricsColor }}
-          >
-            {lyricLines.map((line, i) => {
-              if (line.text === "") {
-                return <div key={i} className="h-4" aria-hidden="true" />;
-              }
-              const isCurrent = isSynced && i === currentLineIndex;
-              const isPast = isSynced && currentLineIndex >= 0 && i < currentLineIndex;
-              const isNext = isSynced && i === nextLineIndex;
-              const role = isCurrent ? "current" : isNext ? "next" : isPast ? "past" : "other";
-              return (
-                <p
-                  key={i}
-                  ref={(el) => {
-                    lineRefs.current[i] = el;
-                  }}
-                  data-testid="lyric-line"
-                  data-role={role}
-                  data-anchor={anchorMode && anchorIdx === i ? "true" : undefined}
-                  onClick={anchorMode && line.time !== null ? () => setAnchorIdx(i) : undefined}
-                  role={anchorMode && line.time !== null ? "button" : undefined}
-                  aria-current={isCurrent ? "true" : undefined}
-                  className={`break-words transition-all duration-300 ${anchorMode && line.time !== null ? "cursor-pointer rounded hover:bg-amber-400/10" : ""} ${anchorMode && anchorIdx === i ? "ring-2 ring-amber-400/70 rounded" : ""} ${
-                    isCurrent ? `${lightBg ? "text-amber-700" : "text-amber-500"} font-semibold scale-[1.03] origin-left` : ""
-                  }`}
-                  style={
-                    isCurrent
-                      ? undefined
-                      : // 지난/다음 줄도 사용자가 고른 lyricsColor를 그대로 쓰고
-                        // 투명도만 다르게 줘서 강조 대비를 만든다 — 하드코딩된
-                        // 흰색으로 덮어쓰지 않는다 (곡마다 색이 달라지던 버그의 원인).
-                        // 지난 줄은 가장 흐리게, 바로 다음 줄은 또렷하게, 나머지는 중간.
-                        { color: preferences.lyricsColor, opacity: isPast ? 0.4 : isNext ? 0.95 : isSynced ? 0.6 : 1 }
-                  }
-                >
-                  <LinkifiedText text={line.text} />
-                  {showPron && line.pron && (
-                    <span data-testid="line-pron" className={`block text-[0.72em] leading-snug font-normal ${isCurrent ? "opacity-95" : "opacity-70"}`}>
-                      {line.pron}
-                    </span>
-                  )}
-                </p>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="flex flex-col items-center text-center py-10">
-            <Music2 className={`h-7 w-7 mb-2 ${tones.muted}`} strokeWidth={1.5} />
-            <p className={`text-sm ${tones.base}`}>등록된 가사가 없어요</p>
-            <p className={`text-[12.5px] mt-1 ${tones.muted}`}>곡 정보에 가사를 추가하면 이곳에 표시돼요</p>
-          </div>
-        )}
+          <StageLyrics key={song.id} lines={lyricLines} index={currentLineIndex} synced={isSynced}
+            font={`${LYRICS_SCALE_CLASS[lyricsIndex]} ${LYRICS_FONT_FAMILY_CLASS[preferences.fontFamily] ?? ""}`}
+            color={hasLowTextContrast(preferences.lyricsColor, preferences.backgroundColor) ? "var(--book-chrome-text)" : preferences.lyricsColor}
+            anchor={anchorMode ? { index: anchorIdx, select: setAnchorIdx } : undefined} />
+        </div>
       </div>
     </div>
   );
