@@ -97,3 +97,9 @@ Worker 는 이제 실패를 분류해 (1) Cloudflare 로그 한 줄(`evt: song_r
 | `rpc_timeout` / `rpc_network` | DB 응답 없음 / 네트워크 | Supabase 프로젝트 일시중지·장애 여부 |
 | `rpc_db_error` | DB 내부 오류 (5xx) | Supabase 로그 확인 |
 | `rpc_unexpected_result` | 함수가 예상 밖 코드를 반환 | 함수 버전 확인 |
+
+### 2026-12-14 신청 기록 접근 제한
+- 공개 API 익명화 버전 배포 후 Supabase SQL Editor에서 `supabase/migrations/20261214_request_privacy.sql` 전체를 실행합니다. 기존 v2 설치 기준이며 Git 병합으로 SQL이 실행되지는 않습니다.
+- 신청 기록을 삭제하지 않습니다. 로그인한 최고관리자도 다른 노래책의 신청 행을 읽거나 변경할 수 없습니다. 공개 조회 함수 자체에서도 신청 ID와 이름을 제거합니다.
+- 실행 후 본인 관리 화면과 비로그인 대기열, 다른 계정에서 접근 제한을 확인합니다. 이전 마이그레이션을 재실행했다면 이 SQL을 마지막으로 다시 적용합니다.
+- 복구 시 익명화는 유지합니다. 추가 정책만 제거하려면 별도 권한 검토 후 `drop policy song_requests_book_only on public.song_requests;`를 실행합니다. 기존 최고관리자의 타 채널 접근이 복원되므로 재심사 전 반드시 다시 제한해야 합니다.
