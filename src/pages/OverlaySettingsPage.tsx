@@ -1,5 +1,6 @@
+import { TrackControls } from "../components/overlay/TrackControls";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { Check, ChevronLeft, Copy, Download, ExternalLink, RefreshCw, Upload } from "lucide-react";
 import { OverlayView } from "../components/overlay/OverlayView";
 import { confirmAsync, notify } from "../components/ui/feedback";
@@ -64,6 +65,7 @@ const SAMPLE_STATE: LiveState = {
   mode: "concert",
   song: { id: "s3", title: "샘플 곡 제목", artist: "샘플 가수", key: "Bb", bpm: 87, difficulty: 3, requester: "샘플시청자" },
   lines: ["夜空を見上げて", "きみの声が聞こえる", "風がそっと歌う", "その先へ"],
+  trans: ["밤하늘을 올려다보면", "네 목소리가 들려", "바람이 살며시 노래해", "그 너머로"],
   pron: ["요조라오 미아게테", "키미노 코에가 키코에루", "", "소노 사키에"],
   lineIndex: 1,
   synced: true,
@@ -651,6 +653,13 @@ export function OverlaySettingsPage() {
         <p className="text-[13px] mt-1" style={muted}>
           OBS 브라우저 소스로 노래 제목과 가사를 방송 화면 위에 띄워요
         </p>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <Link to={`/books/${ownerId}/overlay-studio?kind=lyrics`} target="_blank" rel="noopener noreferrer"
+            className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-amber-300/40 bg-amber-300/10 px-4 text-sm font-semibold text-amber-200">
+            가사 스튜디오 열기 <ExternalLink size={15} aria-hidden/>
+          </Link>
+          <span className="text-xs" style={muted}>새 탭에서 가사 전용 소스를 꾸며요. 이 화면과 설정 및 OBS 주소가 달라요.</span>
+        </div>
       </div>
 
       {/* ---- 방송 프로필: 계정 단위로 저장해 두고 어떤 노래책에서든 불러온다 ---- */}
@@ -971,6 +980,7 @@ export function OverlaySettingsPage() {
             </Group>
 
             <Group legend="가사 표시">
+              <TrackControls settings={settings} onChange={(patch) => setSettings((old) => ({ ...old, ...patch }))} />
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2" role="radiogroup" aria-label="가사 표시">
                 {(
                   [
@@ -1010,8 +1020,8 @@ export function OverlaySettingsPage() {
               </div>
               <div className="mt-2">
                 <Toggle label="현재 가사를 강조색으로" checked={settings.lyricAccent} onChange={(v) => update("lyricAccent", v)} />
-                <Toggle label="한글 발음 줄 (가사에 발음이 있을 때)" checked={settings.lyricsPron === "on"} onChange={(v) => update("lyricsPron", v ? "on" : "off")} />
-                {settings.lyricsPron === "on" && (
+                {!settings.lyricsTracks && <Toggle label="한글 발음 줄 (가사에 발음이 있을 때)" checked={settings.lyricsPron === "on"} onChange={(v) => update("lyricsPron", v ? "on" : "off")} />}
+                {!settings.lyricsTracks && settings.lyricsPron === "on" && (
                   <Toggle label="한글 발음 우선" checked={settings.lyricsPronFirst} onChange={(v) => update("lyricsPronFirst", v)} />
                 )}
               </div>

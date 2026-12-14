@@ -1,3 +1,7 @@
+import "./OverlayStudioPage.css";
+import { CaptionQuickControls } from "../components/overlay/CaptionQuickControls";
+import { decodeTracks, highlightedTrack, trackLabels } from "../utils/lyricTracks";
+import { TrackControls } from "../components/overlay/TrackControls";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Check, ChevronLeft, Copy, ExternalLink, RotateCcw, Save } from "lucide-react";
@@ -35,6 +39,7 @@ const SAMPLE_LIVE: LiveState = {
   v: 1, bookId: "sample", mode: "concert",
   song: { id: "s3", title: "샘플 곡 제목 — 아주 길어서 줄바꿈이 필요한 한글 노래 제목 예시", artist: "샘플 가수", key: "Bb", bpm: 87, difficulty: 3, requester: "샘플시청자" },
   lines: ["夜空を見上げて", "きみの声が聞こえる", "風がそっと歌う", "その先へ"],
+  trans: ["밤하늘을 올려다보면", "네 목소리가 들려", "바람이 살며시 노래해", "그 너머로"],
   pron: ["요조라오 미아게테", "키미노 코에가 키코에루", "", "소노 사키에"],
   lineIndex: 1, synced: true, index: 2, total: 8,
   queue: [
@@ -43,6 +48,12 @@ const SAMPLE_LIVE: LiveState = {
     { id: "s5", title: "그다음 곡", artist: "가수" },
   ],
   ts: 0,
+};
+const LONG_LYRICS: LiveState = {
+  ...SAMPLE_LIVE,
+  lines: ["夜空を見上げて", "遠く離れていても君の優しい歌声が今もこの街に響いている", "風がそっと歌う"],
+  pron: ["요조라오 미아게테", "토오쿠 하나레테 이테모 키미노 야사시이 우타고에가 이마모 코노 마치니 히비이테이루", "카제가 솟토 우타우"],
+  trans: ["밤하늘을 올려다보면", "멀리 떨어져 있어도 네 다정한 노랫소리가 지금도 이 거리에 울려 퍼져", "바람이 살며시 노래해"],
 };
 const SAMPLE_QUEUE: PublicQueue = {
   accepting: true, pendingCount: 0,
@@ -57,8 +68,9 @@ const SAMPLE_QUEUE: PublicQueue = {
   ],
 };
 
-type Backdrop = "dark" | "light" | "checker";
+type Backdrop = "stage" | "dark" | "light" | "checker";
 const BACKDROP_CSS: Record<Backdrop, string> = {
+  stage: "linear-gradient(#0e102858, #090a1b99), url(/karaoke-lobby.webp) center / cover",
   dark: "#1b1d27",
   light: "#e5e7eb",
   checker: "repeating-conic-gradient(#3b3f4f 0% 25%, #2a2d3a 0% 50%) 50% / 24px 24px",
@@ -80,7 +92,7 @@ function Row({ label, children, hint }: { label: string; children: React.ReactNo
 export function OverlayStudioPage() {
   const { ownerId } = useParams();
   const navigate = useNavigate();
-  const { state } = useLocation();
+  const { state, search } = useLocation();
   const [initialPreset] = useState(() => {
     const incoming = (state as { broadcastPrepPreset?: { ownerId?: unknown; name?: unknown; config?: unknown } } | null)?.broadcastPrepPreset;
     return incoming?.ownerId === ownerId && typeof incoming?.name === "string" && incoming.config
@@ -89,14 +101,16 @@ export function OverlayStudioPage() {
   });
   const pendingPreset = useRef(initialPreset);
   const [draftPresetName, setDraftPresetName] = useState<string | null>(null);
-  const [kind, setKind] = useState<OverlayKind>(initialPreset ? "lyrics" : "queue");
-  const [draft, setDraft] = useState<StudioConfig>(() => initialPreset?.config ?? defaultStudioConfig("queue"));
+  const [kind, setKind] = useState<OverlayKind>(() => initialPreset || new URLSearchParams(search).get("kind") === "lyrics" ? "lyrics" : "queue");
+  const [draft, setDraft] = useState<StudioConfig>(() => initialPreset?.config ?? defaultStudioConfig(kind));
   const [savedJson, setSavedJson] = useState<string>("");
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
   const [saving, setSaving] = useState(false);
   const [saveInfo, setSaveInfo] = useState<SaveResult | null>(null);
   const [copied, setCopied] = useState<"" | "studio" | "portable">("");
-  const [backdrop, setBackdrop] = useState<Backdrop>("checker");
+  const [backdrop, setBackdrop] = useState<Backdrop>("stage");
+  const [longSample, setLongSample] = useState(false);
+  const [panelH, setPanelH] = useState(450);
   const [panelW, setPanelW] = useState(560);
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -139,9 +153,15 @@ export function OverlayStudioPage() {
   useEffect(() => {
     const el = panelRef.current;
     if (!el || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => setPanelW(el.clientWidth));
+    const measure = () => {
+      setPanelW(el.clientWidth);
+      setPanelH(Math.max(190, window.innerHeight * .46));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    const ro = new ResizeObserver(measure);
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => { ro.disconnect(); window.removeEventListener("resize", measure); };
   }, []);
 
   const dirty = JSON.stringify(toStoredConfig(draft)) !== savedJson;
@@ -153,6 +173,18 @@ export function OverlayStudioPage() {
   const patchOverlay = useCallback((p: Partial<OverlaySettings>) => setDraft((d) => (d.kind === "queue" ? d : sanitizeStudioConfig(d.kind, { ...toStoredConfig(d), overlay: { ...d.overlay, ...p } }))), []);
   const patchQueue = useCallback((p: Partial<QueueOverlaySettings>) => setDraft((d) => sanitizeStudioConfig(d.kind, { ...toStoredConfig(d), queue: { ...d.queue, ...p } })), []);
   const patchBox = useCallback((p: Partial<StudioBox>) => setDraft((d) => sanitizeStudioConfig(d.kind, { ...toStoredConfig(d), box: { ...d.box, ...p } })), []);
+
+  async function leave(next?: OverlayKind) {
+    if (saving || next === kind) return;
+    if (dirty && loadState !== "loading" && !await confirmAsync({
+      title: "편집 중인 설정을 닫을까요?",
+      message: "저장하지 않은 변경 사항이 사라져요. 계속 편집하려면 취소하세요.",
+      confirmLabel: "저장하지 않고 이동",
+      tone: "danger",
+    })) return;
+    if (next) setKind(next);
+    else navigate(-1);
+  }
 
   async function save() {
     if (!ownerId || saving) return;
@@ -185,69 +217,94 @@ export function OverlayStudioPage() {
   }
 
   // 미리보기: 실제 OBS 크기(box.w × box.h)로 그린 뒤 패널 폭에 맞게 축소한다 = 실제 화면과 같은 모습
-  const scale = Math.min(1, Math.max(0.1, (panelW - 2) / draft.box.w));
+  const scale = Math.min(1, panelW / draft.box.w, panelH / draft.box.h);
   const previewH = Math.round(draft.box.h * scale);
   const inset = draft.box.padding + draft.box.borderW;
   const ov = draft.overlay;
   const overlayText = ov.textColor || "ffffff";
-  const overlayBackground = ov.bgColor || "000000";
+  const overlayBackground = ov.bgColor || "14161f";
+  const tracks = kind === "lyrics" ? decodeTracks(ov.lyricsTracks) : null;
+  const [smallText, setSmallText] = useState(false);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const elements = panelRef.current?.querySelectorAll("[data-track]");
+      setSmallText(!!elements && Array.from(elements).some((el) => parseFloat(getComputedStyle(el).fontSize) < 16));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [draft, panelW, longSample]);
   const overlayWarnings = ov.background !== "solid" || kind === "queue" ? [] : [
     ...((kind === "song" || ov.showTitle || ov.showArtist) && hasLowTextContrast(overlayText, overlayBackground) ? ["기본 글자"] : []),
-    ...(kind === "lyrics" && hasLowTextContrast(ov.lyricAccent ? ov.accent : overlayText, overlayBackground) ? ["현재 가사"] : []),
+    ...(tracks ? tracks.filter((row) => {
+      const auto = ov.lyricAccent && row.id === highlightedTrack(tracks) ? ov.accent : overlayText;
+      return row.visible && hasLowTextContrast(row.color || auto, overlayBackground);
+    }).map((row) => trackLabels[row.id]) :
+      kind === "lyrics" && hasLowTextContrast(ov.lyricAccent ? ov.accent : overlayText, overlayBackground) ? ["현재 가사"] : []),
   ];
 
   return (
-    <div className="settings-editor book-focus max-w-md lg:max-w-6xl mx-auto pb-16 min-h-screen px-5 pt-5" data-testid="studio-page">
-      <button type="button" onClick={() => navigate(-1)} className="inline-flex items-center gap-1 text-[13px] mb-3" style={muted}>
+    <div className="obs-editor settings-editor book-focus max-w-2xl lg:max-w-7xl mx-auto pb-16 min-h-screen px-5 pt-5" data-testid="studio-page">
+      <button type="button" onClick={() => void leave()} className="inline-flex items-center gap-1 text-[13px] mb-3" style={muted}>
         <ChevronLeft className="h-4 w-4" /> 뒤로
       </button>
-      <h1 className="text-xl font-semibold mb-1">OBS Overlay Studio</h1>
+      <h1 className="text-xl font-semibold mb-1">OBS 오버레이 스튜디오</h1>
       <p className="text-[13px] mb-4" style={muted}>오버레이 종류마다 따로 꾸미고 저장해서, 각각 다른 OBS 브라우저 소스로 연결하세요.</p>
 
       <div className="flex flex-wrap gap-2 mb-4" role="tablist" aria-label="오버레이 종류">
         {OVERLAY_KINDS.map((k) => (
-          <button key={k} type="button" role="tab" aria-selected={kind === k} data-testid={`studio-tab-${k}`} onClick={() => !saving && setKind(k)} className="rounded-full border px-3.5 min-h-[40px] text-[13px] font-medium" style={kind === k ? { backgroundColor: "var(--book-accent,#fbbf24)", color: "#14161F", borderColor: "transparent" } : box}>
+          <button key={k} type="button" role="tab" aria-selected={kind === k} data-testid={`studio-tab-${k}`} onClick={() => void leave(k)} className="rounded-full border px-3.5 min-h-[40px] text-[13px] font-medium" style={kind === k ? { backgroundColor: "var(--book-accent,#fbbf24)", color: "#14161F", borderColor: "transparent" } : box}>
             {KIND_LABEL[k]}
           </button>
         ))}
       </div>
       <p className="text-[12px] mb-3" style={muted}>{KIND_DESC[kind]}</p>
 
-      {loadState === "error" && <div role="alert" className="rounded-xl border px-4 py-2.5 text-[12.5px] mb-3" style={{ ...box, color: "#f87171" }}>저장된 설정을 불러오지 못해 기본값으로 시작했어요. 저장하면 기존 설정을 덮어쓰니 주의하세요.</div>}
+      {loadState === "error" && <div role="alert" className="rounded-xl border px-4 py-2.5 text-[12.5px] mb-3" style={{ ...box, color: "#fca5a5" }}>저장된 설정을 불러오지 못해 기본값으로 시작했어요. 저장하면 기존 설정을 덮어쓰니 주의하세요.</div>}
 
-      <div className="grid lg:grid-cols-[minmax(0,1fr)_380px] gap-5">
+      <div className="grid lg:grid-cols-[minmax(0,1fr)_410px] items-start gap-5">
         {/* 미리보기 */}
-        <section aria-label="미리보기" className="min-w-0 order-1">
+        <section aria-label="미리보기" className="obs-monitor min-w-0 order-1">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
             <h2 className="text-[14px] font-semibold">실시간 미리보기 <span className="text-[12px] font-normal" style={muted}>권장 OBS 소스 크기 {recommendedSize(draft)}</span></h2>
             <div className="flex gap-1" role="group" aria-label="미리보기 배경">
-              {(["checker", "dark", "light"] as Backdrop[]).map((b) => (
+              {(["stage", "checker", "dark", "light"] as Backdrop[]).map((b) => (
                 <button key={b} type="button" aria-pressed={backdrop === b} onClick={() => setBackdrop(b)} className="rounded-md border px-2 min-h-[28px] text-[11.5px]" style={backdrop === b ? { ...box, outline: "2px solid var(--book-accent,#fbbf24)" } : box}>
-                  {b === "checker" ? "투명" : b === "dark" ? "어두움" : "밝음"}
+                  {b === "stage" ? "무대" : b === "checker" ? "투명" : b === "dark" ? "어두움" : "밝음"}
                 </button>
               ))}
             </div>
           </div>
-          <div ref={panelRef} className="w-full rounded-lg border overflow-hidden" style={{ ...box, height: previewH + 2, background: BACKDROP_CSS[backdrop] }} data-testid="studio-preview">
-            <div style={{ width: draft.box.w, height: draft.box.h, transform: `scale(${scale})`, transformOrigin: "top left", position: "relative" }}>
-              {kind === "queue" ? (
-                <QueueOverlayView queue={SAMPLE_QUEUE} settings={draft.queue} box={draft.box} />
-              ) : (
-                <div style={{ position: "absolute", inset: 0, boxSizing: "border-box", overflow: "hidden", padding: draft.box.padding, borderRadius: draft.box.radius, border: draft.box.borderW > 0 ? `${draft.box.borderW}px solid ${draft.box.borderColor}` : "none" }}>
-                  <div style={{ position: "relative", width: "100%", height: "100%" }}>
-                    <OverlayView state={SAMPLE_LIVE} status="waiting" settings={{ ...ov, animation: false }} width={draft.box.w - 2 * inset} height={draft.box.h - 2 * inset} />
+          <div ref={panelRef} className="obs-canvas" style={{ height: previewH + 2 }} data-testid="studio-preview">
+            <div style={{ width: draft.box.w * scale, height: previewH, margin: "auto", background: BACKDROP_CSS[backdrop], overflow: "hidden" }}>
+              <div style={{ width: draft.box.w, height: draft.box.h, transform: `scale(${scale})`, transformOrigin: "top left", position: "relative" }}>
+                {kind === "queue" ? (
+                  <QueueOverlayView queue={SAMPLE_QUEUE} settings={draft.queue} box={draft.box} />
+                ) : (
+                  <div style={{ position: "absolute", inset: 0, boxSizing: "border-box", overflow: "hidden", padding: draft.box.padding, borderRadius: draft.box.radius, border: draft.box.borderW > 0 ? `${draft.box.borderW}px solid ${draft.box.borderColor}` : "none" }}>
+                    <div style={{ position: "relative", width: "100%", height: "100%" }}>
+                      <OverlayView state={kind === "lyrics" && longSample ? LONG_LYRICS : SAMPLE_LIVE} status="waiting" settings={{ ...ov, animation: false }} width={draft.box.w - 2 * inset} height={draft.box.h - 2 * inset} />
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
+              </div>
             </div>
           </div>
-          <p className="text-[11.5px] mt-1.5" style={muted}>샘플 데이터로 그린 모습이에요. 실제 OBS 화면은 브라우저 소스 크기 전체를 사용해요.</p>
-
+          <div className="obs-samples">
+            <span>예시 화면 · 미리보기 배경은 OBS에 전송되지 않아요.</span>
+            {kind === "lyrics" && <button type="button" aria-pressed={longSample} onClick={() => setLongSample(!longSample)}>긴 가사 테스트</button>}
+          </div>
+          {kind === "lyrics" && <fieldset disabled={loadState === "loading" || saving}>
+            <CaptionQuickControls settings={ov} change={patchOverlay} />
+          </fieldset>}
           <PreviewContrastNotice labels={overlayWarnings} />
+          {tracks && smallText && (
+            <p role="status" className="mt-2 rounded-lg bg-[#352814] p-3 text-sm text-[#fff0ca]">
+              샘플 자막 중 16px보다 작은 줄이 있어요. OBS 화면 높이를 늘리거나 표시할 줄 수를 줄여 보세요.
+            </p>
+          )}
 
           {/* 주소 */}
-          <div className="rounded-xl border px-4 py-3 mt-4" style={box}>
-            <h3 className="text-[13.5px] font-semibold mb-1">OBS 주소</h3>
+          <details key={kind} className="obs-address rounded-xl border px-4 py-3 mt-4" style={box}>
+            <summary className="cursor-pointer text-sm font-semibold">OBS 주소 복사 및 연결 방법</summary>
             <p className="text-[11.5px] mb-2" style={muted}>
               OBS → 소스 추가 → 브라우저 → URL 에 붙여넣고, 너비/높이는 <b>{recommendedSize(draft)}</b> 로 맞추세요. 저장하면 OBS 화면이 다시 열지 않아도 바뀌어요.
               {kind !== "queue" && " (현재 곡/가사는 실시간 연결 키가 주소에 들어 있어요 — 방송 오버레이 화면에서 연결 상태를 확인할 수 있어요.)"}
@@ -267,17 +324,17 @@ export function OverlayStudioPage() {
                 <button type="button" className={smallBtn} style={box} onClick={() => void copy(portableUrl, "portable")}>{copied === "portable" ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} 복사</button>
               </div>
             </details>
-          </div>
+          </details>
         </section>
 
         {/* 설정 */}
-        <section aria-label="설정" className="min-w-0 order-2 flex flex-col gap-4" data-testid="studio-controls">
-          <div className="flex flex-wrap items-center gap-2">
+        <section aria-label="설정" className="obs-options min-w-0 order-2 flex flex-col gap-4" data-testid="studio-controls">
+          <div className="obs-save flex flex-wrap items-center gap-2">
             <button type="button" data-testid="studio-save" disabled={saving || loadState === "loading" || !dirty} onClick={() => void save()} className={`${smallBtn} font-semibold`} style={{ backgroundColor: "var(--book-accent,#fbbf24)", color: "#14161F", borderColor: "transparent" }}>
               <Save className="h-3.5 w-3.5" /> {saving ? "저장 중…" : "저장"}
             </button>
-            <button type="button" data-testid="studio-reset" onClick={() => void restore()} className={smallBtn} style={box}><RotateCcw className="h-3.5 w-3.5" /> 기본값 복원</button>
-            <span className="text-[12px]" style={muted} data-testid="studio-dirty">{dirty ? "저장 안 된 변경이 있어요" : "저장됨"}</span>
+            <button type="button" data-testid="studio-reset" disabled={saving || loadState === "loading"} onClick={() => void restore()} className={smallBtn} style={box}><RotateCcw className="h-3.5 w-3.5" /> 기본값 복원</button>
+            <span className="text-[12px]" style={muted} data-testid="studio-dirty">{loadState === "loading" ? "불러오는 중…" : dirty ? "저장 전" : saveInfo?.serverIssue ? "브라우저에만 저장됨" : loadState === "error" ? "불러오기 실패" : "저장됨"}</span>
           </div>
           {draftPresetName && dirty && (
             <p role="status" className="rounded-xl border px-3 py-2 text-[12px]" style={box}>
@@ -293,6 +350,7 @@ export function OverlayStudioPage() {
             </div>
           )}
 
+          <fieldset className="obs-fields" disabled={loadState === "loading" || saving}>
           {kind === "queue" ? (
             <QueueControls s={draft.queue} onChange={patchQueue} field={field} />
           ) : (
@@ -310,6 +368,7 @@ export function OverlayStudioPage() {
               <Row label="테두리 색"><ColorInput testId="box-border-color" value={draft.box.borderColor} onChange={(v) => patchBox({ borderColor: v })} field={field} /></Row>
             </div>
             <p className="text-[11px] mt-2" style={muted}>너비/높이는 OBS 브라우저 소스 크기 안내와 미리보기 비율에 쓰여요. 실제 OBS 화면은 소스 크기 전체를 채워요.</p>
+          </fieldset>
           </fieldset>
         </section>
       </div>
@@ -400,6 +459,7 @@ function OverlayControls({ kind, s, onChange, onPreset, field }: { kind: "song" 
   const presets = OVERLAY_PRESETS.filter((p) => KIND_PRESETS[kind].includes(p.value));
   return (
     <>
+      {kind === "lyrics" && <TrackControls settings={s} onChange={onChange} />}
       <fieldset className="rounded-xl border px-3 py-3" style={{ borderColor: "var(--book-chrome-border, rgba(255,255,255,0.12))" }}>
         <legend className="px-1 text-[12.5px] font-semibold">스타일</legend>
         <Row label="기존 스타일 / 템플릿" hint={presets.find((p) => p.value === s.preset)?.desc}>
@@ -417,13 +477,14 @@ function OverlayControls({ kind, s, onChange, onPreset, field }: { kind: "song" 
           {kind === "song" && <Toggle label="신청자" checked={s.showRequester} onChange={(v) => onChange({ showRequester: v })} testId="o-requester" />}
           {kind === "song" && <Toggle label="다음 곡" checked={s.showNext} onChange={(v) => onChange({ showNext: v })} testId="o-next" />}
           {kind === "lyrics" && <Toggle label="현재 가사 강조색" checked={s.lyricAccent} onChange={(v) => onChange({ lyricAccent: v })} testId="o-lyricaccent" />}
-          {kind === "lyrics" && <Toggle label="한글 발음 줄 (있을 때)" checked={s.lyricsPron === "on"} onChange={(v) => onChange({ lyricsPron: v ? "on" : "off" })} testId="o-lyricpron" />}
-          {kind === "lyrics" && s.lyricsPron === "on" && (
+          {kind === "lyrics" && !s.lyricsTracks && <Toggle label="한글 발음 줄 (있을 때)" checked={s.lyricsPron === "on"} onChange={(v) => onChange({ lyricsPron: v ? "on" : "off" })} testId="o-lyricpron" />}
+          {kind === "lyrics" && !s.lyricsTracks && s.lyricsPron === "on" && (
             <Toggle label="한글 발음 우선" checked={s.lyricsPronFirst} onChange={(v) => onChange({ lyricsPronFirst: v })} testId="o-pron-first" />
           )}
         </div>
         {kind === "lyrics" && (
           <div className="mt-2">
+
             <Row label="가사 줄 보기">
               <select data-testid="o-lyricsmode" className={inputCls} style={field} value={s.lyricsMode} onChange={(e) => onChange({ lyricsMode: e.target.value as OverlaySettings["lyricsMode"] })}>
                 <option value="current">현재 줄만</option><option value="next">현재 + 다음 줄</option><option value="prevnext">이전 + 현재 + 다음</option>
@@ -436,7 +497,9 @@ function OverlayControls({ kind, s, onChange, onPreset, field }: { kind: "song" 
         <legend className="px-1 text-[12.5px] font-semibold">글자 · 색 · 배경</legend>
         <div className="grid grid-cols-2 gap-2.5">
           <Row label="글자 크기 % (60~200)"><input type="number" data-testid="o-size" className={inputCls} style={field} value={s.size} onChange={(e) => onChange({ size: Number(e.target.value) })} /></Row>
-          <Row label="굵기 (400~800)"><input type="number" step={100} data-testid="o-weight" className={inputCls} style={field} value={s.fontWeight} onChange={(e) => onChange({ fontWeight: Number(e.target.value) })} /></Row>
+          {kind === "lyrics" && s.lyricsTracks ?
+            <Row label="줄 간격 % (130~180)"><input type="number" min={130} max={180} step={5} className={inputCls} style={field} value={Math.max(130, s.lineHeight)} onChange={(e) => onChange({ lineHeight: Math.max(130, Number(e.target.value)) })} /></Row> :
+          <Row label="굵기 (400~800)"><input type="number" step={100} data-testid="o-weight" className={inputCls} style={field} value={s.fontWeight} onChange={(e) => onChange({ fontWeight: Number(e.target.value) })} /></Row>}
           <Row label="글자 색 (비우면 자동)"><ColorInput auto testId="o-textcolor" value={s.textColor} onChange={(v) => onChange({ textColor: v })} field={field} /></Row>
           <Row label="강조 색"><ColorInput auto testId="o-accent" value={s.accent} onChange={(v) => onChange({ accent: v, useBookAccent: false })} field={field} /></Row>
           <Row label="배경">

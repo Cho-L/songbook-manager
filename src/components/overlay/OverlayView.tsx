@@ -1,3 +1,5 @@
+import { CaptionBlock } from "./CaptionBlock";
+import { decodeTracks } from "../../utils/lyricTracks";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Music2 } from "lucide-react";
 import type { LiveState } from "../../utils/liveBroadcast";
@@ -256,6 +258,7 @@ function Lyrics({
   settings,
   pal,
   currentSize,
+  heightEm,
   availableEm,
   align,
 }: {
@@ -263,6 +266,7 @@ function Lyrics({
   settings: OverlaySettings;
   pal: Palette;
   currentSize: number;
+  heightEm: number;
   availableEm?: number;
   align: Exclude<OverlayAlign, "auto">;
 }) {
@@ -293,6 +297,12 @@ function Lyrics({
     for (let i = Math.min(state.lines.length - 1, idx - 1); i >= 0; i--) if (state.lines[i].trim()) return i;
     return -1;
   })();
+  const tracks = decodeTracks(settings.lyricsTracks);
+  if (tracks) {
+    return <CaptionBlock state={state} settings={settings} rows={tracks} size={currentSize}
+      heightEm={heightEm} prev={prevIdx} next={nextIdx} color={pal.text}
+      highlight={settings.lyricAccent ? pal.accent : pal.text} align={align} animation={anim} />;
+  }
   function displayPair(original: string, index: number) {
     const pronunciation = original.trim() ? pronOf(index).trim() : "";
     return settings.lyricsPronFirst && pronunciation
@@ -617,7 +627,7 @@ function Banner({
           data-testid="overlay-lyrics-area"
           style={{ ...colStyle, flex: "1.6 1 0", height: `${settings.lyricsH}%`, overflow: "hidden", justifyContent: "center" }}
         >
-          <Lyrics state={state} settings={settings} pal={pal} currentSize={1.25} availableEm={lyricAreaEm < 8 ? lyricAreaEm : undefined} align={align} />
+          <Lyrics state={state} settings={settings} pal={pal} currentSize={1.25} heightEm={lyricAreaEm} availableEm={lyricAreaEm < 8 ? lyricAreaEm : undefined} align={align} />
         </div>
       )}
       {showNext && nextItem && (
@@ -789,7 +799,7 @@ export function OverlayView({ state, status, settings, width, height = 0, minPx 
   const verticalEm = height * availableHeightPercent(pos, settings.offsetY) / 100 / fontSize;
   const compactLyrics = lyricPreset && hasLyrics && height > 0 && verticalEm < 14;
   const panelPaddingEm = settings.background === "transparent" ? 0 : settings.background === "translucent" ? 1.2 : 1.6;
-  const lyricsEl = (size: number) => <Lyrics state={state2} settings={settings} pal={pal} currentSize={size}
+  const lyricsEl = (size: number) => <Lyrics state={state2} settings={settings} pal={pal} currentSize={size} heightEm={height > 0 ? verticalEm : 20}
     availableEm={compactLyrics ? verticalEm - panelPaddingEm - 2 / fontSize : undefined} align={align} />;
   const col = (gap = "0.2em"): React.CSSProperties => ({
     display: "flex",

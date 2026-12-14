@@ -4,7 +4,7 @@ export interface LyricLine {
   text: string;
   /** 이 줄의 한글 발음 (가사 텍스트의 `{발음}` 보조 줄에서 읽는다). 없으면 undefined */
   pron?: string;
-  /** 이 줄의 한국어 번역 (`{번역}` 보조 줄). 지금은 표시하지 않지만 3줄 표시(원문+발음+번역)를 위해 구조만 미리 둔다 */
+  /** 이 줄의 한국어 번역 (`{번역}` 보조 줄). OBS에서 원문과 같은 시점에 표시한다 */
   trans?: string;
 }
 
@@ -164,4 +164,36 @@ export function applyPronToRaw(raw: string | undefined, prons: (string | undefin
     if (t) out.push(`${TRACK_TAGS.trans} ${t}`);
   });
   return out.join("\n");
+}
+
+/** Keep timestamps, original spelling and pronunciation intact while editing translations. */
+export function translationRows(raw: string) {
+  const lines = parseLyrics(raw);
+  const rows = lines.map((line, index) => ({ ...line, index, value: "" }));
+  let index = -1;
+  for (const line of raw.split(/\r?\n/)) {
+    const match = line.match(TRACK_PATTERN);
+    if (!match) index++;
+    else if (match[1] === "번역" && rows[index]) rows[index].value = match[2];
+  }
+  return rows.filter((row) => row.text.trim());
+}
+
+export function editTranslations(raw: string, changes: ReadonlyMap<number, string>) {
+  const out: string[] = [];
+  let index = -1;
+  function appendTranslation() {
+    const value = changes.get(index)?.replace(/[\r\n]+/g, " ");
+    if (value) out.push(`{번역} ${value}`);
+  }
+  for (const line of raw.split(/\r?\n/)) {
+    const match = line.match(TRACK_PATTERN);
+    if (!match) {
+      appendTranslation();
+      index++;
+    } else if (match[1] === "번역" && changes.has(index)) continue;
+    out.push(line);
+  }
+  appendTranslation();
+  return out.join(raw.includes("\r\n") ? "\r\n" : "\n");
 }

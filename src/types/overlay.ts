@@ -1,3 +1,4 @@
+import { decodeTracks } from "../utils/lyricTracks";
 /**
  * 방송 오버레이 설정.
  * OBS 브라우저 소스는 로그인 세션이 없으므로 DB(user_preferences)에 둘 수 없고,
@@ -47,6 +48,7 @@ export interface OverlaySettings {
   /** 한글 발음 줄 표시 (가사 데이터에 발음이 있을 때만 나타난다) */
   lyricsPron: "on" | "off";
   lyricsPronFirst: boolean;
+  lyricsTracks: string;
   background: OverlayBackground;
   /** 반투명/카드/단색 배경의 불투명도 (10~100) */
   opacity: number;
@@ -112,6 +114,7 @@ export const DEFAULT_OVERLAY_SETTINGS: OverlaySettings = {
   lyricsMode: "next",
   lyricsPron: "on",
   lyricsPronFirst: false,
+  lyricsTracks: "",
   background: "transparent",
   opacity: 60,
   animation: true,
@@ -258,6 +261,7 @@ export function parseOverlaySettings(params: URLSearchParams): OverlaySettings {
     showQueue: bool(params.get("q"), d.showQueue),
     lyricsMode: pick(params.get("lm"), LYRIC_MODES, d.lyricsMode),
     lyricsPron: pick(params.get("lp"), ["on", "off"] as const, d.lyricsPron),
+    lyricsTracks: decodeTracks(params.get("ltr")) ? params.get("ltr")! : "",
     lyricsPronFirst: bool(params.get("lpf"), d.lyricsPronFirst),
     background: pick(params.get("bg"), BACKGROUNDS, d.background),
     opacity: num(params.get("op"), d.opacity, 10, 100),
@@ -316,6 +320,7 @@ export function serializeOverlaySettings(s: OverlaySettings, bookId?: string, li
   q.set("q", b(s.showQueue));
   q.set("lm", s.lyricsMode);
   q.set("lp", s.lyricsPron);
+  if (decodeTracks(s.lyricsTracks)) q.set("ltr", s.lyricsTracks);
   if (s.lyricsPronFirst) q.set("lpf", "1");
   q.set("bg", s.background);
   q.set("op", String(s.opacity));

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Music2, RotateCcw, Maximize, Lock, LockOpen } from "lucide-react";
+import { ChevronLeft, ChevronRight, RotateCcw, Maximize, Lock, LockOpen } from "lucide-react";
 import { parseLyrics, hasTimestamps, findCurrentLyricIndex } from "../utils/lyrics";
 import { transposeChordsText } from "../utils/transpose";
 import { useYouTubePlayer } from "../hooks/useYouTubePlayer";
@@ -9,10 +9,10 @@ import { usePlaylistSongIds } from "../hooks/usePlaylists";
 import { useWakeLock } from "../hooks/useWakeLock";
 import { usePreferences } from "../hooks/usePreferences";
 import { useBookDesign } from "../hooks/useBookDesign";
-import { getChromeCssVars } from "../utils/color";
+import { getChromeCssVars, hasLowTextContrast } from "../utils/color";
 import { RehearsalFollowUpEditor } from "../components/song/RehearsalFollowUpEditor";
 import { ConcertRequestPanel } from "../components/song/ConcertRequestPanel";
-import { LinkifiedText } from "../components/song/LinkifiedText";
+import { StageLyrics, Transport } from "../components/song/Performance";
 import { useConcertRequestHandoff } from "../hooks/useConcertRequestHandoff";
 import { useLivePublisher } from "../hooks/useLivePublisher";
 import { useAccountLiveKey } from "../hooks/useAccountLiveKey";
@@ -108,8 +108,18 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
     }
   }, [loading, missingRecoverySong, ownerId, playlistId, playlistLoading, rawSong, recoveryId, showRequestPanel, startSongId]);
 
+  const queueRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const queue = queueRef.current;
+    const current = queue?.querySelector<HTMLElement>("button[aria-current]");
+    if (!queue || !current || showRequestPanel) return;
+    queue.scrollTop = current.offsetTop - queue.clientHeight / 3;
+  }, [index, showRequestPanel, rawSong?.id]);
+
   const bookStyle = {
     "--book-accent": design.accentColor,
+    "--stage-accent-ink": hasLowTextContrast(design.accentColor, design.backgroundColor) ? CHROME_TEXT : design.accentColor,
+    "--book-accent-foreground": hasLowTextContrast("#000", design.accentColor) ? "#fff" : "#111",
     "--book-background": design.backgroundColor,
     "--book-surface": design.surfaceColor,
     "--book-text": design.textColor,
@@ -199,12 +209,13 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
     ? `concertmode-yt-player-${song.id}-${restartKey}${requested ? `-${requested.request.id}` : ""}`
     : "concertmode-yt-player";
   // 기존 SongMode와 동일한 IFrame Player 훅 재사용. onEnded로 다음 곡 자동 진행(연속 공연).
-  const { currentTime, duration, playbackError, phase, seekCount, getNow, getRate } = useYouTubePlayer(
+  const player = useYouTubePlayer(
     playerContainerId,
     song?.youtubeVideoId,
     Boolean(song?.youtubeVideoId),
     onPlayerEnded
   );
+  const { currentTime, duration, playbackError, phase, seekCount, getNow, getRate } = player;
   // SongMode 에서 맞춰 둔 곡별 가사 싱크 보정값을 그대로 쓴다 (공연 화면에는 조절 버튼이 없다)
   const lyricOffset = useLyricOffset(song?.id);
   const offsetSec = auto.applied ? 0 : lyricOffset.offset;
@@ -224,13 +235,14 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
       return { bookId: ownerId, mode: "finished", lines: [], lineIndex: -1, synced: false, index: total, total, queue };
     }
     if (!song) return null;
-    const { lines, lineIndex, pron, times } = buildLiveLyrics(isSynced ? lyricLines : [], currentLineIndex, offsetSec);
+    const { lines, lineIndex, pron, trans, times } = buildLiveLyrics(isSynced ? lyricLines : [], currentLineIndex, offsetSec);
     return {
       bookId: ownerId,
       mode: "concert",
       song: toLiveSong(song, requested?.request.requesterName),
       lines,
       ...(pron ? { pron } : {}),
+      ...(trans ? { trans } : {}),
       lineIndex,
       synced: isSynced,
       ...(phase !== "idle" ? { playback: phase === "playing" ? ("playing" as const) : phase === "buffering" ? ("waiting" as const) : ("paused" as const) } : {}),
@@ -245,12 +257,6 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
     return t === undefined ? null : { pos: t, rate: getRate() };
   }, [getNow, getRate]);
   useLivePublisher(liveState, liveClock, !rehearsal && !interrupted, !interrupted);
-
-  const lineRefs = useRef<Array<HTMLParagraphElement | null>>([]);
-  useEffect(() => {
-    if (!isSynced || currentLineIndex < 0) return;
-    lineRefs.current[currentLineIndex]?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, [isSynced, currentLineIndex]);
 
   // 임베드 재생 불가 영상: 기존 SongMode와 동일하게 감지해서 새 탭으로 연다.
   // 다만 공연은 계속 이어가야 하므로 상세 페이지로 나가지 않고 다음 곡으로 자동 진행한다.
@@ -337,7 +343,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
           <button
             onClick={() => setIndex(0)}
             className="rounded-xl font-medium py-3"
-            style={{ backgroundColor: ACCENT, color: "#14161F" }}
+            style={{ backgroundColor: ACCENT, color: "var(--book-accent-foreground)" }}
           >
             처음부터 다시
           </button>
@@ -367,10 +373,10 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
   }
 
   return (
-    <div className="book-focus min-h-screen flex flex-col" style={bookStyle}>
+    <div className="performance concert-stage book-focus min-h-screen flex flex-col" style={bookStyle}>
       {/* 상단 바 */}
       {rehearsal && <p className="px-5 pt-4 text-center text-sm font-medium" style={{ color: CHROME_TEXT }}>리허설 · OBS 송출 꺼짐</p>}
-      <div className="flex items-center justify-between px-5 lg:px-8 pt-5 pb-2 shrink-0">
+      <div className="stage-nav">
         <button
           onClick={exitConcert}
           className="flex items-center gap-1 text-[13px] py-1.5 pr-2"
@@ -400,15 +406,13 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
           >
             <Maximize className="h-4 w-4" />
           </button>
-          <span className="text-[13px]" style={{ color: CHROME_MUTED }}>
-            {index + 1} / {total}
+          <span className="stage-count">
+            공연 순서　{index + 1} / {total}
           </span>
         </div>
       </div>
 
-      {/* 본문: PC에서는 좌(가사/영상) + 우(공연 큐) 2단 레이아웃, 모바일은 1단 */}
-      <div className="flex-1 w-full max-w-7xl mx-auto px-5 lg:px-10 pb-40 lg:grid lg:grid-cols-[1fr_320px] lg:gap-12">
-        <div className="min-w-0">
+      <header className="stage-heading">
           <h1 className="text-2xl lg:text-3xl font-semibold font-serif break-words">
             {song.title}
           </h1>
@@ -423,7 +427,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
 
           {requested && <p role="status" className="my-2 text-sm font-semibold" style={{ color: CHROME_TEXT }}>신청곡 · {requested.request.requesterName}</p>}
           {nextTitle && (
-            <p className="text-[12.5px] mb-4 break-words" style={{ color: CHROME_MUTED }}>
+            <p className="stage-next">
               {scheduled ? "다음 신청곡" : requested ? "공연 복귀" : "다음 곡"} · {nextTitle}
             </p>
           )}
@@ -439,6 +443,10 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
             </button>
           )}
 
+      </header>
+      <div className="stage-grid">
+        <div className="stage-rail">
+          {song.youtubeVideoId && <div className="stage-media">
           {song.youtubeVideoId ? (
             playbackError ? (
               <div
@@ -456,12 +464,14 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
                 )}
               </div>
             ) : (
-              <div className="aspect-video w-full max-w-3xl rounded-lg overflow-hidden mb-6">
+              <div key={playerContainerId} className="aspect-video w-full max-w-3xl rounded-lg overflow-hidden mb-6">
                 <div id={playerContainerId} className="w-full h-full" />
               </div>
             )
           ) : null}
 
+            {!playbackError && <Transport player={player} />}
+          </div>}
           {song.chords && (
             <pre
               className={`whitespace-pre-wrap break-words font-mono mb-5 leading-relaxed ${CONCERT_CHORDS_SCALE[chordsIndex]}`}
@@ -471,51 +481,8 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
             </pre>
           )}
 
-          <AutoLyricsBar auto={auto} currentTime={currentTime} mrDuration={duration} />
-
-          {lyricLines.length > 0 ? (
-            <div
-              className={`max-w-3xl leading-[2.1] ${CONCERT_LYRICS_SCALE[lyricsIndex]} ${
-                LYRICS_FONT_FAMILY_CLASS[preferences.fontFamily] ?? ""
-              }`}
-            >
-              {lyricLines.map((line, i) => {
-                if (line.text === "") return <div key={i} className="h-5" aria-hidden="true" />;
-                const isCurrent = isSynced && i === currentLineIndex;
-                const isPast = isSynced && currentLineIndex >= 0 && i < currentLineIndex;
-                return (
-                  <p
-                    key={i}
-                    ref={(el) => {
-                      lineRefs.current[i] = el;
-                    }}
-                    className="break-words transition-all duration-300 font-semibold"
-                    style={{
-                      color: isCurrent ? ACCENT : "var(--book-text, #ffffff)",
-                      opacity: isCurrent ? 1 : isPast ? 0.4 : isSynced ? 0.7 : 0.92,
-                    }}
-                  >
-                    <LinkifiedText text={line.text} />
-                  </p>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="flex flex-col items-center text-center py-10">
-              <Music2 className="h-7 w-7 mb-2" strokeWidth={1.5} style={{ color: CHROME_MUTED }} />
-              <p className="text-sm" style={{ color: CHROME_MUTED }}>
-                등록된 가사가 없어요
-              </p>
-              <p className="text-[12.5px] mt-1" style={{ color: CHROME_MUTED, opacity: 0.8 }}>
-                곡 정보에 가사를 추가하면 이곳에 표시돼요
-              </p>
-            </div>
-          )}
-        </div>
-
-        {/* PC 전용 공연 진행 사이드바 */}
-        <aside className="hidden min-w-0 lg:block" aria-label="공연 진행">
-          <div className="sticky top-8 max-h-[calc(100dvh-8rem)] space-y-4 overflow-y-auto pr-1">
+        <aside ref={queueRef} className="stage-queue hidden lg:block" aria-label="공연 진행">
+          <div className="space-y-4">
             {showRequestPanel && ownerId && (
               <>
                 <dl className="grid grid-cols-2 gap-x-3 gap-y-1 rounded-2xl border p-3.5 text-sm"
@@ -540,7 +507,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
                   onSchedule={(item) => { const matched = findRequestSong(item); if (matched) schedule(item, matched); }} />
               </>
             )}
-            <div>
+            <div className="stage-order">
               <h2 className="mb-2 text-xs font-medium" style={{ color: CHROME_MUTED }}>공연 순서</h2>
               <div className="flex flex-col gap-1">
                 {playlistSongIds.map((sid, i) => {
@@ -559,7 +526,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
                         setWaitingForRequest(false);
                         setIndex(i);
                       }}
-                      className="text-left rounded-lg px-3 py-2 text-[13px] truncate"
+                      className="flex items-center text-left rounded-lg px-3 py-2"
                       style={{
                         backgroundColor: isCurrent ? CHROME_SURFACE : "transparent",
                         color: isCurrent ? "var(--book-text, #ffffff)" : CHROME_MUTED,
@@ -567,7 +534,9 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
                         fontWeight: isCurrent ? 600 : 400,
                       }}
                     >
-                      {i + 1}. {s.title}
+                      <span className="tabular-nums mr-3">{String(i + 1).padStart(2, "0")}</span>
+                      <span className="truncate">{s.title}</span>
+                      <span className="ml-auto max-w-[42%] truncate pl-3 text-xs" style={{ color: CHROME_MUTED }}>{s.artist}</span>
                     </button>
                   );
                 })}
@@ -575,11 +544,18 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
             </div>
           </div>
         </aside>
+        </div>
+        <div className="stage-main">
+          <AutoLyricsBar auto={auto} currentTime={currentTime} mrDuration={duration} />
+          <StageLyrics key={playerContainerId} lines={lyricLines} index={currentLineIndex} synced={isSynced}
+            font={`${CONCERT_LYRICS_SCALE[lyricsIndex]} ${LYRICS_FONT_FAMILY_CLASS[preferences.fontFamily] ?? ""}`}
+            color={hasLowTextContrast(design.textColor, design.backgroundColor) ? CHROME_TEXT : design.textColor} />
+        </div>
       </div>
 
       {/* 하단 컨트롤 바 — 모바일/PC 공통, 큰 터치 영역 */}
       <div
-        className="fixed bottom-0 left-0 right-0 border-t px-5 py-3"
+        className="stage-footer fixed bottom-0 left-0 right-0 border-t px-5 py-3"
         style={{ backgroundColor: design.backgroundColor, borderColor: CHROME_BORDER }}
       >
         {scheduled && waitingForRequest && (
@@ -614,7 +590,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
             onClick={goNext}
             disabled={pending}
             className={`flex-1 rounded-xl py-3.5 flex items-center justify-center gap-1.5 font-medium disabled:opacity-50 ${insertion ? "max-w-[220px]" : "max-w-[160px]"}`}
-            style={{ backgroundColor: ACCENT, color: "#14161F" }}
+            style={{ backgroundColor: ACCENT, color: "var(--book-accent-foreground)" }}
             aria-label={nextLabel}
           >
             {/* 마지막 곡에서 누르면 "공연 종료" 화면으로 넘어가므로, 실수로 누르지 않게 라벨로 알려준다 */}

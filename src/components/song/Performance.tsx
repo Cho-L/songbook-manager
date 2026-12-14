@@ -1,0 +1,109 @@
+import { useEffect, useRef, useState } from "react";
+import { AudioLines, LocateFixed, Music2, Pause, Play, RotateCcw, RotateCw } from "lucide-react";
+import type { YouTubePlayerState } from "../../hooks/useYouTubePlayer";
+import type { LyricLine } from "../../utils/lyrics";
+import { LinkifiedText } from "./LinkifiedText";
+import "./Performance.css";
+
+function clock(sec: number) {
+  return Math.floor(sec / 60) + ":" + String(Math.floor(sec % 60)).padStart(2, "0");
+}
+
+export function Transport({ player }: { player: YouTubePlayerState }) {
+  const { ready, phase, duration, currentTime, skip, togglePlayback } = player;
+  const playing = phase === "playing" || phase === "buffering";
+  return (
+    <div className="transport">
+      <div className="flex items-center justify-between gap-3 text-xs tabular-nums">
+        <span>{clock(currentTime)}</span>
+        <progress aria-label="MR 재생 위치" max={duration || 1} value={currentTime} />
+        <span>{duration ? clock(duration) : "--:--"}</span>
+      </div>
+      <div className="mt-2 flex items-center justify-center gap-4">
+        <button type="button" disabled={!ready || !duration} aria-label="5초 뒤로" onClick={() => skip(-5)}><RotateCcw size={16}/>5초</button>
+        <button type="button" disabled={!ready} className="transport-main" onClick={togglePlayback}>
+          {playing ? <Pause size={17} fill="currentColor"/> : <Play size={17} fill="currentColor"/>}
+          {playing ? "일시정지" : "재생"}
+        </button>
+        <button type="button" disabled={!ready || !duration} aria-label="5초 앞으로" onClick={() => skip(5)}>5초<RotateCw size={16}/></button>
+      </div>
+    </div>
+  );
+}
+
+function useTrack(key: string, initial: boolean) {
+  const [visible, setVisible] = useState(() => {
+    try { return localStorage.getItem(key) === null ? initial : localStorage.getItem(key) === "1"; }
+    catch { return initial; }
+  });
+  return [visible, () => {
+    setVisible(!visible);
+    try { localStorage.setItem(key, visible ? "0" : "1"); } catch { /* Session only. */ }
+  }] as const;
+}
+
+interface ReaderProps {
+  lines: LyricLine[];
+  index: number;
+  synced: boolean;
+  font: string;
+  color: string;
+  anchor?: { index: number | null; select: (index: number) => void };
+}
+
+export function StageLyrics({ lines, index, synced, font, color, anchor }: ReaderProps) {
+  const [pron, togglePron] = useTrack("songbook:show-pron", true);
+  const [trans, toggleTrans] = useTrack("songbook:show-translation", false);
+  const [paused, setPaused] = useState(false);
+  const reader = useRef<HTMLDivElement>(null);
+  const follow = synced && !paused && !anchor;
+  const next = synced ? lines.findIndex((line, i) => i > index && !!line.text.trim()) : -1;
+  useEffect(() => {
+    const box = reader.current;
+    if (!follow || !box) return;
+    const current = box.querySelector<HTMLElement>('[data-role="current"]');
+    const top = current ? current.offsetTop - (box.clientHeight - current.offsetHeight) * .4 : 0;
+    if (!current && index >= 0) return;
+    box.scrollTo({ top, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+  }, [follow, index, lines, pron, trans, font]);
+  const pause = () => { if (follow) setPaused(true); };
+  return (
+    <section className="stage-lyrics" aria-label="노래 가사">
+      <div className="stage-lyric-bar">
+        <h2><AudioLines size={19}/>가사</h2>
+        {lines.some((l) => l.pron) && <button type="button" data-testid="pron-toggle" aria-pressed={pron} onClick={togglePron}>발음</button>}
+        {lines.some((l) => l.trans) && <button type="button" aria-pressed={trans} onClick={toggleTrans}>번역</button>}
+        {synced && !anchor && (
+          <button className="stage-follow" type="button" aria-pressed={follow} onClick={() => setPaused(!paused)}>
+            <LocateFixed size={15}/>{follow ? "자동 스크롤" : "현재 줄로"}
+          </button>
+        )}
+        {anchor && <span>시작할 줄 선택</span>}
+      </div>
+      <div ref={reader} className={`stage-reader ${font}`} style={{ color }} tabIndex={0} role="region" aria-label="가사 스크롤"
+        onWheel={pause} onTouchMove={pause}
+        onPointerDown={(e) => { if (e.target === e.currentTarget && e.nativeEvent.offsetX >= e.currentTarget.clientWidth) pause(); }}
+        onKeyDown={(e) => { if (["PageUp","PageDown","ArrowUp","ArrowDown","Home","End"," "].includes(e.key)) pause(); }}>
+        {!lines.length && <div className="stage-empty"><Music2/>등록된 가사가 없어요</div>}
+        {lines.map((line,i) => {
+          if (!line.text.trim()) return <div key={i} className="h-5" aria-hidden/>;
+          const current = synced && index === i;
+          const selectable = anchor && line.time !== null;
+          return (
+            <p key={i} data-testid="lyric-line" data-role={current ? "current" : next === i ? "next" : synced && i < index ? "past" : "other"}
+              data-anchor={anchor?.index === i ? "true" : undefined} aria-current={current || undefined}
+              role={selectable ? "button" : undefined} tabIndex={selectable ? 0 : undefined}
+              onClick={selectable ? () => anchor.select(i) : undefined}
+              onKeyDown={selectable ? (e) => {
+                if (e.key === "Enter" || e.key === " ") { e.preventDefault(); anchor.select(i); }
+              } : undefined}>
+              <LinkifiedText text={line.text}/>
+              {pron && line.pron && <span data-testid="line-pron" className="stage-pron">{line.pron}</span>}
+              {trans && line.trans && <span className="stage-trans">{line.trans}</span>}
+            </p>
+          );
+        })}
+      </div>
+    </section>
+  );
+}

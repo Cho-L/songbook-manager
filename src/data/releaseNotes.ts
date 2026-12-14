@@ -8,6 +8,33 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 5,
+    date: "2026-12-14",
+    title: "노래책 꾸미기부터 공연과 OBS 자막까지",
+    changes: [
+      {
+        title: "노래책 꾸미기는 저장해야 적용돼요",
+        description: "등록곡으로 배경과 글꼴을 미리 보고 ‘저장된 모습’과 비교하세요. ‘저장’을 누르면 방문자에게도 반영돼요.",
+      },
+      {
+        title: "노래 부르기와 공연 모드",
+        description: "반주를 5초씩 앞뒤로 이동할 수 있어요. 가사를 직접 스크롤한 뒤 ‘현재 줄로’를 누르면 다시 노래를 따라가요.",
+      },
+      {
+        title: "가사와 플레이리스트 검색",
+        description: "곡 상세에서 원하는 구절을 찾고 발음과 번역을 따로 켜 보세요. 플레이리스트는 이름으로 검색할 수 있어요.",
+      },
+      {
+        title: "원하는 자막만 골라서 표시",
+        description: "‘방송 오버레이 → 가사 스튜디오 열기’에서 원문과 발음을 같은 크기로 띄우거나 번역을 추가하세요. 긴 가사로 배치도 확인할 수 있어요.",
+      },
+      {
+        title: "가사에 한국어 번역 추가",
+        description: "곡 추가·수정 화면의 ‘가사 번역’에서 번역을 직접 입력하거나 붙여 넣고 미리 보세요. 싱크가 있는 원문에 맞춰 OBS에 표시돼요.",
+      },
+    ],
+  },
+  {
     version: 4,
     date: "2026-12-13",
     title: "내 노래책에 레코드 표지가 생겼어요",

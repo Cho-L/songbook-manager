@@ -62,7 +62,7 @@ function BookRoutes() {
         path="/songs/new"
         element={
           <RequireOwner>
-            <SongFormPage songs={songs} onAdd={addSong} onUpdate={updateSong} />
+            <SongFormPage loading={loading} songs={songs} onAdd={addSong} onUpdate={updateSong} />
           </RequireOwner>
         }
       />
@@ -70,7 +70,7 @@ function BookRoutes() {
         path="/songs/:id/edit"
         element={
           <RequireOwner>
-            <SongFormPage songs={songs} onAdd={addSong} onUpdate={updateSong} />
+            <SongFormPage loading={loading} songs={songs} onAdd={addSong} onUpdate={updateSong} />
           </RequireOwner>
         }
       />
@@ -121,7 +121,7 @@ function BookRoutes() {
         path="/design"
         element={
           <RequireOwner>
-            <BookDesignPage />
+            <BookDesignPage key={ownerId} songs={songs} />
           </RequireOwner>
         }
       />

@@ -14,14 +14,15 @@ export function YouTubeSearchPicker({
   currentVideoId,
   onSelect,
 }: YouTubeSearchPickerProps) {
-  const [query, setQuery] = useState(initialQuery);
+  const [manualQuery, setQuery] = useState<string>();
+  const query = manualQuery ?? initialQuery;
   const [results, setResults] = useState<YouTubeSearchResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searched, setSearched] = useState(false);
 
   async function handleSearch() {
-    if (!query.trim()) return;
+    if (loading || !query.trim()) return;
     setLoading(true);
     setError(null);
     setSearched(true);
@@ -50,12 +51,13 @@ export function YouTubeSearchPicker({
           aria-label="YouTube 검색어"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && handleSearch()}
+          onKeyDown={(e) => !e.nativeEvent.isComposing && e.key === "Enter" && handleSearch()}
           placeholder="제목 가수 (예: 밤편지 아이유)"
-          className="flex-1 rounded-lg bg-white/[0.06] border border-white/10 px-3 py-2.5 text-[14px] placeholder-white/30 outline-none focus:border-amber-400/50"
+          className="min-w-0 flex-1 rounded-lg bg-white/[0.06] border border-white/10 px-3 py-2.5 text-[14px] placeholder-white/30 outline-none focus:border-amber-400/50"
         />
         <button
           type="button"
+          disabled={loading || !query.trim()}
           onClick={handleSearch}
           aria-label="YouTube 검색"
           title="YouTube 검색"
@@ -65,6 +67,11 @@ export function YouTubeSearchPicker({
         </button>
       </div>
 
+      {manualQuery !== undefined && initialQuery && manualQuery !== initialQuery && (
+        <button type="button" className="mt-2 text-sm text-amber-200" onClick={() => setQuery(undefined)}>
+          제목과 가수로 다시 채우기
+        </button>
+      )}
       {loading && (
         <p className="text-[13px] text-white/40 mt-3">YouTube 영상 검색 중...</p>
       )}

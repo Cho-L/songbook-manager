@@ -1,0 +1,69 @@
+.song-editor {
+  min-height: 100dvh;
+  background: radial-gradient(ellipse 55% 34rem at 12% 0%,#392d473d,transparent), #10111a;
+  color: #faf8ff;
+  padding: 0 max(1rem,(100% - 74rem)/2) 5rem;
+}
+.song-editor header {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem;
+  padding-block: 1.15rem;
+  background: #10111afa;
+}
+.song-editor h1 { margin-right: auto; font-size: clamp(1.25rem,3vw,1.85rem); font-weight: 750; }
+.song-editor header button, .song-editor fieldset > section h2, .editor-caption, .editor-more summary {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  font-weight: 650;
+}
+.song-editor header button {
+  min-height: 2.7rem;
+  padding-inline: 1.1rem;
+  font-size: .94rem;
+  border-radius: 2rem;
+  background: #ffffff10;
+}
+.song-editor header button:last-of-type { background: #ffc466; color: #15121b; }
+.song-editor header button:hover { filter: brightness(1.1); }
+.editor-layout { display: grid; align-items: start; gap: 1.4rem; }
+.song-editor fieldset > section, .editor-more, .song-editor aside {
+  padding: clamp(1rem,2vw,1.55rem);
+  border: 1px solid #ffffff1c;
+  border-radius: 1.35rem;
+  background: #1a1c29;
+  min-width: 0;
+}
+.song-editor fieldset > section h2, .editor-more summary { font-size: 1.12rem; margin-bottom: 1rem; }
+.song-editor fieldset > section h2 svg, .editor-more summary svg { width: 1.25rem; color: #ffc466; }
+.song-editor small { font-size: .76rem; color: #c0c2d3; font-weight: 500; }
+.editor-hint { color: #b9bbcd; font-size: .9rem; margin: -.45rem 0 1.1rem; }
+.song-editor fieldset :is(input,textarea) { scroll-margin-top: 9rem; border-radius: .8rem; color: white; }
+.song-editor fieldset :is(input,textarea)::placeholder { color: #acaebd; }
+.song-editor [aria-invalid=true] { border-color: #ff9191; }
+.editor-more summary { cursor: pointer; margin: 0; }
+.editor-more summary svg:last-child { margin-left: auto; }
+.editor-more[open] summary svg:last-child { transform: rotate(180deg); }
+.editor-more[open] summary { margin-bottom: 1rem; }
+.editor-more:not([open]) summary::after { content: "태그 · BPM · 코드 등"; font-size: .78rem; color: #b9bbcd; font-weight: 400; }
+.song-editor aside { overflow-wrap: anywhere; border-color: var(--book-chrome-border); }
+.editor-caption { font-size: .85rem; color: var(--book-chrome-muted); margin-bottom: 1.3rem; }
+.song-editor aside > h2 { font-weight: 750; font-size: 1.65rem; line-height: 1.25; }
+.song-editor aside > p { color: var(--book-chrome-muted); margin-top: .35rem; }
+.editor-chips { display: flex; flex-wrap: wrap; gap: .45rem; margin: .9rem 0 1.3rem; }
+.editor-chips span { background: var(--book-chrome-surface); border-radius: 1rem; padding: .28rem .7rem; font-size: .83rem; min-width: 0; }
+.editor-empty { display: grid; place-content: center; justify-items: center; gap: 1rem; min-height: 17rem; font-size: .95rem; border: 1px dashed var(--book-chrome-border); border-radius: 1rem; color: var(--book-chrome-muted); }
+.song-editor .sheet-body { max-height: max(14rem, 100dvh - 31rem); }
+@media (min-width: 1024px) {
+  .editor-layout { grid-template-columns: minmax(0,1.14fr) minmax(0,1fr); }
+  .song-editor aside { position: sticky; top: 5.5rem; max-height: calc(100dvh - 6.5rem); overflow: auto; scrollbar-width: thin; }
+}
+@media (max-width: 1023px) {
+  .song-editor { max-width: 45rem; margin-inline: auto; }
+  .song-editor header button { padding-inline: .7rem; gap: .25rem; }
+}

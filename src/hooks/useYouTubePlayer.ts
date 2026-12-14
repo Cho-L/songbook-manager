@@ -2,6 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 // YouTube IFrame Player API의 최소 타입만 선언 (공식 @types 패키지를 새로 추가하지 않기 위함)
 interface YTPlayer {
+  playVideo(): void;
+  pauseVideo(): void;
+  seekTo(seconds: number, allowSeekAhead: boolean): void;
   getCurrentTime(): number;
   /** 영상 길이(초). 메타데이터가 아직 없으면 0 또는 undefined */
   getDuration?(): number;
@@ -22,6 +25,7 @@ interface YTNamespace {
       videoId: string;
       playerVars?: Record<string, number>;
       events?: {
+        onReady?: () => void;
         onStateChange?: (e: YTPlayerEvent) => void;
         onError?: (e: YTPlayerErrorEvent) => void;
       };
@@ -75,6 +79,9 @@ const BUFFERING_HANG_TIMEOUT_MS = 8000;
 const EMBED_BLOCKED_ERROR_CODES = new Set([2, 5, 100, 101, 150]);
 
 export interface YouTubePlayerState {
+  ready: boolean;
+  togglePlayback: () => void;
+  skip: (seconds: number) => void;
   currentTime: number;
   /** 영상 길이(초). 아직 모르면 0 — MR 길이와 원곡 길이 비교(싱크 보정 안내)에 쓴다 */
   duration: number;
@@ -116,6 +123,7 @@ export function useYouTubePlayer(
   onEnded?: () => void
 ): YouTubePlayerState {
   const playerRef = useRef<YTPlayer | null>(null);
+  const [readyFor, setReadyFor] = useState("");
   const intervalRef = useRef<number | null>(null);
   const bufferingTimeoutRef = useRef<number | null>(null);
   const [currentTime, setCurrentTime] = useState(0);
@@ -131,6 +139,7 @@ export function useYouTubePlayer(
     if (!enabled || !videoId) return;
     let cancelled = false;
     let failed = false;
+    setReadyFor("");
     setFailedPlayer(null);
     // 곡(영상)이 바뀌면 이전 곡의 재생 시간을 버린다 — 안 그러면 새 곡 가사가 이전 곡 시간 기준으로 계산된다.
     setCurrentTime(0);
@@ -172,6 +181,9 @@ export function useYouTubePlayer(
         videoId,
         playerVars: { rel: 0 },
         events: {
+          onReady: () => {
+            if (!cancelled && !failed) setReadyFor(containerId);
+          },
           onError: (e) => {
             if (EMBED_BLOCKED_ERROR_CODES.has(e.data)) {
               failPlayback();
@@ -250,5 +262,16 @@ export function useYouTubePlayer(
 
   // An embed error belongs to its player, even before the next player's effect runs.
   const playbackError = enabled && failedPlayer?.containerId === containerId && failedPlayer.videoId === videoId;
-  return { currentTime, duration, playbackError, phase, seekCount, getNow, getRate };
+  const ready = enabled && !!videoId && !playbackError && readyFor === containerId;
+  function togglePlayback() {
+    if (!ready) return;
+    if (phase === "playing" || phase === "buffering") playerRef.current?.pauseVideo();
+    else playerRef.current?.playVideo();
+  }
+  function skip(seconds: number) {
+    const now = getNow();
+    if (!ready || now === undefined || !duration) return;
+    playerRef.current?.seekTo(Math.max(0, Math.min(duration, now + seconds)), true);
+  }
+  return { currentTime, duration, playbackError, phase, seekCount, getNow, getRate, ready, togglePlayback, skip };
 }

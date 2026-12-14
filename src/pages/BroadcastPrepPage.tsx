@@ -19,9 +19,9 @@ import { defaultStudioConfig, toStoredConfig, type StudioConfig } from "../utils
 import { searchSongs } from "../utils/search";
 
 const SAMPLE_LINES = [
-  { text: "夜空を見上げて", pron: "요조라오 미아게테" },
-  { text: "星の声を聴いて", pron: "호시노 코에오 키이테" },
-  { text: "風に歌をのせて", pron: "카제니 우타오 노세테" },
+  { text: "夜空を見上げて", trans: "밤하늘을 올려다보면", pron: "요조라오 미아게테" },
+  { text: "星の声を聴いて", trans: "별의 목소리를 들어", pron: "호시노 코에오 키이테" },
+  { text: "風に歌をのせて", trans: "바람에 노래를 실어", pron: "카제니 우타오 노세테" },
 ];
 
 const panel = "rounded-2xl border border-white/10 bg-[#191626]";
@@ -46,6 +46,7 @@ function PrepPreview({ song, config }: { song?: Song; config: StudioConfig }) {
     v: 1, ts: 0, bookId: "preview", mode: "song",
     song: song ? toLiveSong(song) : { id: "sample", title: "별이 내리는 밤", artist: "샘플 곡" },
     lines: lines.map((line) => line.text),
+    trans: lines.map((line) => line.trans ?? ""),
     pron: lines.map((line) => line.pron ?? ""),
     lineIndex: Math.min(1, lines.length - 1), synced: true, index: 0, total: 1, queue: [],
   };
@@ -175,7 +176,7 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
       ...(!song.youtubeVideoId ? ["MR 없음"] : []),
       ...(!lines.length ? ["가사 없음"] : song.youtubeVideoId && !hasTimestamps(lines) ? ["가사 싱크 없음"] : []),
     ];
-    return { song, issues, hasPronunciation: lines.some((line) => line.pron) };
+    return { song, issues, hasTranslation: lines.some((line) => line.trans), hasPronunciation: lines.some((line) => line.pron) };
   });
   const needsReview = checks.filter((entry) => entry.issues.length > 0);
   const previewSong = selectedSongs[0];
@@ -433,7 +434,7 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
           ) : (
             <>
               <p className="mt-2 text-sm text-[#c5b7d6]">
-                {checks.length}곡 중 {needsReview.length}곡 확인 필요 · 한글 발음 {checks.filter((entry) => entry.hasPronunciation).length}곡
+                {checks.length}곡 중 {needsReview.length}곡 확인 필요 · 한글 발음 {checks.filter((entry) => entry.hasPronunciation).length}곡 · 번역 {checks.filter((entry) => entry.hasTranslation).length}곡
               </p>
               {!!needsReview.length && (
                 <ul className="mt-3 divide-y divide-white/10">
