@@ -8,6 +8,29 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 6,
+    date: "2026-12-14",
+    title: "공연 전 점검부터 가사 집중까지",
+    changes: [
+      {
+        title: "준비가 필요한 곡만 모아 보기",
+        description: "플레이리스트에서 ‘확인 필요’를 누르면 MR이나 가사, 싱크가 빠진 곡과 리허설에서 표시한 곡만 보여요. 실제 공연 순서는 그대로예요.",
+      },
+      {
+        title: "원하는 곡부터 리허설",
+        description: "내 플레이리스트에서 ‘여기서 리허설’을 누르면 OBS에 송출하지 않고 연습할 수 있어요. 다시 확인할 곡과 메모는 이 브라우저에 저장돼요.",
+      },
+      {
+        title: "노래하는 동안 가사 크게 보기",
+        description: "공연 모드에서 ‘가사 집중’을 누르거나 F 키를 눌러 보세요. 글자 크기를 네 단계로 조절할 수 있고, Esc로 기본 화면에 돌아와요.",
+      },
+      {
+        title: "다음 곡을 한눈에",
+        description: "화면 위에서 전체 곡 중 몇 번째인지 확인하세요. PC에서는 아래쪽 재생 버튼 옆에 현재 곡과 다음 곡이 표시돼요.",
+      },
+    ],
+  },
+  {
     version: 5,
     date: "2026-12-14",
     title: "노래책 꾸미기부터 공연과 OBS 자막까지",
