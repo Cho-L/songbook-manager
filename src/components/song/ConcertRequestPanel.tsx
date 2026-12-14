@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ExternalLink, ListMusic } from "lucide-react";
-import { getPublicRequestClient } from "../../services/songRequestRepository";
+import { getBroadcastQueue } from "../../services/songRequestRepository";
 import { nextPollDelay } from "../../utils/queueOverlay";
-import type { PublicQueue, PublicQueueItem } from "../../utils/songRequest";
+import type { BroadcastQueueItem } from "../../utils/songRequest";
 
 const POLL_MS = 5000;
 const TIMEOUT_MS = 8000;
@@ -12,16 +12,15 @@ interface Props {
   bookId: string;
   scheduledId?: string;
   locked: boolean;
-  canSchedule: (item: PublicQueueItem) => boolean;
-  onSchedule: (item: PublicQueueItem) => void;
+  canSchedule: (item: BroadcastQueueItem) => boolean;
+  onSchedule: (item: BroadcastQueueItem) => void;
 }
 
 export function ConcertRequestPanel({ bookId, scheduledId, locked, canSchedule, onSchedule }: Props) {
-  const [queue, setQueue] = useState<PublicQueue | null>(null);
+  const [queue, setQueue] = useState<BroadcastQueueItem[] | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    const client = getPublicRequestClient();
     const desktop = window.matchMedia("(min-width: 1024px)");
     let stopped = false;
     let failures = 0;
@@ -40,7 +39,7 @@ export function ConcertRequestPanel({ bookId, scheduledId, locked, canSchedule, 
       active = request;
       deadline = window.setTimeout(() => request.abort(), TIMEOUT_MS);
       try {
-        const latest = await client.getQueue(bookId, request.signal);
+        const latest = await getBroadcastQueue(bookId, request.signal);
         if (stopped || request.signal.aborted) return;
         failures = 0;
         setQueue(latest);
@@ -81,7 +80,7 @@ export function ConcertRequestPanel({ bookId, scheduledId, locked, canSchedule, 
     };
   }, [bookId]);
 
-  const approved = queue?.queue.filter((song) => song.status === "approved") ?? [];
+  const approved = queue?.filter((song) => song.status === "approved") ?? [];
 
   return (
     <section className="rounded-2xl border p-3.5" aria-labelledby="concert-requests"

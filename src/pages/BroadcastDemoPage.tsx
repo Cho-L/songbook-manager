@@ -6,7 +6,7 @@ import { QueueOverlayView } from "../components/overlay/QueueOverlayView";
 import type { LiveState } from "../utils/liveBroadcast";
 import { defaultStudioConfig } from "../utils/overlayStudio";
 import { DEFAULT_QUEUE_OVERLAY } from "../utils/queueOverlay";
-import type { PublicQueue } from "../utils/songRequest";
+import type { BroadcastQueue } from "../utils/songRequest";
 
 const SONGS = [
   {
@@ -67,7 +67,7 @@ export function BroadcastDemoPage() {
     pron: current.lyrics.map((line) => line.pron),
     lineIndex: position.line, synced: true, index: position.song, total: SONGS.length, queue: [],
   };
-  const queue: PublicQueue = {
+  const queue: BroadcastQueue = {
     accepting: true, pendingCount: 0,
     queue: SONGS.slice(position.song).map(({ id, title, artist, requesterName }, index) => ({
       id, songId: id, title, artist, requesterName, status: index === 0 ? "playing" : "approved",

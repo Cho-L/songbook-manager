@@ -296,7 +296,7 @@ export function RequestQueuePage() {
 
         <section id="obs-settings" hidden={panel !== "obs"} className="rounded-xl border px-4 py-3 mb-6" style={box} aria-labelledby="req-obs" data-testid="obs-queue-section">
           <h2 id="req-obs" className="text-[13.5px] font-semibold mb-1">OBS 대기열 화면 주소</h2>
-          <p className="text-[11.5px] mb-2" style={muted}>목록 일치는 서버 공개 대기열 기준이며 OBS 실행 여부는 확인할 수 없어요. OBS → 소스 추가 → 브라우저에 붙여넣으세요. 로그인/비밀키 없이 승인된 곡의 제목·가수·신청자 이름만 보여요. 승인/완료하면 몇 초 안에 바뀌어요.</p>
+          <p className="text-[11.5px] mb-2" style={muted}>목록 일치는 서버 공개 대기열 기준이며 OBS 실행 여부는 확인할 수 없어요. OBS → 소스 추가 → 브라우저에 붙여넣으세요. 공개 주소에는 곡과 가수만 표시돼요. 신청자 표시는 OBS 브라우저에서 노래책 소유자로 로그인한 경우에만 가능해요. 승인/완료하면 몇 초 안에 바뀌어요.</p>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-2 text-[12px]">
             <label className="block" style={muted}>대기 곡 수
               <input type="number" min={1} max={12} data-testid="qo-n" value={qo.n} onChange={(e) => setQo((v) => ({ ...v, n: Math.min(12, Math.max(1, Number(e.target.value) || 1)) }))} className="book-input w-full mt-1 rounded-lg border px-2 py-1.5 text-[13px] outline-none" style={{ ...box, color: "var(--book-chrome-text)" }} />

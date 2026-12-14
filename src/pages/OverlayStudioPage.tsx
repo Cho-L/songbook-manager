@@ -32,7 +32,7 @@ import {
   type StudioConfig,
 } from "../utils/overlayStudio";
 import type { QueueOverlaySettings } from "../utils/queueOverlay";
-import type { PublicQueue } from "../utils/songRequest";
+import type { BroadcastQueue } from "../utils/songRequest";
 
 // 미리보기 샘플 (실제 곡/신청 데이터가 아니다). 긴 제목으로 줄바꿈도 함께 확인할 수 있다.
 const SAMPLE_LIVE: LiveState = {
@@ -55,7 +55,7 @@ const LONG_LYRICS: LiveState = {
   pron: ["요조라오 미아게테", "토오쿠 하나레테 이테모 키미노 야사시이 우타고에가 이마모 코노 마치니 히비이테이루", "카제가 솟토 우타우"],
   trans: ["밤하늘을 올려다보면", "멀리 떨어져 있어도 네 다정한 노랫소리가 지금도 이 거리에 울려 퍼져", "바람이 살며시 노래해"],
 };
-const SAMPLE_QUEUE: PublicQueue = {
+const SAMPLE_QUEUE: BroadcastQueue = {
   accepting: true, pendingCount: 0,
   queue: [
     { id: "a", title: "지금 부르는 곡", artist: "샘플 가수", requesterName: "철수", status: "playing" },
@@ -427,7 +427,7 @@ function QueueControls({ s, onChange, field }: { s: QueueOverlaySettings; onChan
         <div className="grid grid-cols-2 gap-x-3">
           <Toggle label="곡 제목" checked={s.st} onChange={(v) => onChange({ st: v })} testId="q-st" />
           <Toggle label="가수" checked={s.sa} onChange={(v) => onChange({ sa: v })} testId="q-sa" />
-          <Toggle label="신청자" checked={s.req} onChange={(v) => onChange({ req: v })} testId="q-req" />
+          <Toggle label="신청자 (본인 로그인 시)" checked={s.req} onChange={(v) => onChange({ req: v })} testId="q-req" />
           <Toggle label="재생 중인 곡" checked={s.sc} onChange={(v) => onChange({ sc: v })} testId="q-sc" />
           <Toggle label="다음 곡(대기 목록)" checked={s.sn} onChange={(v) => onChange({ sn: v })} testId="q-sn" />
           <Toggle label="제목 줄" checked={s.head} onChange={(v) => onChange({ head: v })} testId="q-head" />

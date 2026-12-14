@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { getAdminRequestRepository, RequestConflictError } from "../src/services/songRequestRepository";
+import { getAdminRequestRepository, getPublicRequestClient, getBroadcastQueue, RequestConflictError } from "../src/services/songRequestRepository";
 
 test("guarded concert transitions cannot take another book, changed song, or active request", async (context) => {
   const originalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
@@ -18,12 +18,16 @@ test("guarded concert transitions cannot take another book, changed song, or act
     if (originalStorage) Object.defineProperty(globalThis, "localStorage", originalStorage);
     else Reflect.deleteProperty(globalThis, "localStorage");
   });
-  const fixture = { bookId: "book-a", songId: "song-x", id: "request-x", status: "approved" };
+  const fixture = { requesterName: "owner-only", title: "song", artist: "artist", bookId: "book-a", songId: "song-x", id: "request-x", status: "approved" };
   storage.set("songbook:song-requests:book-a", JSON.stringify([
     fixture,
     { ...fixture, id: "request-y", songId: "song-y", status: "playing" },
   ]));
   const repo = getAdminRequestRepository();
+  const publicData = await getPublicRequestClient().getQueue("book-a");
+  assert.deepEqual(Object.keys(publicData.queue[0]).sort(), ["artist","songId","status","title"]);
+  const named = await getBroadcastQueue("book-a", new AbortController().signal);
+  assert.equal(named[0].requesterName, "owner-only");
   const guard = { bookId: "book-a", songId: "song-x", from: "approved" as const };
   await assert.rejects(repo.setStatus("request-x", "playing", { ...guard, bookId: "another-book" }), RequestConflictError);
   await assert.rejects(repo.setStatus("request-x", "playing", { ...guard, songId: "another-song" }), RequestConflictError);

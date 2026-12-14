@@ -109,7 +109,7 @@ ok("접수 설정 없는 노래책 → 403", res.status === 403);
 await db.exec(`update song_requests set status='approved' where title='곡2'`);
 res = await call("GET", { query: `?book=${BOOK}`, origin: null });
 body = await j(res);
-ok("공개 큐: 승인된 곡만, 허용 필드만", res.status === 200 && body.accepting === true && body.queue.every((q) => Object.keys(q).sort().join() === "artist,id,requesterName,songId,status,title"), JSON.stringify(body));
+ok("공개 큐: 승인된 곡만, 허용 필드만", res.status === 200 && body.accepting === true && body.queue.length > 0 && body.queue.every((q) => Object.keys(q).sort().join() === "artist,songId,status,title"), JSON.stringify(body));
 ok("공개 큐: pendingSongIds 는 곡 id 문자열만", Array.isArray(body.pendingSongIds) && body.pendingSongIds.every((x) => typeof x === "string"));
 ok("공개 큐 응답에 해시/비밀 없음", !JSON.stringify(body).includes(keyRow) && !JSON.stringify(body).includes(SECRET));
 ok("공개 큐: book 파라미터 검증", (await call("GET", { query: "?book=zzz", origin: null })).status === 400);

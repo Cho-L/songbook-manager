@@ -236,7 +236,7 @@ export function SongRequestPage({ songs, loading, error }: Props) {
               <div className="grid items-center gap-3 sm:grid-cols-[1fr_minmax(11rem,45%)]">
                 <div>
                   <label className="font-semibold" htmlFor="req-name">신청자 닉네임</label>
-                  <p className="viewer-muted mt-1 text-xs leading-relaxed" id="name-note">승인되면 닉네임이 대기열과 방송에 표시될 수 있어요.</p>
+                  <p className="viewer-muted mt-1 text-xs leading-relaxed" id="name-note">닉네임은 방송인 관리 화면과 방송에 표시될 수 있어요. 공개 대기열에는 표시되지 않아요.</p>
                 </div>
                 <input id="req-name" ref={nameRef} data-testid="request-name" value={name} maxLength={NAME_MAX}
                   aria-describedby="name-note" onChange={(e) => setName(e.target.value)} placeholder="방송에 표시할 이름"
@@ -336,7 +336,7 @@ export function SongRequestPage({ songs, loading, error }: Props) {
                 <div className="viewer-record" aria-hidden />
                 <div className="min-w-0">
                   <p className="break-words text-xl font-bold">{current?.title ?? (queue ? "재생 중인 곡이 없어요" : queueError ? "조회 실패" : "확인 중…")}</p>
-                  {current && <p className="viewer-muted mt-1 break-words text-sm">{current.artist} · {current.requesterName} 님 신청</p>}
+                  {current && <p className="viewer-muted mt-1 break-words text-sm">{current.artist}</p>}
                 </div>
               </div>
             </div>
@@ -350,11 +350,11 @@ export function SongRequestPage({ songs, loading, error }: Props) {
             )}
             <ol data-testid="public-queue" className="viewer-waiting">
               {waiting.map((q, index) => (
-                <li key={q.id}>
+                <li key={q.songId ?? index}>
                   <span className="viewer-number">{String(index + 1).padStart(2, "0")}</span>
                   <div className="min-w-0">
                     <strong className="block break-words text-sm">{q.title}</strong>
-                    <span className="viewer-muted block break-words text-xs">{q.artist} · {q.requesterName} 님 신청</span>
+                    <span className="viewer-muted block break-words text-xs">{q.artist}</span>
                   </div>
                 </li>
               ))}

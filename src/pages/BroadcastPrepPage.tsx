@@ -1,3 +1,4 @@
+import { useAuth } from "../hooks/useAuth";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Bookmark, ListMusic, Mic, Monitor, Search, Send } from "lucide-react";
@@ -92,6 +93,8 @@ interface Props {
 
 export function BroadcastPrepPage({ songs, loading, error }: Props) {
   const { ownerId = "" } = useParams();
+  const { profile } = useAuth();
+  const ownsBook = profile?.id === ownerId;
   const book = `/books/${encodeURIComponent(ownerId)}`;
   const [params, setParams] = useSearchParams();
   const songId = params.get("song");
@@ -264,7 +267,7 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
         )}
       </header>
 
-      <ConcertRecoveryPanel key={ownerId} bookId={ownerId} songs={bookSongs} playlists={playlists} />
+      {ownsBook && <ConcertRecoveryPanel key={ownerId} bookId={ownerId} songs={bookSongs} playlists={playlists} />}
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
         <section className={`${panel} p-4 sm:p-5`} aria-labelledby="prep-preview">
@@ -447,12 +450,12 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
         </section>
 
         <section className={`${panel} divide-y divide-white/10 px-4 sm:px-5`} aria-label="방송 설정">
-          <Link to={`${book}/requests`} className="flex min-h-14 items-center gap-2.5 rounded-md py-3 text-sm">
+          {ownsBook && <Link to={`${book}/requests`} className="flex min-h-14 items-center gap-2.5 rounded-md py-3 text-sm">
             <Send className="size-4 shrink-0 text-[#dcc1ff]" aria-hidden="true" />
             <span className="flex-1">신청곡 접수</span>
             <span className="text-xs text-[#c5b7d6]">{accepting === null ? "확인 중" : accepting === "error" ? "조회 실패" : accepting ? "접수 중" : "접수 닫힘"}</span>
             <ArrowRight className="size-4" aria-hidden="true" />
-          </Link>
+          </Link>}
           <Link to={`${book}/overlay-studio`} className="flex min-h-14 items-center gap-2.5 rounded-md py-3 text-sm">
             <Monitor className="size-4 shrink-0 text-[#dcc1ff]" aria-hidden="true" />
             <span className="flex-1">OBS 오버레이 설정</span><ArrowRight className="size-4" aria-hidden="true" />

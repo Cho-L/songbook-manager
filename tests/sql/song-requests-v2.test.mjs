@@ -64,6 +64,24 @@ const second = await cond("rejected", ["pending", "approved"].filter((x) => x ==
 ok("첫 화면 승인 1건 반영", first === 1);
 ok("두 번째 화면의 거절은 0건 → 충돌 감지(승인 결과를 덮지 않음)", second === 0 && (await st())[p] === "approved");
 
+// --- Public projection and owner-only access, including for site administrators.
+await db.exec(`update profiles set role='super_admin' where id='${B}'`);
+const visible = (uid) => as("authenticated", uid, async () =>
+  (await db.query("select requester_name from song_requests where book_id=$1", [A])).rows.length);
+ok("기존 최고관리자 예외 재현", (await visible(B)) > 0);
+const privacy = sql("migrations/20261214_request_privacy.sql");
+await db.exec(privacy);
+await db.exec(privacy);
+ok("본인만 신청 기록 조회", (await visible(A)) > 0 && (await visible(B)) === 0);
+ok("타 채널 최고관리자도 재생 불가", (await start(B, r3)) === false);
+q = await pub();
+ok("공개 RPC 항목은 곡 정보와 상태만", q.queue.length > 0 && q.queue.every(row =>
+  Object.keys(row).sort().join(",") === "artist,songId,status,title"));
+ok("본인 재생 유지", await start(A, r3));
+ok("익명 및 일반 계정은 RPC 직접 실행 불가", (await db.query(
+  "select has_function_privilege('anon','public.get_public_request_queue(uuid)','execute') or has_function_privilege('authenticated','public.get_public_request_queue(uuid)','execute') as allowed"
+)).rows[0].allowed === false);
+
 // --- 롤백
 await db.exec(sql("migrations/20261012_request_queue_v2_rollback.sql"));
 q = await pub();

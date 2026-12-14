@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { getPublicRequestClient } from "../services/songRequestRepository";
+import { useAuth } from "../hooks/useAuth";
+import { getBroadcastQueue, getPublicRequestClient } from "../services/songRequestRepository";
 import { type PublicQueue } from "../utils/songRequest";
 import { QueueOverlayView } from "../components/overlay/QueueOverlayView";
 import { useOverlayConfig } from "../hooks/useOverlayConfig";
@@ -11,18 +12,19 @@ const QUEUE_TIMEOUT_MS = 8000;
 
 /**
  * OBS 브라우저 소스용 "신청곡 대기열" 오버레이 (/overlay/queue?book=<노래책 id>).
- * 로그인/토큰이 필요 없다. 시청자 신청 페이지와 같은 공개 서버 API(/api/song-requests)만 읽으며,
- * 그 응답에는 승인/재생 중인 곡의 제목·가수·신청자 표시명만 들어 있다 (DB 키/해시/관리자 정보 없음).
+ * 공개 주소는 익명 목록만 읽는다. 본인 세션에서만 RLS로 보호된 목록을 읽는다.
  * 갱신: 4초마다 조회 + 관리자 화면이 같은 브라우저에서 열려 있으면 변경 즉시 알림(BroadcastChannel).
  * 연결이 끊기면 마지막 목록을 유지하고 재시도 간격을 늘리며, 돌아오면(온라인/탭 활성화) 즉시 다시 동기화한다.
  */
 export function QueueOverlayPage() {
   const [params] = useSearchParams();
   const book = params.get("book");
-  return <BookQueueOverlay key={book} book={book} params={params} />;
+  const { profile } = useAuth();
+  const owner = !!book && profile?.id === book;
+  return <BookQueueOverlay key={book + ":" + owner} owner={owner} book={book} params={params} />;
 }
 
-function BookQueueOverlay({ book, params }: { book: string | null; params: URLSearchParams }) {
+function BookQueueOverlay({ owner, book, params }: { owner: boolean; book: string | null; params: URLSearchParams }) {
   const urlSettings = useMemo(() => parseQueueOverlay(params), [params]);
   // cfg=1 (Overlay Studio 주소): 저장된 설정을 불러와 쓴다. 못 불러오는 동안/저장된 게 없으면 URL 설정(없으면 기본값)으로 보여준다.
   // cfg 가 없는 옛 주소는 예전과 똑같이 URL 만 쓰고, 설정 요청을 아예 하지 않는다.
@@ -30,6 +32,7 @@ function BookQueueOverlay({ book, params }: { book: string | null; params: URLSe
   const saved = useOverlayConfig("queue", book, useSaved);
   const settings = saved.config ? saved.config.queue : urlSettings;
   const box = useSaved ? (saved.config ? saved.config.box : undefined) : undefined;
+  const named = owner && settings.req && urlSettings.req && (!useSaved || !!saved.config);
   const client = useMemo(() => getPublicRequestClient(), []);
   const [queue, setQueue] = useState<PublicQueue | null>(null);
   const [stale, setStale] = useState(false);
@@ -70,7 +73,9 @@ function BookQueueOverlay({ book, params }: { book: string | null; params: URLSe
       active = request;
       deadline = window.setTimeout(() => request.abort(), QUEUE_TIMEOUT_MS);
       try {
-        const q = await client.getQueue(book, request.signal);
+        const q = named
+          ? { accepting: false, pendingCount: 0, queue: await getBroadcastQueue(book, request.signal) }
+          : await client.getQueue(book, request.signal);
         if (stopped) return;
         failures = 0;
         okAtRef.current = Date.now();
@@ -78,6 +83,7 @@ function BookQueueOverlay({ book, params }: { book: string | null; params: URLSe
         setStale(false);
       } catch {
         if (stopped) return;
+        if (named) setQueue(null);
         failures += 1;
         const overdue = okAtRef.current ? Date.now() - okAtRef.current > staleMs : failures >= 3;
         if (request.signal.aborted || overdue) setStale(true);
@@ -114,11 +120,11 @@ function BookQueueOverlay({ book, params }: { book: string | null; params: URLSe
       window.removeEventListener("online", wake);
       bc?.close();
     };
-  }, [book, client, pollMs, staleMs]);
+  }, [book, client, pollMs, staleMs, named]);
 
   return (
     <div style={{ position: "fixed", inset: 0, background: "transparent" }}>
-      {!book ? <div style={{ padding: 12, color: "#fff", textShadow: "0 1px 3px rgba(0,0,0,.7)" }}>주소에 book= 이 없어요</div> : <QueueOverlayView queue={queue} settings={settings} box={box} stale={stale} />}
+      {!book ? <div style={{ padding: 12, color: "#fff", textShadow: "0 1px 3px rgba(0,0,0,.7)" }}>주소에 book= 이 없어요</div> : <QueueOverlayView queue={queue} settings={{ ...settings, req: named }} box={box} stale={stale} />}
     </div>
   );
 }
