@@ -5,6 +5,7 @@ import { canManageBook } from "../utils/permissions";
 
 interface RequireOwnerProps {
   children: ReactNode;
+  ownerOnly?: boolean;
 }
 
 /**
@@ -14,7 +15,7 @@ interface RequireOwnerProps {
  * 실제 데이터 보호는 Supabase RLS가 하지만, 화면 단에서도 같은 기준으로
  * 애초에 접근 자체를 막아 지시서 5·6번 요구사항을 충족한다.
  */
-export function RequireOwner({ children }: RequireOwnerProps) {
+export function RequireOwner({ children, ownerOnly = false }: RequireOwnerProps) {
   const { ownerId } = useParams();
   const location = useLocation();
   const { profile, loading } = useAuth();
@@ -32,7 +33,7 @@ export function RequireOwner({ children }: RequireOwnerProps) {
     return <Navigate to="/admin/login" replace state={{ from: location.pathname + location.search }} />;
   }
 
-  if (!canManageBook(profile, ownerId)) {
+  if (ownerOnly ? profile.id !== ownerId : !canManageBook(profile, ownerId)) {
     return <Navigate to={`/books/${ownerId}`} replace />;
   }
 

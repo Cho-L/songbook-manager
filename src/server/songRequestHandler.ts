@@ -1,4 +1,4 @@
-import { SUBMIT_ERRORS, makeRequesterKey, parseSubmitBody, isUuid } from "../utils/songRequest";
+import { publicQueueSnapshot, SUBMIT_ERRORS, makeRequesterKey, parseSubmitBody, isUuid } from "../utils/songRequest";
 
 /**
  * /api/song-requests — Cloudflare Worker 에서 호출되는 공개 신청 API.
@@ -162,7 +162,7 @@ export async function handleSongRequests(request: Request, env: SongRequestEnv, 
     if (!isUuid(book)) return fail("bad_request");
     try {
       const data = await rpc(env, fetchImpl, "get_public_request_queue", { p_book_id: book });
-      return json(200, data, { "Cache-Control": "public, max-age=3" });
+      return json(200, publicQueueSnapshot(data));
     } catch (e) {
       logFailure("get_queue", e);
       return fail("server_error", {}, e instanceof RpcError ? e.reason : "unexpected");

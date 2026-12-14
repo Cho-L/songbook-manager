@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { DEFAULT_QUEUE_OVERLAY, buildQueueOverlayUrl, nextPollDelay, parseQueueOverlay, toQueueView } from "../src/utils/queueOverlay.ts";
 import { canTransition, type PublicQueue } from "../src/utils/songRequest.ts";
 
-const item = (id: string, status: "approved" | "playing") => ({ id, title: id, artist: "a", requesterName: "r", status });
+const item = (id: string, status: "approved" | "playing") => ({ songId: id, title: id, artist: "a", status });
 
 test("기본값/범위 보정/잘못된 색 무시", () => {
   assert.deepEqual(parseQueueOverlay(new URLSearchParams("book=x")), DEFAULT_QUEUE_OVERLAY);
@@ -20,7 +20,7 @@ test("URL 생성 ↔ 파싱 왕복, 기본값은 생략", () => {
 test("재생 중 1곡 + 대기 n곡 + 나머지 수", () => {
   const q: PublicQueue = { accepting: true, pendingCount: 0, queue: [item("p", "playing"), ...["a", "b", "c", "d"].map((i) => item(i, "approved"))] };
   const v = toQueueView(q, 2);
-  assert.equal(v.playing?.id, "p"); assert.deepEqual(v.upcoming.map((x) => x.id), ["a", "b"]); assert.equal(v.more, 2);
+  assert.equal(v.playing?.songId, "p"); assert.deepEqual(v.upcoming.map((x) => x.songId), ["a", "b"]); assert.equal(v.more, 2);
   assert.deepEqual(toQueueView(null, 5), { playing: null, upcoming: [], more: 0 });
   assert.equal(toQueueView({ ...q, queue: [item("x", "playing"), item("y", "playing")] }, 5).upcoming.length, 1); // 재생 중이 둘로 와도 한 곡만 재생 중
 });

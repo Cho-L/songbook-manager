@@ -22,7 +22,7 @@ import { AutoLyricsBar } from "../components/song/AutoLyricsBar";
 import { buildLiveLyrics, buildLiveQueue, toLiveSong, type LiveStateInput } from "../utils/liveBroadcast";
 import { canManageBook } from "../utils/permissions";
 import { clearConcertRecovery, readConcertRecovery } from "../utils/concertRecovery";
-import type { PublicQueueItem } from "../utils/songRequest";
+import type { BroadcastQueueItem } from "../utils/songRequest";
 import type { Song } from "../types/song";
 
 interface ConcertModePageProps {
@@ -70,7 +70,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
   const [searchParams] = useSearchParams();
   const rehearsal = searchParams.get("rehearsal") === "1";
   const { profile: currentUser } = useAuth();
-  const showRequestPanel = !rehearsal && Boolean(ownerId) && canManageBook(currentUser, ownerId);
+  const showRequestPanel = !rehearsal && Boolean(ownerId) && currentUser?.id === ownerId;
   const { songIds: playlistSongIds, loading: playlistLoading } = usePlaylistSongIds(playlistId);
   const { design } = useBookDesign(ownerId);
   const { preferences } = usePreferences(currentUser?.id);
@@ -289,7 +289,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
   const displayedChords = transposeChordsText(song?.chords, 0);
   const nextTitle = scheduled?.song.title ?? nextSong?.title;
   const nextLabel = scheduled ? "예약 신청곡 시작" : requested ? "신청곡 완료하고 공연 복귀" : index + 1 >= total ? "공연 마치기" : "다음 곡";
-  const findRequestSong = (item: PublicQueueItem) =>
+  const findRequestSong = (item: BroadcastQueueItem) =>
     songs.find((candidate) => candidate.id === item.songId && candidate.ownerId === ownerId);
 
   if (loading || playlistLoading) {
