@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight, RotateCcw, Maximize, Lock, LockOpen } from "lucide-react";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { ChevronLeft, ChevronRight, RotateCcw, Maximize, Lock, LockOpen, ScanText, ListMusic, SkipForward, Minus, Plus } from "lucide-react";
 import { parseLyrics, hasTimestamps, findCurrentLyricIndex } from "../utils/lyrics";
 import { transposeChordsText } from "../utils/transpose";
 import { useYouTubePlayer } from "../hooks/useYouTubePlayer";
@@ -9,6 +9,7 @@ import { usePlaylistSongIds } from "../hooks/usePlaylists";
 import { useWakeLock } from "../hooks/useWakeLock";
 import { usePreferences } from "../hooks/usePreferences";
 import { useBookDesign } from "../hooks/useBookDesign";
+import { getBookAppearance } from "../utils/bookAppearance";
 import { getChromeCssVars, hasLowTextContrast } from "../utils/color";
 import { RehearsalFollowUpEditor } from "../components/song/RehearsalFollowUpEditor";
 import { ConcertRequestPanel } from "../components/song/ConcertRequestPanel";
@@ -69,6 +70,8 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const rehearsal = searchParams.get("rehearsal") === "1";
+  const reviewOnly = useLocation().state?.reviewOnly === true;
+  const fromPlaylist = searchParams.get("from") === "playlist";
   const { profile: currentUser } = useAuth();
   const showRequestPanel = !rehearsal && Boolean(ownerId) && currentUser?.id === ownerId;
   const { songIds: playlistSongIds, loading: playlistLoading } = usePlaylistSongIds(playlistId);
@@ -84,12 +87,12 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
   const startIndex = startSongId ? playlistSongIds.indexOf(startSongId) : -1;
   const initialIndex = Math.max(0, startIndex);
   const index = cursor ?? initialIndex;
-  const missingRecoverySong = Boolean(recoveryId && cursor === null &&
+  const missingStartSong = Boolean((recoveryId || (rehearsal && startSongId)) && cursor === null &&
     (startIndex < 0 || !songs.some((item) => item.id === startSongId && item.ownerId === ownerId)));
 
   const total = playlistSongIds.length;
   const finished = total > 0 && index >= total;
-  const currentSongId = !finished && !missingRecoverySong ? playlistSongIds[index] : undefined;
+  const currentSongId = !finished && !missingStartSong ? playlistSongIds[index] : undefined;
   const nextSongId = !finished && index + 1 < total ? playlistSongIds[index + 1] : undefined;
   const { insertion, pending, schedule, cancelSchedule, start, finish } = useConcertRequestHandoff(ownerId, playlistId, nextSongId, showRequestPanel);
   const scheduled = showRequestPanel && insertion?.phase === "scheduled" ? insertion : null;
@@ -100,21 +103,23 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
   const song = auto.song;
   const nextSong = nextSongId ? songs.find((s) => s.id === nextSongId) : undefined;
   useEffect(() => {
-    if (!recoveryId || !ownerId || !showRequestPanel || loading || playlistLoading || missingRecoverySong
+    if (!recoveryId || !ownerId || !showRequestPanel || loading || playlistLoading || missingStartSong
       || !rawSong || rawSong.id !== startSongId || rawSong.ownerId !== ownerId) return;
     const checkpoint = readConcertRecovery(ownerId, recoveryId);
     if (checkpoint?.playlistId === playlistId && checkpoint?.nextSongId === startSongId) {
       clearConcertRecovery(ownerId, recoveryId);
     }
-  }, [loading, missingRecoverySong, ownerId, playlistId, playlistLoading, rawSong, recoveryId, showRequestPanel, startSongId]);
+  }, [loading, missingStartSong, ownerId, playlistId, playlistLoading, rawSong, recoveryId, showRequestPanel, startSongId]);
 
+  const [focusLyrics, setFocusLyrics] = useState(false);
+  const [focusSize, setFocusSize] = useState<number | null>(null);
   const queueRef = useRef<HTMLElement>(null);
   useEffect(() => {
     const queue = queueRef.current;
     const current = queue?.querySelector<HTMLElement>("button[aria-current]");
     if (!queue || !current || showRequestPanel) return;
     queue.scrollTop = current.offsetTop - queue.clientHeight / 3;
-  }, [index, showRequestPanel, rawSong?.id]);
+  }, [index, showRequestPanel, rawSong?.id, focusLyrics]);
 
   const bookStyle = {
     "--book-accent": design.accentColor,
@@ -124,8 +129,8 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
     "--book-surface": design.surfaceColor,
     "--book-text": design.textColor,
     ...getChromeCssVars(design.backgroundColor),
-    backgroundColor: design.backgroundColor,
-    color: design.textColor,
+    ...getBookAppearance(design),
+    color: hasLowTextContrast(design.textColor, design.backgroundColor) ? CHROME_TEXT : design.textColor,
   } as React.CSSProperties;
 
   const advancePlaylist = useCallback(() => {
@@ -133,20 +138,20 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
     setIndex((i) => Math.min(total, (i ?? initialIndex) + 1));
   }, [initialIndex, total]);
   const goPrev = useCallback(() => {
-    if (pending || requested || interrupted || missingRecoverySong || index === 0) return;
+    if (pending || requested || interrupted || missingStartSong || index === 0) return;
     cancelSchedule();
     setWaitingForRequest(false);
     setIndex((i) => Math.max(0, (i ?? initialIndex) - 1));
-  }, [cancelSchedule, index, initialIndex, interrupted, missingRecoverySong, pending, requested]);
+  }, [cancelSchedule, index, initialIndex, interrupted, missingStartSong, pending, requested]);
   const returnFromRequest = useCallback(async (status: "done" | "approved") => {
     if (await finish(status)) advancePlaylist();
   }, [advancePlaylist, finish]);
   const goNext = useCallback(() => {
-    if (pending || interrupted || missingRecoverySong) return;
+    if (pending || interrupted || missingStartSong) return;
     if (requested) void returnFromRequest("done");
     else if (scheduled) void start();
     else advancePlaylist();
-  }, [advancePlaylist, interrupted, missingRecoverySong, pending, requested, returnFromRequest, scheduled, start]);
+  }, [advancePlaylist, interrupted, missingStartSong, pending, requested, returnFromRequest, scheduled, start]);
   const onPlayerEnded = useCallback(() => {
     if (interrupted) return;
     if (scheduled) setWaitingForRequest(true);
@@ -166,12 +171,16 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
     if (document.fullscreenElement) {
       document.exitFullscreen().catch(() => {});
     }
-    if (rehearsal) {
+    if (rehearsal && fromPlaylist && playlistId) {
+      navigate(`/books/${ownerId}/playlists/${playlistId}`, {
+        replace: true, state: { reviewOnly, focusSongId: startSongId },
+      });
+    } else if (rehearsal) {
       navigate({ pathname: `/books/${ownerId}/broadcast-prep`, search: new URLSearchParams({ playlist: playlistId ?? "" }).toString() });
     } else {
       navigate(playlistId ? `/books/${ownerId}/playlists/${playlistId}` : `/books/${ownerId}`);
     }
-  }, [finish, navigate, ownerId, pending, playlistId, rehearsal, requested]);
+  }, [finish, navigate, ownerId, pending, playlistId, rehearsal, requested, fromPlaylist, reviewOnly, startSongId]);
 
   useEffect(() => {
     if (!requested && !pending) return;
@@ -183,24 +192,32 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
     return () => window.removeEventListener("beforeunload", checkLeaving);
   }, [requested, pending]);
 
-  // 키보드: ← 이전 / → 다음 / Esc 종료. 기존 YouTube 훅이 play/pause를 노출하지 않아서
-  // (새로운 플레이어 제어를 만들지 않기 위해) Space 재생/일시정지는 구현하지 않는다.
+  // 집중 화면에서는 Esc로 기본 화면을 먼저 복원한다.
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.repeat) return;
+      if (e.repeat || e.defaultPrevented) return;
       const t = e.target as HTMLElement | null;
       const typing = !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
       if (typing || e.isComposing) return;
       const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
+      if (!plain) return;
+      if (e.key === "Escape" && focusLyrics) {
+        setFocusLyrics(false);
+        return;
+      }
+      if (e.code === "KeyF" && !e.shiftKey && song && !finished) {
+        setFocusLyrics(value => !value);
+        return;
+      }
       if (e.key === "ArrowLeft") goPrev();
       else if (e.key === "ArrowRight") goNext();
-      else if (plain && (e.key === "p" || e.key === "P")) goPrev();
-      else if (plain && (e.key === "n" || e.key === "N")) goNext();
+      else if (e.key === "p" || e.key === "P") goPrev();
+      else if (e.key === "n" || e.key === "N") goNext();
       else if (e.key === "Escape") exitConcert();
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [goPrev, goNext, exitConcert]);
+  }, [goPrev, goNext, exitConcert, focusLyrics, song, finished]);
 
   const lyricLines = useMemo(() => parseLyrics(song?.lyrics), [song?.lyrics]);
   const isSynced = hasTimestamps(lyricLines) && Boolean(song?.youtubeVideoId);
@@ -285,10 +302,13 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
   }
 
   const lyricsIndex = clampIndex(FONT_SIZE_ORDER.indexOf(preferences.lyricsFontSize));
+  const focusIndex = focusSize ?? clampIndex(lyricsIndex + 1);
   const chordsIndex = clampIndex(FONT_SIZE_ORDER.indexOf(preferences.chordsFontSize));
   const displayedChords = transposeChordsText(song?.chords, 0);
-  const nextTitle = scheduled?.song.title ?? nextSong?.title;
-  const nextLabel = scheduled ? "예약 신청곡 시작" : requested ? "신청곡 완료하고 공연 복귀" : index + 1 >= total ? "공연 마치기" : "다음 곡";
+  const upcoming = scheduled?.song ?? nextSong;
+  const nextTitle = upcoming?.title;
+  const cueLabel = scheduled ? "다음 신청곡" : requested ? "공연 복귀" : "다음 곡";
+  const nextLabel = scheduled ? "예약 신청곡 시작" : requested ? "신청곡 완료하고 공연 복귀" : index + 1 >= total ? (rehearsal ? "리허설 마치기" : "공연 마치기") : "다음 곡";
   const findRequestSong = (item: BroadcastQueueItem) =>
     songs.find((candidate) => candidate.id === item.songId && candidate.ownerId === ownerId);
 
@@ -313,7 +333,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
     );
   }
 
-  if (total === 0 && !missingRecoverySong) {
+  if (total === 0 && !missingStartSong) {
     return (
       <div
         className="min-h-screen flex flex-col items-center justify-center text-center px-6"
@@ -335,9 +355,9 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
         className="min-h-screen flex flex-col items-center justify-center text-center px-6"
         style={bookStyle}
       >
-        <p className="text-2xl font-semibold font-serif mb-2">🎉 공연이 끝났습니다</p>
+        <p className="text-2xl font-semibold font-serif mb-2">{rehearsal ? "리허설을 마쳤어요" : "🎉 공연이 끝났습니다"}</p>
         <p className="text-sm mb-8" style={{ color: CHROME_MUTED }}>
-          {total}곡을 모두 불렀어요.
+          {rehearsal || startIndex > 0 ? "플레이리스트의 마지막 곡까지 진행했어요." : `${total}곡을 모두 불렀어요.`}
         </p>
         <div className="flex flex-col gap-2.5 w-full max-w-xs">
           <button
@@ -352,7 +372,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
             className="rounded-xl py-3 border"
             style={{ borderColor: CHROME_BORDER, color: CHROME_TEXT }}
           >
-            {rehearsal ? "방송 준비로 돌아가기" : "노래책으로 돌아가기"}
+            {rehearsal && !fromPlaylist ? "방송 준비로 돌아가기" : "플레이리스트로 돌아가기"}
           </button>
         </div>
       </div>
@@ -362,10 +382,10 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
   if (!song) {
     return (
       <div className="min-h-screen flex items-center justify-center text-sm" style={bookStyle}>
-        {missingRecoverySong ? (
+        {missingStartSong ? (
           <div className="text-center" style={{ color: CHROME_TEXT }}>
-            <p>저장한 다음 곡을 찾을 수 없어요.</p>
-            <button type="button" onClick={() => navigate(`/books/${ownerId}/broadcast-prep`)} className="mt-3 min-h-10 underline">방송 준비로 돌아가기</button>
+            <p>{rehearsal ? "리허설을 시작할 곡을 찾을 수 없어요." : "저장한 다음 곡을 찾을 수 없어요."}</p>
+            <button type="button" onClick={rehearsal ? exitConcert : () => navigate(`/books/${ownerId}/broadcast-prep`)} className="mt-3 min-h-10 underline">{rehearsal && fromPlaylist ? "플레이리스트로 돌아가기" : "방송 준비로 돌아가기"}</button>
           </div>
         ) : <span style={{ color: CHROME_MUTED }}>곡을 찾을 수 없어요.</span>}
       </div>
@@ -373,7 +393,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
   }
 
   return (
-    <div className="performance concert-stage book-focus min-h-screen flex flex-col" style={bookStyle}>
+    <div className="performance concert-stage book-focus min-h-screen flex flex-col" data-focus={focusLyrics} style={bookStyle}>
       {/* 상단 바 */}
       {rehearsal && <p className="px-5 pt-4 text-center text-sm font-medium" style={{ color: CHROME_TEXT }}>리허설 · OBS 송출 꺼짐</p>}
       <div className="stage-nav">
@@ -384,7 +404,19 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
         >
           <ChevronLeft className="h-4 w-4" /> 종료
         </button>
-        <div className="flex items-center gap-3">
+        <div className="concert-tools">
+          <button type="button" className="concert-focus" aria-pressed={focusLyrics} aria-keyshortcuts="F"
+            aria-label={focusLyrics ? "기본 화면" : "가사 집중"} title="가사 집중 전환 (F)" onClick={() => setFocusLyrics(value => !value)}>
+            {focusLyrics ? <ListMusic size={17}/> : <ScanText size={17}/>}
+            {focusLyrics ? "기본 화면" : "가사 집중"}<kbd>F</kbd>
+          </button>
+          {focusLyrics && (
+            <div className="concert-scale" role="group" aria-label="집중 화면 가사 크기">
+              <button type="button" disabled={focusIndex === 0} aria-label="가사 작게" onClick={() => setFocusSize(focusIndex - 1)}><Minus size={16}/></button>
+              <output>{["작게", "보통", "크게", "아주 크게"][focusIndex]}</output>
+              <button type="button" disabled={focusIndex === FONT_SIZE_ORDER.length - 1} aria-label="가사 크게" onClick={() => setFocusSize(focusIndex + 1)}><Plus size={16}/></button>
+            </div>
+          )}
           {wakeLock.isSupported && (
             <button
               type="button"
@@ -407,7 +439,8 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
             <Maximize className="h-4 w-4" />
           </button>
           <span className="stage-count">
-            공연 순서　{index + 1} / {total}
+            {requested ? "신청곡" : "공연 순서"}　{index + 1} / {total}
+            <progress aria-label="플레이리스트 순서" value={index + 1} max={total}/>
           </span>
         </div>
       </div>
@@ -426,11 +459,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
           )}
 
           {requested && <p role="status" className="my-2 text-sm font-semibold" style={{ color: CHROME_TEXT }}>신청곡 · {requested.request.requesterName}</p>}
-          {nextTitle && (
-            <p className="stage-next">
-              {scheduled ? "다음 신청곡" : requested ? "공연 복귀" : "다음 곡"} · {nextTitle}
-            </p>
-          )}
+          {nextTitle && <p className="stage-next">{cueLabel} · {nextTitle}</p>}
           {scheduled && (
             <p className="mb-4 text-sm break-words" style={{ color: CHROME_TEXT }}>
               복귀할 곡 · {nextSong?.title ?? "이후 예정곡 없음"}
@@ -481,7 +510,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
             </pre>
           )}
 
-        <aside ref={queueRef} className="stage-queue hidden lg:block" aria-label="공연 진행">
+        <aside data-reserved={Boolean(scheduled)} ref={queueRef} className="stage-queue hidden lg:block" aria-label="공연 진행">
           <div className="space-y-4">
             {showRequestPanel && ownerId && (
               <>
@@ -529,7 +558,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
                       className="flex items-center text-left rounded-lg px-3 py-2"
                       style={{
                         backgroundColor: isCurrent ? CHROME_SURFACE : "transparent",
-                        color: isCurrent ? "var(--book-text, #ffffff)" : CHROME_MUTED,
+                        color: isCurrent ? CHROME_TEXT : CHROME_MUTED,
                         opacity: i < index && !isCurrent ? 0.5 : 1,
                         fontWeight: isCurrent ? 600 : 400,
                       }}
@@ -548,7 +577,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
         <div className="stage-main">
           <AutoLyricsBar auto={auto} currentTime={currentTime} mrDuration={duration} />
           <StageLyrics key={playerContainerId} lines={lyricLines} index={currentLineIndex} synced={isSynced}
-            font={`${CONCERT_LYRICS_SCALE[lyricsIndex]} ${LYRICS_FONT_FAMILY_CLASS[preferences.fontFamily] ?? ""}`}
+            font={`${CONCERT_LYRICS_SCALE[focusLyrics ? focusIndex : lyricsIndex]} ${LYRICS_FONT_FAMILY_CLASS[preferences.fontFamily] ?? ""}`}
             color={hasLowTextContrast(design.textColor, design.backgroundColor) ? CHROME_TEXT : design.textColor} />
         </div>
       </div>
@@ -563,39 +592,50 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
             예정곡이 끝났어요. 준비되면 예약 신청곡을 시작하세요.
           </p>
         )}
-        <div className="flex items-center justify-center gap-3">
-          <button
-            type="button"
-            onClick={goPrev}
-            disabled={index === 0 || pending || Boolean(requested)}
-            className="flex-1 max-w-[160px] rounded-xl py-3.5 border disabled:opacity-30 flex items-center justify-center gap-1.5"
-            style={{ borderColor: CHROME_BORDER, color: CHROME_TEXT }}
-            aria-label="이전 곡"
-          >
-            <ChevronLeft className="h-4 w-4" /> 이전
-          </button>
-          <button
-            type="button"
-            onClick={restart}
-            disabled={pending}
-            className="rounded-full p-3.5"
-            style={{ backgroundColor: CHROME_SURFACE, color: CHROME_TEXT }}
-            aria-label="현재 곡 다시 시작"
-            title="현재 곡 다시 시작"
-          >
-            <RotateCcw className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={goNext}
-            disabled={pending}
-            className={`flex-1 rounded-xl py-3.5 flex items-center justify-center gap-1.5 font-medium disabled:opacity-50 ${insertion ? "max-w-[220px]" : "max-w-[160px]"}`}
-            style={{ backgroundColor: ACCENT, color: "var(--book-accent-foreground)" }}
-            aria-label={nextLabel}
-          >
-            {/* 마지막 곡에서 누르면 "공연 종료" 화면으로 넘어가므로, 실수로 누르지 않게 라벨로 알려준다 */}
-            {pending ? "처리 중…" : scheduled || requested ? nextLabel : index + 1 >= total ? "마치기" : "다음"} <ChevronRight className="h-4 w-4" />
-          </button>
+        <div className="concert-dock">
+          <div className="concert-cue">
+            <span>{requested ? "신청곡" : rehearsal ? "리허설" : "현재 곡"} · {song.artist}</span>
+            <strong title={song.title}>{song.title}</strong>
+          </div>
+          <div className="concert-controls">
+            <button
+              type="button"
+              onClick={goPrev}
+              disabled={index === 0 || pending || Boolean(requested)}
+              className="flex-1 max-w-[160px] rounded-xl py-3.5 border disabled:opacity-30 flex items-center justify-center gap-1.5"
+              style={{ borderColor: CHROME_BORDER, color: CHROME_TEXT }}
+              aria-label="이전 곡"
+            >
+              <ChevronLeft className="h-4 w-4" /> 이전 곡
+            </button>
+            <button
+              type="button"
+              onClick={restart}
+              disabled={pending}
+              className="rounded-full p-3.5"
+              style={{ backgroundColor: CHROME_SURFACE, color: CHROME_TEXT }}
+              aria-label="현재 곡 다시 시작"
+              title="현재 곡 다시 시작"
+            >
+              <RotateCcw className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={goNext}
+              disabled={pending}
+              className={`flex-1 rounded-xl py-3.5 flex items-center justify-center gap-1.5 font-medium disabled:opacity-50 ${insertion ? "max-w-[220px]" : "max-w-[160px]"}`}
+              style={{ backgroundColor: ACCENT, color: "var(--book-accent-foreground)" }}
+              aria-label={nextLabel}
+            >
+              {/* 마지막 곡에서 누르면 "공연 종료" 화면으로 넘어가므로, 실수로 누르지 않게 라벨로 알려준다 */}
+              {pending ? "처리 중…" : scheduled || requested ? nextLabel : index + 1 >= total ? "마치기" : "다음 곡"} <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="concert-cue concert-upcoming">
+            <span>{upcoming ? cueLabel + " · " + upcoming.artist : "공연 순서"}</span>
+            <strong title={nextTitle}>{nextTitle ?? (requested ? "신청곡 후 종료" : "마지막 곡")}</strong>
+            <SkipForward size={20} aria-hidden="true"/>
+          </div>
         </div>
       </div>
     </div>

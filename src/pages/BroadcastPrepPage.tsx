@@ -15,7 +15,8 @@ import type { Song } from "../types/song";
 import { PROFILE_NAME_MAX } from "../types/overlay";
 import { broadcastPrepPreferencesKey, deleteBroadcastPrepPreset, readBroadcastPrepPreferences, rememberBroadcastPrepRehearsal, removeRehearsalFollowUp, saveBroadcastPrepPreset, type BroadcastPrepPreset, type RecentRehearsal } from "../utils/broadcastPrepPreferences";
 import { toLiveSong, type LiveState } from "../utils/liveBroadcast";
-import { hasTimestamps, parseLyrics } from "../utils/lyrics";
+import { checkSong } from "../utils/playlistPrep";
+import { parseLyrics } from "../utils/lyrics";
 import { defaultStudioConfig, toStoredConfig, type StudioConfig } from "../utils/overlayStudio";
 import { searchSongs } from "../utils/search";
 
@@ -173,14 +174,7 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
     const song = songsById.get(id);
     return song ? [song] : [];
   });
-  const checks = selectedSongs.map((song) => {
-    const lines = parseLyrics(song.lyrics).filter((line) => line.text.trim());
-    const issues = [
-      ...(!song.youtubeVideoId ? ["MR 없음"] : []),
-      ...(!lines.length ? ["가사 없음"] : song.youtubeVideoId && !hasTimestamps(lines) ? ["가사 싱크 없음"] : []),
-    ];
-    return { song, issues, hasTranslation: lines.some((line) => line.trans), hasPronunciation: lines.some((line) => line.pron) };
-  });
+  const checks = selectedSongs.map(checkSong);
   const needsReview = checks.filter((entry) => entry.issues.length > 0);
   const previewSong = selectedSongs[0];
   const canRehearse = !loading && !error && Boolean(previewSong);

@@ -1,25 +1,39 @@
-import { useEffect, useState } from "react";
-import { notify } from "../components/ui/feedback";
-import { useNavigate, useParams } from "react-router-dom";
-import { ChevronLeft, ChevronUp, ChevronDown, GripVertical, Play, X, Plus, Check, ListMusic } from "lucide-react";
+import "./PlaylistDetailPage.css";
+import { checkSong, moveTrack } from "../utils/playlistPrep";
+import { readBroadcastPrepPreferences } from "../utils/broadcastPrepPreferences";
+import { searchSongs } from "../utils/search";
+import type { Song } from "../types/song";
+import { useEffect, useMemo, useState } from "react";
+import { confirmAsync, notify } from "../components/ui/feedback";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { ChevronLeft, ChevronUp, ChevronDown, GripVertical, Play, X, Plus, Check, ListMusic, CircleCheck, CircleMinus, MicVocal, Headphones, Pencil } from "lucide-react";
 import { EmptyNotice } from "../components/song/EmptyState";
 import { usePlaylistSongIds } from "../hooks/usePlaylists";
-import { useSongs } from "../hooks/useSongs";
 import { useAuth } from "../hooks/useAuth";
 import { useBookDesign } from "../hooks/useBookDesign";
 import { getBookAppearance } from "../utils/bookAppearance";
 import { canManageBook } from "../utils/permissions";
-import { getChromeCssVars } from "../utils/color";
+import { getChromeCssVars, hasLowTextContrast } from "../utils/color";
 import { playlistRepository } from "../services/playlistRepository";
 import type { Playlist } from "../types/playlist";
 
-export function PlaylistDetailPage() {
+interface Props { songs: Song[]; loading: boolean; error: string | null }
+
+export function PlaylistDetailPage(props: Props) {
+  const { ownerId, playlistId } = useParams();
+  return <Setlist key={ownerId + "/" + playlistId} {...props} />;
+}
+
+function Setlist({ songs, loading: songsLoading, error }: Props) {
   const { ownerId, playlistId } = useParams();
   const navigate = useNavigate();
   const { profile: currentUser } = useAuth();
-  const { songs } = useSongs(ownerId);
-  const { songIds, loading, saving, removeSong, reorder, reload } = usePlaylistSongIds(playlistId);
-  const [playlist, setPlaylist] = useState<Playlist | null>(null);
+  const { state } = useLocation();
+  const [reviewOnly, setReviewOnly] = useState(state?.reviewOnly === true);
+  const [query, setQuery] = useState("");
+  const [removing, setRemoving] = useState(false);
+  const { songIds, loading: idsLoading, failed, saving, removeSong, reorder, reload } = usePlaylistSongIds(playlistId);
+  const [playlist, setPlaylist] = useState<Playlist | null>();
   const [showAddPicker, setShowAddPicker] = useState(false);
   const [picking, setPicking] = useState<Set<string>>(new Set());
   const [adding, setAdding] = useState(false);
@@ -33,42 +47,75 @@ export function PlaylistDetailPage() {
     "--book-text": design.textColor,
     ...getChromeCssVars(design.backgroundColor),
     ...getBookAppearance(design),
-    color: design.textColor,
+    color: hasLowTextContrast(design.textColor, design.backgroundColor) ? "var(--book-chrome-text)" : design.textColor,
   } as React.CSSProperties;
 
-  const isOwner = canManageBook(currentUser, ownerId);
+  const isOwner = playlist?.ownerId === ownerId && canManageBook(currentUser, ownerId);
+  const loading = songsLoading || idsLoading || playlist === undefined;
+  const busy = loading || adding || saving || removing;
 
   useEffect(() => {
     if (!playlistId) return;
-    playlistRepository.getById(playlistId).then(setPlaylist);
+    let alive = true;
+    playlistRepository.getById(playlistId).then(
+      value => { if (alive) setPlaylist(value); },
+      () => { if (alive) setPlaylist(null); },
+    );
+    return () => { alive = false; };
   }, [playlistId]);
 
-  const orderedSongs = songIds
-    .map((id) => songs.find((s) => s.id === id))
-    .filter((s): s is NonNullable<typeof s> => Boolean(s));
+  const byId = useMemo(() => new Map(songs.map(song => [song.id, song])), [songs]);
+  const checks = useMemo(() => songIds.flatMap(id => {
+    const song = byId.get(id);
+    return song ? [checkSong(song)] : [];
+  }), [songIds, byId]);
+  const availableSongs = useMemo(() => {
+    const included = new Set(songIds);
+    return songs.filter(song => !included.has(song.id));
+  }, [songIds, songs]);
+  const matches = showAddPicker ? searchSongs(availableSongs, query) : [];
+  const followUps = useMemo(() => new Set(
+    ownerId && currentUser?.id === ownerId && isOwner
+      ? readBroadcastPrepPreferences(ownerId).followUps.map(item => item.songId)
+      : []
+  ), [currentUser?.id, ownerId, isOwner]);
+  const needsReview = checks.filter(item => item.issues.length || followUps.has(item.song.id));
+  const total = checks.length;
+  const ready = total - needsReview.length;
+  const filtered = reviewOnly && needsReview.length > 0;
+  const canMove = isOwner && !busy && !filtered && total === songIds.length;
+  const base = `/books/${ownerId}`;
+  const concert = `${base}/playlists/${playlistId}/concert`;
 
-  const availableSongs = songs.filter((s) => !songIds.includes(s.id));
-
-  function startPlaylist() {
-    if (orderedSongs.length === 0) return;
-    navigate(`/books/${ownerId}/songs/${orderedSongs[0].id}/sing?playlist=${playlistId}`);
+  function rehearse(start?: string) {
+    const params = new URLSearchParams({ rehearsal: "1", from: "playlist" });
+    if (start) params.set("start", start);
+    navigate(concert + "?" + params, { state: { reviewOnly: filtered } });
   }
 
   async function startConcert() {
-    if (orderedSongs.length === 0) return;
+    if (!total || busy) return;
+    if (needsReview.length && !await confirmAsync({
+      title: `공연 전 ${needsReview.length}곡을 확인해 주세요`,
+      message: `MR·가사·싱크 점검이나 리허설에서 다시 확인할 곡이 있어요. 그대로 시작하면 전체 ${total}곡을 첫 곡부터 진행해요.`,
+      confirmLabel: "그대로 시작",
+      cancelLabel: "확인할 곡 보기",
+    })) {
+      setReviewOnly(true);
+      return;
+    }
     try {
       await document.documentElement.requestFullscreen?.();
     } catch {
       // 전체화면 진입 실패는 치명적이지 않음 — 그냥 일반 화면으로 진행
     }
-    navigate(`/books/${ownerId}/playlists/${playlistId}/concert`);
+    navigate(concert);
   }
 
   async function moveSong(fromIndex: number, toIndex: number) {
-    if (toIndex < 0 || toIndex >= songIds.length || fromIndex === toIndex) return;
-    const newOrder = [...songIds];
-    const [moved] = newOrder.splice(fromIndex, 1);
-    newOrder.splice(toIndex, 0, moved);
+    if (!canMove) return;
+    const newOrder = moveTrack(songIds, fromIndex, toIndex);
+    if (newOrder === songIds) return;
     try {
       await reorder(newOrder);
     } catch (e) {
@@ -78,7 +125,7 @@ export function PlaylistDetailPage() {
   }
 
   function handleDragStart(index: number) {
-    if (!isOwner || saving) return;
+    if (!canMove) return;
     setDraggedIndex(index);
   }
 
@@ -116,7 +163,7 @@ export function PlaylistDetailPage() {
   }
 
   async function handleAddPicked() {
-    if (!playlistId) return;
+    if (!playlistId || busy || !isOwner) return;
     const ids = [...picking];
     if (ids.length === 0) return;
     setAdding(true);
@@ -131,9 +178,16 @@ export function PlaylistDetailPage() {
         failed++;
       }
     }
-    await reload();
+    try {
+      await reload();
+    } catch {
+      notify("추가 결과를 불러오지 못했어요. 새로고침해 주세요.", "error");
+      return;
+    } finally {
+      setAdding(false);
+    }
+    setQuery("");
     setPicking(new Set());
-    setAdding(false);
     setShowAddPicker(false);
     if (failed > 0) {
       notify(`노래 ${ids.length}곡 중 ${succeeded}곡을 추가했고, ${failed}곡은 추가하지 못했어요.`, "error");
@@ -142,273 +196,133 @@ export function PlaylistDetailPage() {
     }
   }
 
+  async function remove(song: Song) {
+    if (busy || !isOwner || !await confirmAsync({
+      title: `‘${song.title}’을 플레이리스트에서 뺄까요?`,
+      message: "노래책에는 그대로 남아요.",
+      confirmLabel: "목록에서 빼기",
+    })) return;
+    setRemoving(true);
+    try {
+      await removeSong(song.id);
+    } catch {
+      notify("곡을 빼지 못했어요. 다시 시도해 주세요.", "error");
+    } finally {
+      setRemoving(false);
+    }
+  }
+
+  const unavailable = error || failed || !playlist || playlist.ownerId !== ownerId || total !== songIds.length;
   return (
-    <div className="book-focus max-w-md lg:max-w-4xl mx-auto pb-16 min-h-screen" style={bookStyle}>
-      <div className="px-5 lg:px-8 pt-5">
-        <button
-          onClick={() => navigate(`/books/${ownerId}/playlists`)}
-          className="flex items-center gap-1 py-1.5 text-[13px]"
-          style={{ color: "var(--book-chrome-muted, rgba(255,255,255,0.4))" }}
-        >
-          <ChevronLeft className="h-4 w-4" /> 플레이리스트 목록으로
-        </button>
-      </div>
-
-      <div className="px-5 lg:px-8 pt-3 pb-4 lg:grid lg:grid-cols-[280px_1fr] lg:gap-10 lg:items-start">
-        {/* 좌측(PC): 제목/설명/주요 액션/곡 추가. 모바일: 기존처럼 맨 위에 세로로 쌓임 */}
-        <div className="lg:sticky lg:top-8">
-          <div className="flex items-start justify-between gap-3 lg:block">
-            <div>
-              <h1 className="text-[22px] lg:text-[26px] font-semibold font-serif break-words">
-                {playlist?.name ?? "플레이리스트"}
-              </h1>
-              <p
-                className="text-[13px] mt-1"
-                style={{ color: "var(--book-chrome-muted, rgba(255,255,255,0.45))" }}
-              >
-                {orderedSongs.length}곡
-              </p>
-            </div>
-            {isOwner && (
-              <button
-                type="button"
-                onClick={() => setShowAddPicker((v) => !v)}
-                className="flex items-center gap-1 text-[12.5px] px-3 py-1.5 rounded-full border shrink-0 lg:hidden"
-                style={{
-                  backgroundColor: "var(--book-chrome-surface, rgba(255,255,255,0.06))",
-                  borderColor: "var(--book-chrome-border, rgba(255,255,255,0.1))",
-                  color: "var(--book-chrome-text, rgba(255,255,255,0.6))",
-                }}
-              >
-                <Plus className="h-3.5 w-3.5" /> 노래 추가
-              </button>
-            )}
-          </div>
-
-          {orderedSongs.length > 0 && (
-            <div className="mt-4 flex flex-col gap-2">
-              <button
-                type="button"
-                onClick={startConcert}
-                className="w-full flex items-center justify-center gap-2 rounded-xl font-medium py-3"
-                style={{ backgroundColor: "var(--book-accent, #fbbf24)", color: "#14161F" }}
-              >
-                <span className="flex flex-col items-center leading-tight">
-                  <span>🎤 공연 모드로 시작</span>
-                  <span className="text-[11px] font-normal opacity-75 mt-0.5">곡을 이어서 공연·방송하는 전용 화면</span>
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={startPlaylist}
-                className="w-full flex items-center justify-center gap-2 rounded-xl font-medium py-3 border"
-                style={{
-                  borderColor: "var(--book-chrome-border, rgba(255,255,255,0.1))",
-                  color: "var(--book-chrome-text, rgba(255,255,255,0.8))",
-                }}
-              >
-                <span className="flex flex-col items-center leading-tight">
-                  <span className="flex items-center gap-2">
-                    <Play className="h-4 w-4" strokeWidth={2.5} /> 이어서 부르기
-                  </span>
-                  <span className="text-[11px] font-normal opacity-60 mt-0.5">노래 부르기 화면으로 순서대로</span>
-                </span>
-              </button>
-            </div>
-          )}
-
-          {isOwner && (
-            <button
-              type="button"
-              onClick={() => setShowAddPicker((v) => !v)}
-              className="hidden lg:flex mt-2 w-full items-center justify-center gap-1.5 text-[13px] px-3 py-2.5 rounded-xl border"
-              style={{
-                backgroundColor: "var(--book-chrome-surface, rgba(255,255,255,0.06))",
-                borderColor: "var(--book-chrome-border, rgba(255,255,255,0.1))",
-                color: "var(--book-chrome-text, rgba(255,255,255,0.6))",
-              }}
-            >
-              <Plus className="h-3.5 w-3.5" /> 노래 추가
-            </button>
-          )}
-
-          {showAddPicker && (
-            <div className="mt-3">
-              {availableSongs.length === 0 ? (
-                <p className="text-[13px]" style={{ color: "var(--book-chrome-muted, rgba(255,255,255,0.4))" }}>
-                  추가할 수 있는 곡이 없어요 (전부 이미 포함됨).
-                </p>
-              ) : (
-                <>
-                  <div
-                    className="flex flex-col gap-1.5 max-h-64 lg:max-h-[50vh] overflow-y-auto rounded-lg border p-2"
-                    style={{ borderColor: "var(--book-chrome-border, rgba(255,255,255,0.06))" }}
-                  >
-                    {availableSongs.map((song) => (
-                      <button
-                        key={song.id}
-                        type="button"
-                        onClick={() => togglePick(song.id)}
-                        className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-left ${
-                          picking.has(song.id)
-                            ? "bg-amber-400/10"
-                            : "hover:bg-[var(--book-chrome-surface,rgba(255,255,255,0.04))]"
-                        }`}
-                      >
-                        <span
-                          className={`shrink-0 h-4.5 w-4.5 rounded border flex items-center justify-center ${
-                            picking.has(song.id) ? "bg-amber-400 border-amber-400" : ""
-                          }`}
-                          style={
-                            picking.has(song.id)
-                              ? undefined
-                              : { borderColor: "var(--book-chrome-border, rgba(255,255,255,0.25))" }
-                          }
-                        >
-                          {picking.has(song.id) && (
-                            <Check className="h-3 w-3 text-[#14161F]" strokeWidth={3} />
-                          )}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="text-[13.5px] block truncate">{song.title}</span>
-                          <span
-                            className="text-[11.5px] block truncate"
-                            style={{ color: "var(--book-chrome-muted, rgba(255,255,255,0.4))" }}
-                          >
-                            {song.artist}
-                          </span>
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleAddPicked}
-                    disabled={picking.size === 0 || adding}
-                    className="mt-2 w-full rounded-lg font-medium py-2 text-[13px] disabled:opacity-40"
-                    style={{ backgroundColor: "var(--book-accent, #fbbf24)", color: "#14161F" }}
-                  >
-                    {adding ? "추가하는 중..." : `${picking.size}곡 추가`}
-                  </button>
-                </>
-              )}
-            </div>
-          )}
+    <main className="book-focus setlist" style={bookStyle}>
+      <button className="setlist-back" onClick={() => navigate(`${base}/playlists`)}>
+        <ChevronLeft size={16}/>플레이리스트 목록으로
+      </button>
+      {loading ? <p role="status">곡을 불러오는 중…</p> : unavailable ? (
+        <div role="alert">플레이리스트 전체를 불러오지 못했어요.
+          <button className="ml-3 underline" onClick={() => window.location.reload()}>다시 시도</button>
         </div>
-
-        {/* 우측(PC) / 본문(모바일): 곡 목록 */}
-        <div className="mt-5 lg:mt-0 min-w-0">
-          {loading && (
-            <p className="text-sm" style={{ color: "var(--book-chrome-muted, rgba(255,255,255,0.4))" }}>
-              불러오는 중...
-            </p>
-          )}
-
-          {!loading && orderedSongs.length === 0 && (
-            <EmptyNotice
-              icon={<ListMusic className="h-5 w-5" strokeWidth={1.5} />}
-              title="아직 곡이 없어요"
-              description={isOwner ? '"노래 추가" 버튼으로 이 플레이리스트에 노래를 담아보세요' : "이 플레이리스트에는 아직 곡이 담기지 않았어요"}
-            />
-          )}
-
-          {!loading && orderedSongs.length > 0 && (
-            <div className="flex flex-col gap-2">
-              {orderedSongs.map((song, i) => {
-                const isDragging = draggedIndex === i;
-                const isDragOver = dragOverIndex === i && draggedIndex !== null && draggedIndex !== i;
-                return (
-                  <div
-                    key={song.id}
-                    draggable={isOwner && !saving}
-                    onDragStart={() => handleDragStart(i)}
-                    onDragOver={(e) => handleDragOver(e, i)}
-                    onDrop={(e) => handleDrop(e, i)}
-                    onDragEnd={handleDragEnd}
-                    className="rounded-xl border px-4 py-3 flex items-center gap-2 transition-[filter] duration-150 hover:brightness-110"
-                    style={{
-                      backgroundColor: isDragOver
-                        ? "color-mix(in srgb, var(--book-accent, #fbbf24) 15%, var(--book-chrome-surface, rgba(255,255,255,0.04)))"
-                        : "var(--book-chrome-surface, rgba(255,255,255,0.04))",
-                      borderColor: isDragOver
-                        ? "var(--book-accent, #fbbf24)"
-                        : "var(--book-chrome-border, rgba(255,255,255,0.06))",
-                      opacity: isDragging ? 0.4 : 1,
+      ) : (
+        <div className="setlist-grid">
+          <aside>
+            <div className="setlist-cover">
+              <span><ListMusic size={18}/>플레이리스트 · {total}곡</span>
+              <h1 className="font-serif">{playlist.name}</h1>
+              {total > 0 && <>
+                <button className="setlist-primary" disabled={busy} onClick={startConcert}><MicVocal size={18}/>공연 모드로 시작</button>
+                <button disabled={busy} onClick={() => navigate(`${base}/songs/${checks[0].song.id}/sing?playlist=${playlistId}`)}>
+                  <Play size={16}/>순서대로 부르기
+                </button>
+                {isOwner && <button disabled={busy} onClick={() => rehearse()}>
+                  <Headphones size={17}/>리허설 · OBS 송출 꺼짐
+                </button>}
+              </>}
+            </div>
+            {total > 0 && <section className="setlist-check">
+              <h2>공연 전 점검 <span>{ready} / {total}곡</span></h2>
+              <progress value={ready} max={total} aria-label="점검을 마친 곡"/>
+              {([["MR 등록", "mr"], ["가사 등록", "lyrics"], ["전체 가사 싱크", "synced"]] as const).map(([label,key]) =>
+                <div key={key}>{label}<strong>{checks.filter(row => row[key]).length}곡</strong></div>)}
+              {checks.some(({song}) => followUps.has(song.id)) && <div>리허설에서 표시한 곡<strong>{checks.filter(({song}) => followUps.has(song.id)).length}곡</strong></div>}
+              <p>저장된 정보만 점검해요. 실제 재생과 싱크 타이밍은 직접 확인해 주세요.</p>
+            </section>}
+          </aside>
+          <section className="setlist-body">
+            <div className="setlist-toolbar">
+              <h2>공연 순서</h2>
+              {isOwner && <button disabled={busy} aria-expanded={showAddPicker} onClick={() => setShowAddPicker(!showAddPicker)}>
+                {showAddPicker ? <><X size={16}/>닫기</> : <><Plus size={16}/>노래 추가</>}
+              </button>}
+            </div>
+            {isOwner && showAddPicker && <div className="setlist-picker">
+              {!availableSongs.length ? <p>노래책에서 더 추가할 곡이 없어요.</p> : <>
+                <input type="search" placeholder="제목이나 가수로 찾기" aria-label="추가할 노래 검색" value={query} onChange={e => setQuery(e.target.value)}/>
+                <div>
+                  {!matches.length && <p>일치하는 곡이 없어요.</p>}
+                  {matches.map(song => <button key={song.id} disabled={busy} aria-pressed={picking.has(song.id)} onClick={() => togglePick(song.id)}>
+                    {picking.has(song.id) ? <Check size={16}/> : <Plus size={16}/>}
+                    {song.title} · {song.artist}
+                  </button>)}
+                </div>
+                <button className="setlist-primary" disabled={busy || !picking.size} onClick={handleAddPicked}>
+                  {adding ? "추가 중…" : `${picking.size}곡 추가`}
+                </button>
+              </>}
+            </div>}
+            {!total ? <EmptyNotice icon={<ListMusic/>} title="아직 곡이 없어요"
+              description={isOwner ? "노래 추가를 눌러 첫 곡을 담아 보세요." : "아직 공연 순서가 정해지지 않았어요."}/> : <>
+              <div className="setlist-filters" role="group" aria-label="공연 순서 필터">
+                <button aria-pressed={!filtered} onClick={() => setReviewOnly(false)}>전체 {total}곡</button>
+                <button aria-pressed={filtered} disabled={!needsReview.length} onClick={() => setReviewOnly(true)}>확인 필요 {needsReview.length}곡</button>
+                <span role="status">{saving ? "순서 저장 중…" : filtered ? "공연은 전체 곡 순서대로 진행돼요." : isOwner ? "드래그하거나 화살표로 순서를 바꾸세요." : ""}</span>
+              </div>
+              <ol>
+                {checks.map(({song, mr, lyrics, synced, syncLabel, issues}, i) => {
+                  const marked = followUps.has(song.id);
+                  if (filtered && !issues.length && !marked) return null;
+                  return <li key={song.id} value={i+1} draggable={canMove}
+                    onDragStart={e => {
+                      e.dataTransfer.effectAllowed = "move";
+                      e.dataTransfer.setData("text/plain", song.title);
+                      handleDragStart(i);
                     }}
-                  >
-                    {isOwner && (
-                      <span
-                        className="shrink-0 cursor-grab active:cursor-grabbing hidden sm:block"
-                        style={{ color: "var(--book-chrome-muted, rgba(255,255,255,0.3))" }}
-                        aria-hidden="true"
-                      >
-                        <GripVertical className="h-4 w-4" />
-                      </span>
-                    )}
-                    <span
-                      className="text-[12px] w-4 shrink-0"
-                      style={{ color: "var(--book-chrome-muted, rgba(255,255,255,0.3))" }}
-                    >
-                      {i + 1}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/books/${ownerId}/songs/${song.id}`)}
-                      className="flex-1 min-w-0 text-left"
-                    >
-                      <div className="text-[14.5px] font-medium truncate">{song.title}</div>
-                      <div
-                        className="text-[12px] truncate"
-                        style={{ color: "var(--book-chrome-muted, rgba(255,255,255,0.45))" }}
-                      >
-                        {song.artist}
-                      </div>
+                    onDragOver={e => handleDragOver(e,i)} onDrop={e => handleDrop(e,i)} onDragEnd={handleDragEnd}
+                    data-dragging={draggedIndex === i} data-target={dragOverIndex === i && draggedIndex !== i}>
+                    {isOwner && !filtered && <GripVertical className="setlist-grip" size={17}/>}
+                    <span className="setlist-index">{String(i+1).padStart(2,"0")}</span>
+                    <button className="setlist-song" onClick={() => navigate(`${base}/songs/${song.id}`)}>
+                      <strong>{song.title}</strong><span>{song.artist}</span>
+                      {marked && <span className="setlist-mark">리허설 · 다시 확인</span>}
                     </button>
-                    {isOwner && (
-                      <div className="flex items-center shrink-0">
-                        <div className="flex flex-col">
-                          <button
-                            type="button"
-                            onClick={() => moveSong(i, i - 1)}
-                            disabled={i === 0 || saving}
-                            className="p-1.5 disabled:opacity-25"
-                            style={{ color: "var(--book-chrome-muted, rgba(255,255,255,0.4))" }}
-                            aria-label="곡을 위로 이동"
-                            title="위로 이동"
-                          >
-                            <ChevronUp className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => moveSong(i, i + 1)}
-                            disabled={i === orderedSongs.length - 1 || saving}
-                            className="p-1.5 disabled:opacity-25"
-                            style={{ color: "var(--book-chrome-muted, rgba(255,255,255,0.4))" }}
-                            aria-label="곡을 아래로 이동"
-                            title="아래로 이동"
-                          >
-                            <ChevronDown className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => removeSong(song.id)}
-                          className="p-1.5 hover:text-red-400 shrink-0"
-                          style={{ color: "var(--book-chrome-muted, rgba(255,255,255,0.3))" }}
-                          aria-label="플레이리스트에서 제거"
-                          title="플레이리스트에서 빼기 (노래 자체는 삭제되지 않아요)"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
+                    <div className="setlist-tags">
+                      <Badge ok={mr} label={mr ? "MR" : "MR 없음"}/>
+                      <Badge ok={lyrics} label={lyrics ? "가사" : "가사 없음"}/>
+                      <Badge ok={synced} label={syncLabel}/>
+                    </div>
+                    {isOwner && <div className="setlist-actions">
+                      <button className="setlist-rehearse" disabled={busy} title="이 곡부터 리허설 · OBS 송출 꺼짐"
+                        autoFocus={state?.focusSongId === song.id}
+                        aria-label={song.title + "부터 리허설"} onClick={() => rehearse(song.id)}>
+                        <Headphones size={16}/><span>여기서 리허설</span>
+                      </button>
+                      <button aria-label={song.title + " 수정"} title="곡 수정" onClick={() => navigate(`${base}/songs/${song.id}/edit`, { state: { sourcePlaylist: playlistId, reviewOnly: filtered } })}><Pencil size={16}/></button>
+                      {!filtered && <div>
+                        <button disabled={!canMove || i===0} aria-label={song.title + " 위로 이동"} onClick={() => moveSong(i,i-1)}><ChevronUp size={17}/></button>
+                        <button disabled={!canMove || i===total-1} aria-label={song.title + " 아래로 이동"} onClick={() => moveSong(i,i+1)}><ChevronDown size={17}/></button>
+                      </div>}
+                      <button disabled={busy} aria-label={song.title + " 플레이리스트에서 제거"} onClick={() => remove(song)}><X size={17}/></button>
+                    </div>}
+                  </li>;
+                })}
+              </ol>
+            </>}
+          </section>
         </div>
-      </div>
-    </div>
+      )}
+    </main>
   );
+}
+
+function Badge({ok, label}: {ok: boolean; label: string}) {
+  return <span data-present={ok}>{ok ? <CircleCheck size={14}/> : <CircleMinus size={14}/>}{label}</span>;
 }

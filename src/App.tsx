@@ -96,7 +96,7 @@ function BookRoutes() {
         element={<RequireOwner><BroadcastPrepPage key={ownerId} songs={songs} loading={loading} error={error} /></RequireOwner>}
       />
       <Route path="/playlists" element={<PlaylistsPage />} />
-      <Route path="/playlists/:playlistId" element={<PlaylistDetailPage />} />
+      <Route path="/playlists/:playlistId" element={<PlaylistDetailPage songs={songs} loading={loading} error={error} />} />
       <Route
         path="/playlists/:playlistId/concert"
         element={<ConcertModePage songs={songs} loading={loading} />}

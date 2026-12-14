@@ -4,6 +4,7 @@ import { notify } from "../ui/feedback";
 import {
   readBroadcastPrepPreferences,
   REHEARSAL_NOTE_MAX,
+  removeRehearsalFollowUp,
   saveRehearsalFollowUp,
 } from "../../utils/broadcastPrepPreferences";
 import { getChromeCssVars } from "../../utils/color";
@@ -18,13 +19,25 @@ export function RehearsalFollowUpEditor({ ownerId, songId, backgroundColor }: Pr
   const [saved, setSaved] = useState(() => readBroadcastPrepPreferences(ownerId).followUps.find((item) => item.songId === songId));
   const [draft, setDraft] = useState(saved?.note ?? "");
 
+  const [status, setStatus] = useState("");
+
+  function resolve() {
+    try {
+      removeRehearsalFollowUp(ownerId, songId);
+      setSaved(undefined);
+      setStatus("해결했어요. 다시 추가하면 메모도 복원돼요.");
+    } catch {
+      notify("이 브라우저에서 표시를 해제하지 못했어요.", "error");
+    }
+  }
+
   function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     try {
       const [item] = saveRehearsalFollowUp(ownerId, songId, draft).followUps;
       setSaved(item);
       setDraft(item.note);
-      notify("방송 준비의 ‘다시 확인할 곡’에 저장했어요.", "success");
+      setStatus("이 브라우저에 저장했어요.");
     } catch {
       notify("이 브라우저에 메모를 저장하지 못했어요.", "error");
     }
@@ -45,7 +58,7 @@ export function RehearsalFollowUpEditor({ ownerId, songId, backgroundColor }: Pr
       <form onSubmit={save} className="space-y-2.5 pb-3">
         <label className="block">
           <span className="mb-1 block text-xs" style={{ color: "var(--book-chrome-muted)" }}>리허설 메모 (선택)</span>
-          <textarea rows={2} value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={REHEARSAL_NOTE_MAX}
+          <textarea rows={2} value={draft} onChange={(event) => { setDraft(event.target.value); setStatus(""); }} maxLength={REHEARSAL_NOTE_MAX}
             placeholder="예: 후렴부터 싱크가 밀림"
             className="book-input block w-full resize-y rounded-lg border bg-transparent px-2.5 py-2 text-sm"
             style={{ borderColor: "var(--book-chrome-border)" }} />
@@ -54,6 +67,10 @@ export function RehearsalFollowUpEditor({ ownerId, songId, backgroundColor }: Pr
           style={{ borderColor: "var(--book-chrome-border)", backgroundColor: "var(--book-chrome-surface)" }}>
           {saved ? "메모 저장" : "다시 확인 목록에 추가"}
         </button>
+        {saved && <button type="button" onClick={resolve} className="ml-3 min-h-10 text-xs underline">
+          해결 표시
+        </button>}
+        <p role="status" className="text-xs empty:hidden">{status}</p>
       </form>
     </details>
   );
