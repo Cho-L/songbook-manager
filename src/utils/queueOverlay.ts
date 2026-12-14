@@ -116,14 +116,15 @@ export function nextPollDelay(failures: number, baseMs = 4000): number {
  * 주의: 이것은 "서버가 OBS 에 줄 내용"이 맞는지만 알려 준다. OBS 브라우저 소스가 지금 열려 있는지는 알 수 없다.
  */
 export function compareQueues(
-  admin: { id: string; status: string; position: number }[],
-  pub: { queue: { id: string; status: string }[] } | null
+  admin: { songId: string | null; status: string; position: number }[],
+  pub: { queue: { songId?: string | null; status: string }[] } | null
 ): "synced" | "pending" | "unknown" {
   if (!pub) return "unknown";
+  if (pub.queue.some(item => !item.songId)) return "unknown";
   const a = admin
     .filter((r) => r.status === "approved" || r.status === "playing")
     .sort((x, y) => Number(y.status === "playing") - Number(x.status === "playing") || x.position - y.position)
-    .map((r) => `${r.id}:${r.status}`);
-  const b = pub.queue.map((r) => `${r.id}:${r.status}`);
+    .map((r) => `${r.songId}:${r.status}`);
+  const b = pub.queue.map((r) => `${r.songId}:${r.status}`);
   return a.length === b.length && a.every((v, i) => v === b[i]) ? "synced" : "pending";
 }

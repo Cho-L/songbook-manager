@@ -475,7 +475,7 @@ export function HomePage({
               <Radio className="h-3.5 w-3.5" /> Overlay Studio
             </button>
           )}
-          {isOwner && (
+          {currentUser && currentUser.id === ownerId && (
             <button
               onClick={() => navigate(`/books/${ownerId}/requests`)}
               className={NAV_LINK}

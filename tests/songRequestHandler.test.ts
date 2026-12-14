@@ -161,3 +161,28 @@ for (const code of ["closed", "song_not_found", "duplicate_song", "user_limit", 
     assert.equal(calls.length, 1);
   });
 }
+
+test("public queue projects song data only, even when the upstream response contains chat identities", async () => {
+  const privateRow = {
+    id: "private-request-id", requesterName: "private-name", requester_key: "private-hash",
+    chat: "private-message", source: "soop", userId: "private-id", requestedAt: "private-time",
+    title: "Song", artist: "Artist", songId: SONG,
+  };
+  const { fetchImpl } = stub({
+    accepting: true, pendingCount: 1, pendingSongIds: [SONG, { requesterName: "private" }, "private"],
+    history: [privateRow], queue: [
+      {...privateRow, status: "playing"}, {...privateRow, status: "approved", source: "chzzk"},
+      {...privateRow, status: "done"}, {...privateRow, status: "pending"},
+      {...privateRow, status: "approved", title: { name: "private" }},
+    ],
+  });
+  const res = await handleSongRequests(new Request(
+    `https://app.invalid/api/song-requests?book=${BOOK}&req=1&requesterName=private`
+  ), env, fetchImpl);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("Cache-Control"), "no-store");
+  assert.deepEqual(await res.json(), {
+    accepting: true, pendingCount: 1, pendingSongIds: [SONG],
+    queue: ["playing", "approved"].map(status => ({songId: SONG, title: "Song", artist: "Artist", status})),
+  });
+});

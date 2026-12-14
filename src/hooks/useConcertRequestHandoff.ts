@@ -2,11 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { notify } from "../components/ui/feedback";
 import { getAdminRequestRepository, RequestConflictError } from "../services/songRequestRepository";
 import { clearConcertRecovery, recordConcertRecovery } from "../utils/concertRecovery";
-import type { PublicQueueItem } from "../utils/songRequest";
+import type { BroadcastQueueItem } from "../utils/songRequest";
 import type { Song } from "../types/song";
 
 type Insertion = {
-  request: PublicQueueItem;
+  request: BroadcastQueueItem;
   song: Song;
 } & (
   { phase: "scheduled" }
@@ -93,7 +93,7 @@ export function useConcertRequestHandoff(
     };
   }, [bookId, enabled, insertion]);
 
-  function schedule(request: PublicQueueItem, song: Song) {
+  function schedule(request: BroadcastQueueItem, song: Song) {
     if (!enabled || locked.current || insertion?.phase === "playing" || request.status !== "approved"
       || request.songId !== song.id || song.ownerId !== bookId) return;
     setInsertion({ phase: "scheduled", request, song });

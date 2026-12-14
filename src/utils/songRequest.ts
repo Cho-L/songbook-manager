@@ -37,12 +37,10 @@ export interface RequestSettings {
 export const DEFAULT_REQUEST_SETTINGS: RequestSettings = { accepting: false, maxQueue: DEFAULT_MAX_QUEUE, perUserMax: DEFAULT_PER_USER_MAX };
 
 export interface PublicQueueItem {
-  id: string;
   /** 노래책의 곡 id (20261012 마이그레이션 적용 후부터 내려온다. 없으면 제목+가수로 비교) */
   songId?: string | null;
   title: string;
   artist: string;
-  requesterName: string;
   status: "approved" | "playing";
 }
 export interface PublicQueue {
@@ -51,6 +49,35 @@ export interface PublicQueue {
   /** 확인 대기 중인 곡 id 목록 (신청자 정보 없음). 20261012 마이그레이션 전에는 비어 있다 */
   pendingSongIds?: string[];
   queue: PublicQueueItem[];
+}
+
+/** Only logged-in broadcast controls need a request ID or display name. */
+export interface BroadcastQueueItem extends PublicQueueItem {
+  id: string;
+  requesterName: string;
+}
+export type BroadcastQueue = Omit<PublicQueue, "queue"> & { queue: BroadcastQueueItem[] };
+
+/** Project every field explicitly, including when the upstream RPC still returns private fields. */
+export function publicQueueSnapshot(raw: unknown): PublicQueue {
+  if (!raw || typeof raw !== "object") throw new Error("Invalid queue");
+  const data = raw as Record<string, unknown>;
+  if (!Array.isArray(data.queue)) throw new Error("Invalid queue");
+  const queue: PublicQueueItem[] = [];
+  for (const row of data.queue) {
+    if (!row || (row.status !== "approved" && row.status !== "playing") ||
+        typeof row.title !== "string" || typeof row.artist !== "string") continue;
+    queue.push({
+      songId: isUuid(row.songId) ? row.songId : null,
+      title: row.title, artist: row.artist, status: row.status,
+    });
+  }
+  return {
+    accepting: data.accepting === true,
+    pendingCount: typeof data.pendingCount === "number" && Number.isSafeInteger(data.pendingCount) && data.pendingCount >= 0 ? data.pendingCount : 0,
+    pendingSongIds: Array.isArray(data.pendingSongIds) ? data.pendingSongIds.filter(isUuid) : [],
+    queue,
+  };
 }
 
 /** 서버/로컬이 돌려주는 실패 코드 → 사용자 문구 + HTTP 상태 */

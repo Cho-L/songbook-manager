@@ -8,6 +8,8 @@ import {
   parseSubmitBody,
   type ExistingRequest,
   type PublicQueue,
+  type BroadcastQueueItem,
+  publicQueueSnapshot,
   type RequestSettings,
   type RequestSource,
   type RequestStatus,
@@ -72,13 +74,7 @@ class HttpPublicClient implements PublicRequestClient {
     const res = await fetch(`/api/song-requests?book=${encodeURIComponent(bookId)}`, { signal });
     const data = await res.json().catch(() => null);
     if (!res.ok || !data || typeof data !== "object") throw new Error("신청 현황을 불러오지 못했어요.");
-    const d = data as Partial<PublicQueue>;
-    return {
-      accepting: Boolean(d.accepting),
-      pendingCount: Number(d.pendingCount) || 0,
-      pendingSongIds: Array.isArray(d.pendingSongIds) ? d.pendingSongIds.filter((x): x is string => typeof x === "string") : undefined,
-      queue: Array.isArray(d.queue) ? d.queue : [],
-    };
+    return publicQueueSnapshot(data);
   }
 
   async submit(input: SubmitInput & { website?: string }): Promise<SubmitResult> {
@@ -168,7 +164,7 @@ class LocalPublicClient implements PublicRequestClient {
     const queue = rows
       .filter((r) => r.status === "approved" || r.status === "playing")
       .sort((a, b) => Number(b.status === "playing") - Number(a.status === "playing") || a.position - b.position)
-      .map((r) => ({ id: r.id, songId: r.songId, title: r.title, artist: r.artist, requesterName: r.requesterName, status: r.status as "approved" | "playing" }));
+      .map((r) => ({ songId: r.songId, title: r.title, artist: r.artist, status: r.status as "approved" | "playing" }));
     const pend = rows.filter((r) => r.status === "pending");
     return { accepting: readLocalSettings(bookId).accepting, pendingCount: pend.length, pendingSongIds: pend.map((r) => r.songId).filter((x): x is string => !!x), queue };
   }
@@ -393,4 +389,24 @@ export function getPublicRequestClient(): PublicRequestClient {
 }
 export function getAdminRequestRepository(): AdminRequestRepository {
   return isSupabaseConfigured ? new SupabaseAdminRepository() : new LocalAdminRepository();
+}
+
+
+// Owner session + song_requests RLS. Never load the request history for a live panel.
+export async function getBroadcastQueue(bookId: string, signal: AbortSignal): Promise<BroadcastQueueItem[]> {
+  if (!isSupabaseConfigured || !supabase) {
+    return readRows(bookId)
+      .filter((row): row is typeof row & { status: "approved" | "playing" } => row.status === "approved" || row.status === "playing")
+      .sort((a, b) => Number(b.status === "playing") - Number(a.status === "playing") || a.position - b.position)
+      .map(({id, songId, title, artist, requesterName, status}) => ({id, songId, title, artist, requesterName, status}));
+  }
+  const {data, error} = await supabase.from("song_requests")
+    .select("id,song_id,title,artist,requester_name,status")
+    .eq("book_id", bookId).in("status", ["approved","playing"])
+    .order("position").order("requested_at").abortSignal(signal);
+  if (error) throw setupError(error);
+  return data.flatMap(row => row.status === "approved" || row.status === "playing" ? [{
+    id: row.id, songId: row.song_id, title: row.title, artist: row.artist ?? "",
+    requesterName: row.requester_name, status: row.status,
+  }] : []);
 }

@@ -161,7 +161,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
   const [anchorMsg, setAnchorMsg] = useState("");
   const currentLineIndex = isSynced ? findCurrentLyricIndex(lyricLines, currentTime - offsetSec) : -1;
 
-  const requesterName = useRequesterName(requestId, song?.id);
+  const requesterName = useRequesterName(currentUser && currentUser.id === ownerId ? requestId : null, song?.id, ownerId);
 
   // 방송 오버레이로 현재 상태 내보내기 (곡/가사 줄이 바뀔 때만 전송, 화면을 벗어나면 자동으로 지움)
   const liveState = useMemo<LiveStateInput | null>(() => {
