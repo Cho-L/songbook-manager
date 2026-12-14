@@ -69,6 +69,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const rehearsal = searchParams.get("rehearsal") === "1";
+  const fromPlaylist = searchParams.get("from") === "playlist";
   const { profile: currentUser } = useAuth();
   const showRequestPanel = !rehearsal && Boolean(ownerId) && canManageBook(currentUser, ownerId);
   const { songIds: playlistSongIds, loading: playlistLoading } = usePlaylistSongIds(playlistId);
@@ -166,12 +167,12 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
     if (document.fullscreenElement) {
       document.exitFullscreen().catch(() => {});
     }
-    if (rehearsal) {
+    if (rehearsal && !fromPlaylist) {
       navigate({ pathname: `/books/${ownerId}/broadcast-prep`, search: new URLSearchParams({ playlist: playlistId ?? "" }).toString() });
     } else {
       navigate(playlistId ? `/books/${ownerId}/playlists/${playlistId}` : `/books/${ownerId}`);
     }
-  }, [finish, navigate, ownerId, pending, playlistId, rehearsal, requested]);
+  }, [finish, navigate, ownerId, pending, playlistId, rehearsal, requested, fromPlaylist]);
 
   useEffect(() => {
     if (!requested && !pending) return;
@@ -352,7 +353,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
             className="rounded-xl py-3 border"
             style={{ borderColor: CHROME_BORDER, color: CHROME_TEXT }}
           >
-            {rehearsal ? "방송 준비로 돌아가기" : "노래책으로 돌아가기"}
+            {rehearsal && !fromPlaylist ? "방송 준비로 돌아가기" : "플레이리스트로 돌아가기"}
           </button>
         </div>
       </div>

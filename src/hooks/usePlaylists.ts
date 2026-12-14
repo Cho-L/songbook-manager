@@ -46,6 +46,7 @@ export function usePlaylists(ownerId: string | undefined) {
 export function usePlaylistSongIds(playlistId: string | undefined) {
   const [songIds, setSongIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const reload = useCallback(async () => {
@@ -58,6 +59,10 @@ export function usePlaylistSongIds(playlistId: string | undefined) {
     try {
       const entries = await playlistRepository.listSongEntries(playlistId);
       setSongIds(entries.map((e) => e.songId));
+      setFailed(false);
+    } catch (error) {
+      setFailed(true);
+      throw error;
     } finally {
       setLoading(false);
     }
@@ -107,5 +112,5 @@ export function usePlaylistSongIds(playlistId: string | undefined) {
     [playlistId, songIds]
   );
 
-  return { songIds, loading, saving, addSong, removeSong, reorder, reload };
+  return { songIds, loading, failed, saving, addSong, removeSong, reorder, reload };
 }

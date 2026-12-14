@@ -141,6 +141,17 @@ function SongEditor({ editingSong, onAdd, onUpdate }: Pick<SongFormPageProps, "o
     setForm((prev) => ({ ...prev, [key]: value }));
   }
 
+  function finishEditing() {
+    const playlist = state?.sourcePlaylist;
+    if (editingSong && typeof playlist === "string" && /^[a-zA-Z0-9_-]+$/.test(playlist)) {
+      navigate(`/books/${ownerId}/playlists/${playlist}`, {
+        replace: true, state: { reviewOnly: state.reviewOnly === true },
+      });
+      return;
+    }
+    navigate(editingSong ? `/books/${ownerId}/songs/${editingSong.id}` : bookListTarget(ownerId, state), { state });
+  }
+
   async function handleSave() {
     if (saving) return;
     const validationErrors = validate(form);
@@ -182,7 +193,7 @@ function SongEditor({ editingSong, onAdd, onUpdate }: Pick<SongFormPageProps, "o
     try {
       if (isEditing && editingSong) {
         if (!await onUpdate(editingSong.id, input)) throw new Error("곡을 찾지 못해 저장하지 못했어요.");
-        navigate(`/books/${ownerId}/songs/${editingSong.id}`, { state });
+        finishEditing();
       } else {
         const created = await onAdd(input);
         navigate(`/books/${ownerId}/songs/${created.id}`, { state });
@@ -201,12 +212,7 @@ function SongEditor({ editingSong, onAdd, onUpdate }: Pick<SongFormPageProps, "o
       confirmLabel: "변경 내용 버리기",
       tone: "danger",
     })) return;
-    navigate(
-      isEditing && editingSong
-        ? `/books/${ownerId}/songs/${editingSong.id}`
-        : bookListTarget(ownerId, state),
-      { state }
-    );
+    finishEditing();
   }
 
   return (
