@@ -139,3 +139,84 @@
   background: var(--stage-tint);
   overflow-wrap: anywhere;
 }
+
+/* Concert controls keep the player mounted when the reading layout changes. */
+.concert-tools, .concert-focus, .concert-stage .stage-count, .concert-controls {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+}
+.concert-tools { flex-wrap: wrap; }
+.concert-focus {
+  border: 1px solid var(--stage-line);
+  border-radius: 2rem;
+  padding: .45rem .9rem;
+  color: var(--stage-ink);
+  font-size: .9rem;
+  gap: .5rem;
+}
+.concert-focus[aria-pressed=true] { border-color: var(--book-accent); background: var(--stage-tint); }
+.concert-focus kbd { border: 1px solid var(--stage-line); font-size: .75rem; border-radius: .3rem; padding: 0 .3rem; }
+.concert-stage .stage-count { font-variant-numeric: tabular-nums; }
+.concert-stage .stage-count progress {
+  width: 6rem;
+  height: .4rem;
+  accent-color: var(--book-accent);
+  border: 0;
+  border-radius: 1rem;
+  overflow: hidden;
+  background: var(--stage-line);
+}
+.concert-stage .stage-count progress::-webkit-progress-bar { background: transparent; }
+.concert-stage .stage-count progress::-webkit-progress-value { background: var(--book-accent); }
+.concert-stage .stage-count progress::-moz-progress-bar { background: var(--book-accent); }
+.concert-stage .stage-heading h1 { font-family: var(--book-heading-font, inherit); }
+.concert-stage .stage-footer { box-shadow: 0 -10px 35px rgb(0 0 0 / .09); }
+.concert-dock { margin: auto; max-width: 81rem; }
+.concert-controls { justify-content: center; }
+.concert-cue { display: none; min-width: 0; }
+.concert-cue span, .concert-cue strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.concert-cue span { color: var(--stage-muted); font-size: .82rem; }
+.concert-cue strong { color: var(--stage-ink); font-size: 1.05rem; }
+.concert-upcoming { position: relative; text-align: right; padding-right: 2rem; }
+.concert-upcoming svg { position: absolute; right: 0; top: calc(50% - 10px); color: var(--stage-accent-ink); }
+.concert-stage button:hover:not(:disabled) { outline: 1px solid var(--stage-muted); }
+.concert-stage button:focus-visible { outline: 2px solid var(--stage-ink); outline-offset: 3px; }
+.concert-stage[data-focus=true] .stage-rail pre,
+.concert-stage[data-focus=true] .stage-queue:not([data-reserved=true]) { display: none; }
+@media (min-width: 1024px) {
+  .concert-dock { display: grid; grid-template-columns: 1fr minmax(26rem, 40%) 1fr; gap: 1.5rem; align-items: center; }
+  .concert-cue { display: grid; gap: .1rem; }
+  .concert-stage .stage-next { display: none; }
+  .concert-stage .stage-reader { max-height: max(16rem, calc(100dvh - 22rem)); }
+  .concert-stage[data-focus=true] { padding-inline: max(1.5rem, (100vw - 100rem)/2); }
+  .concert-stage[data-focus=true] .stage-grid { grid-template-columns: minmax(0,1fr) 24rem; }
+  .concert-stage[data-focus=true] .stage-grid:not(:has(.stage-media, [data-reserved=true])) {
+    grid-template-columns: minmax(0,1fr);
+  }
+  .concert-stage[data-focus=true] .stage-rail:not(:has(.stage-media, [data-reserved=true])) { display: none; }
+  .concert-stage[data-focus=true] .stage-reader p { padding: .35em .6em; line-height: 1.42; }
+  .concert-stage[data-focus=true] .stage-reader p[data-role=current] {
+    background: linear-gradient(105deg, var(--stage-tint), var(--stage-soft));
+  }
+}
+@media (max-width: 1023px) {
+  .concert-stage[data-focus=true] .stage-main { grid-row: 1; }
+
+  .concert-tools { gap: .35rem; }
+  .concert-tools kbd, .concert-stage .stage-count progress { display: none; }
+  .concert-stage .stage-count { font-size: .8rem; padding: .4rem .6rem; }
+  .concert-focus { font-size: .83rem; padding: .4rem .55rem; }
+}
+
+.concert-scale { display: flex; align-items: center; color: var(--stage-ink); border-radius: 2rem; background: var(--stage-soft); }
+.concert-scale button { width: 2.5rem; display: grid; place-items: center; border-radius: 50%; }
+.concert-scale button:disabled { opacity: .4; }
+.concert-scale output { width: 4rem; text-align: center; font-size: .85rem; }
+@media (max-width: 640px) {
+  .concert-stage[data-focus=true] .stage-reader { padding: .5rem; }
+  .concert-stage[data-focus=true] .stage-reader p { font-size: .8em; }
+  .concert-stage .stage-nav { align-items: start; }
+  .concert-stage .stage-nav > button { flex-shrink: 0; }
+  .concert-tools { justify-content: flex-end; }
+}
