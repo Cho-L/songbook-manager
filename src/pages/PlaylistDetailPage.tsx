@@ -1,5 +1,6 @@
 import "./PlaylistDetailPage.css";
 import { checkSong, moveTrack } from "../utils/playlistPrep";
+import { readBroadcastPrepPreferences } from "../utils/broadcastPrepPreferences";
 import { searchSongs } from "../utils/search";
 import type { Song } from "../types/song";
 import { useEffect, useMemo, useState } from "react";
@@ -73,7 +74,12 @@ function Setlist({ songs, loading: songsLoading, error }: Props) {
     return songs.filter(song => !included.has(song.id));
   }, [songIds, songs]);
   const matches = showAddPicker ? searchSongs(availableSongs, query) : [];
-  const needsReview = checks.filter(item => item.issues.length);
+  const followUps = useMemo(() => new Set(
+    ownerId && currentUser?.id === ownerId && isOwner
+      ? readBroadcastPrepPreferences(ownerId).followUps.map(item => item.songId)
+      : []
+  ), [currentUser?.id, ownerId, isOwner]);
+  const needsReview = checks.filter(item => item.issues.length || followUps.has(item.song.id));
   const total = checks.length;
   const ready = total - needsReview.length;
   const filtered = reviewOnly && needsReview.length > 0;
@@ -81,11 +87,17 @@ function Setlist({ songs, loading: songsLoading, error }: Props) {
   const base = `/books/${ownerId}`;
   const concert = `${base}/playlists/${playlistId}/concert`;
 
+  function rehearse(start?: string) {
+    const params = new URLSearchParams({ rehearsal: "1", from: "playlist" });
+    if (start) params.set("start", start);
+    navigate(concert + "?" + params, { state: { reviewOnly: filtered } });
+  }
+
   async function startConcert() {
     if (!total || busy) return;
     if (needsReview.length && !await confirmAsync({
       title: `공연 전 ${needsReview.length}곡을 확인해 주세요`,
-      message: `MR, 가사 또는 싱크 정보가 부족한 곡이 있어요. 그대로 시작하면 전체 ${total}곡을 첫 곡부터 진행해요.`,
+      message: `MR·가사·싱크 점검이나 리허설에서 다시 확인할 곡이 있어요. 그대로 시작하면 전체 ${total}곡을 첫 곡부터 진행해요.`,
       confirmLabel: "그대로 시작",
       cancelLabel: "확인할 곡 보기",
     })) {
@@ -221,16 +233,17 @@ function Setlist({ songs, loading: songsLoading, error }: Props) {
                 <button disabled={busy} onClick={() => navigate(`${base}/songs/${checks[0].song.id}/sing?playlist=${playlistId}`)}>
                   <Play size={16}/>순서대로 부르기
                 </button>
-                {isOwner && <button disabled={busy} onClick={() => navigate(concert + "?rehearsal=1&from=playlist")}>
+                {isOwner && <button disabled={busy} onClick={() => rehearse()}>
                   <Headphones size={17}/>리허설 · OBS 송출 꺼짐
                 </button>}
               </>}
             </div>
             {total > 0 && <section className="setlist-check">
               <h2>공연 전 점검 <span>{ready} / {total}곡</span></h2>
-              <progress value={ready} max={total} aria-label="MR·가사·싱크가 모두 있는 곡"/>
+              <progress value={ready} max={total} aria-label="점검을 마친 곡"/>
               {([["MR 등록", "mr"], ["가사 등록", "lyrics"], ["전체 가사 싱크", "synced"]] as const).map(([label,key]) =>
                 <div key={key}>{label}<strong>{checks.filter(row => row[key]).length}곡</strong></div>)}
+              {checks.some(({song}) => followUps.has(song.id)) && <div>리허설에서 표시한 곡<strong>{checks.filter(({song}) => followUps.has(song.id)).length}곡</strong></div>}
               <p>저장된 정보만 점검해요. 실제 재생과 싱크 타이밍은 직접 확인해 주세요.</p>
             </section>}
           </aside>
@@ -265,7 +278,8 @@ function Setlist({ songs, loading: songsLoading, error }: Props) {
               </div>
               <ol>
                 {checks.map(({song, mr, lyrics, synced, syncLabel, issues}, i) => {
-                  if (filtered && !issues.length) return null;
+                  const marked = followUps.has(song.id);
+                  if (filtered && !issues.length && !marked) return null;
                   return <li key={song.id} value={i+1} draggable={canMove}
                     onDragStart={e => {
                       e.dataTransfer.effectAllowed = "move";
@@ -278,6 +292,7 @@ function Setlist({ songs, loading: songsLoading, error }: Props) {
                     <span className="setlist-index">{String(i+1).padStart(2,"0")}</span>
                     <button className="setlist-song" onClick={() => navigate(`${base}/songs/${song.id}`)}>
                       <strong>{song.title}</strong><span>{song.artist}</span>
+                      {marked && <span className="setlist-mark">리허설 · 다시 확인</span>}
                     </button>
                     <div className="setlist-tags">
                       <Badge ok={mr} label={mr ? "MR" : "MR 없음"}/>
@@ -285,6 +300,11 @@ function Setlist({ songs, loading: songsLoading, error }: Props) {
                       <Badge ok={synced} label={syncLabel}/>
                     </div>
                     {isOwner && <div className="setlist-actions">
+                      <button className="setlist-rehearse" disabled={busy} title="이 곡부터 리허설 · OBS 송출 꺼짐"
+                        autoFocus={state?.focusSongId === song.id}
+                        aria-label={song.title + "부터 리허설"} onClick={() => rehearse(song.id)}>
+                        <Headphones size={16}/><span>여기서 리허설</span>
+                      </button>
                       <button aria-label={song.title + " 수정"} title="곡 수정" onClick={() => navigate(`${base}/songs/${song.id}/edit`, { state: { sourcePlaylist: playlistId, reviewOnly: filtered } })}><Pencil size={16}/></button>
                       {!filtered && <div>
                         <button disabled={!canMove || i===0} aria-label={song.title + " 위로 이동"} onClick={() => moveSong(i,i-1)}><ChevronUp size={17}/></button>

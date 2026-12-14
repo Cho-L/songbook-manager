@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight, RotateCcw, Maximize, Lock, LockOpen } from "lucide-react";
 import { parseLyrics, hasTimestamps, findCurrentLyricIndex } from "../utils/lyrics";
 import { transposeChordsText } from "../utils/transpose";
@@ -69,6 +69,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const rehearsal = searchParams.get("rehearsal") === "1";
+  const reviewOnly = useLocation().state?.reviewOnly === true;
   const fromPlaylist = searchParams.get("from") === "playlist";
   const { profile: currentUser } = useAuth();
   const showRequestPanel = !rehearsal && Boolean(ownerId) && currentUser?.id === ownerId;
@@ -85,12 +86,12 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
   const startIndex = startSongId ? playlistSongIds.indexOf(startSongId) : -1;
   const initialIndex = Math.max(0, startIndex);
   const index = cursor ?? initialIndex;
-  const missingRecoverySong = Boolean(recoveryId && cursor === null &&
+  const missingStartSong = Boolean((recoveryId || (rehearsal && startSongId)) && cursor === null &&
     (startIndex < 0 || !songs.some((item) => item.id === startSongId && item.ownerId === ownerId)));
 
   const total = playlistSongIds.length;
   const finished = total > 0 && index >= total;
-  const currentSongId = !finished && !missingRecoverySong ? playlistSongIds[index] : undefined;
+  const currentSongId = !finished && !missingStartSong ? playlistSongIds[index] : undefined;
   const nextSongId = !finished && index + 1 < total ? playlistSongIds[index + 1] : undefined;
   const { insertion, pending, schedule, cancelSchedule, start, finish } = useConcertRequestHandoff(ownerId, playlistId, nextSongId, showRequestPanel);
   const scheduled = showRequestPanel && insertion?.phase === "scheduled" ? insertion : null;
@@ -101,13 +102,13 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
   const song = auto.song;
   const nextSong = nextSongId ? songs.find((s) => s.id === nextSongId) : undefined;
   useEffect(() => {
-    if (!recoveryId || !ownerId || !showRequestPanel || loading || playlistLoading || missingRecoverySong
+    if (!recoveryId || !ownerId || !showRequestPanel || loading || playlistLoading || missingStartSong
       || !rawSong || rawSong.id !== startSongId || rawSong.ownerId !== ownerId) return;
     const checkpoint = readConcertRecovery(ownerId, recoveryId);
     if (checkpoint?.playlistId === playlistId && checkpoint?.nextSongId === startSongId) {
       clearConcertRecovery(ownerId, recoveryId);
     }
-  }, [loading, missingRecoverySong, ownerId, playlistId, playlistLoading, rawSong, recoveryId, showRequestPanel, startSongId]);
+  }, [loading, missingStartSong, ownerId, playlistId, playlistLoading, rawSong, recoveryId, showRequestPanel, startSongId]);
 
   const queueRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -134,20 +135,20 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
     setIndex((i) => Math.min(total, (i ?? initialIndex) + 1));
   }, [initialIndex, total]);
   const goPrev = useCallback(() => {
-    if (pending || requested || interrupted || missingRecoverySong || index === 0) return;
+    if (pending || requested || interrupted || missingStartSong || index === 0) return;
     cancelSchedule();
     setWaitingForRequest(false);
     setIndex((i) => Math.max(0, (i ?? initialIndex) - 1));
-  }, [cancelSchedule, index, initialIndex, interrupted, missingRecoverySong, pending, requested]);
+  }, [cancelSchedule, index, initialIndex, interrupted, missingStartSong, pending, requested]);
   const returnFromRequest = useCallback(async (status: "done" | "approved") => {
     if (await finish(status)) advancePlaylist();
   }, [advancePlaylist, finish]);
   const goNext = useCallback(() => {
-    if (pending || interrupted || missingRecoverySong) return;
+    if (pending || interrupted || missingStartSong) return;
     if (requested) void returnFromRequest("done");
     else if (scheduled) void start();
     else advancePlaylist();
-  }, [advancePlaylist, interrupted, missingRecoverySong, pending, requested, returnFromRequest, scheduled, start]);
+  }, [advancePlaylist, interrupted, missingStartSong, pending, requested, returnFromRequest, scheduled, start]);
   const onPlayerEnded = useCallback(() => {
     if (interrupted) return;
     if (scheduled) setWaitingForRequest(true);
@@ -167,12 +168,16 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
     if (document.fullscreenElement) {
       document.exitFullscreen().catch(() => {});
     }
-    if (rehearsal && !fromPlaylist) {
+    if (rehearsal && fromPlaylist && playlistId) {
+      navigate(`/books/${ownerId}/playlists/${playlistId}`, {
+        replace: true, state: { reviewOnly, focusSongId: startSongId },
+      });
+    } else if (rehearsal) {
       navigate({ pathname: `/books/${ownerId}/broadcast-prep`, search: new URLSearchParams({ playlist: playlistId ?? "" }).toString() });
     } else {
       navigate(playlistId ? `/books/${ownerId}/playlists/${playlistId}` : `/books/${ownerId}`);
     }
-  }, [finish, navigate, ownerId, pending, playlistId, rehearsal, requested, fromPlaylist]);
+  }, [finish, navigate, ownerId, pending, playlistId, rehearsal, requested, fromPlaylist, reviewOnly, startSongId]);
 
   useEffect(() => {
     if (!requested && !pending) return;
@@ -289,7 +294,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
   const chordsIndex = clampIndex(FONT_SIZE_ORDER.indexOf(preferences.chordsFontSize));
   const displayedChords = transposeChordsText(song?.chords, 0);
   const nextTitle = scheduled?.song.title ?? nextSong?.title;
-  const nextLabel = scheduled ? "예약 신청곡 시작" : requested ? "신청곡 완료하고 공연 복귀" : index + 1 >= total ? "공연 마치기" : "다음 곡";
+  const nextLabel = scheduled ? "예약 신청곡 시작" : requested ? "신청곡 완료하고 공연 복귀" : index + 1 >= total ? (rehearsal ? "리허설 마치기" : "공연 마치기") : "다음 곡";
   const findRequestSong = (item: BroadcastQueueItem) =>
     songs.find((candidate) => candidate.id === item.songId && candidate.ownerId === ownerId);
 
@@ -314,7 +319,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
     );
   }
 
-  if (total === 0 && !missingRecoverySong) {
+  if (total === 0 && !missingStartSong) {
     return (
       <div
         className="min-h-screen flex flex-col items-center justify-center text-center px-6"
@@ -336,9 +341,9 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
         className="min-h-screen flex flex-col items-center justify-center text-center px-6"
         style={bookStyle}
       >
-        <p className="text-2xl font-semibold font-serif mb-2">🎉 공연이 끝났습니다</p>
+        <p className="text-2xl font-semibold font-serif mb-2">{rehearsal ? "리허설을 마쳤어요" : "🎉 공연이 끝났습니다"}</p>
         <p className="text-sm mb-8" style={{ color: CHROME_MUTED }}>
-          {total}곡을 모두 불렀어요.
+          {rehearsal || startIndex > 0 ? "플레이리스트의 마지막 곡까지 진행했어요." : `${total}곡을 모두 불렀어요.`}
         </p>
         <div className="flex flex-col gap-2.5 w-full max-w-xs">
           <button
@@ -363,10 +368,10 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
   if (!song) {
     return (
       <div className="min-h-screen flex items-center justify-center text-sm" style={bookStyle}>
-        {missingRecoverySong ? (
+        {missingStartSong ? (
           <div className="text-center" style={{ color: CHROME_TEXT }}>
-            <p>저장한 다음 곡을 찾을 수 없어요.</p>
-            <button type="button" onClick={() => navigate(`/books/${ownerId}/broadcast-prep`)} className="mt-3 min-h-10 underline">방송 준비로 돌아가기</button>
+            <p>{rehearsal ? "리허설을 시작할 곡을 찾을 수 없어요." : "저장한 다음 곡을 찾을 수 없어요."}</p>
+            <button type="button" onClick={rehearsal ? exitConcert : () => navigate(`/books/${ownerId}/broadcast-prep`)} className="mt-3 min-h-10 underline">{rehearsal && fromPlaylist ? "플레이리스트로 돌아가기" : "방송 준비로 돌아가기"}</button>
           </div>
         ) : <span style={{ color: CHROME_MUTED }}>곡을 찾을 수 없어요.</span>}
       </div>

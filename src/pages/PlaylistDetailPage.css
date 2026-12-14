@@ -78,3 +78,22 @@
   .setlist-filters span { margin-left: 0; }
   .setlist-tags span { padding-inline: .36rem; font-size: .76rem; }
 }
+.setlist-actions .setlist-rehearse {
+  width: auto;
+  gap: .35rem;
+  padding-inline: .55rem;
+  background: var(--tint);
+  color: var(--ink);
+  font-size: .8rem;
+  margin-right: .4rem;
+}
+.setlist-song .setlist-mark { color: var(--ink); font-size: .8rem; font-weight: 650; }
+.setlist-actions .setlist-rehearse:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+@media(max-width:1300px) {
+  .setlist-rehearse span { display: none; }
+}
+@media(max-width:480px) {
+  .setlist-actions { width: 100%; }
+  .setlist-actions .setlist-rehearse { margin-right: auto; }
+  .setlist-rehearse span { display: inline; }
+}
