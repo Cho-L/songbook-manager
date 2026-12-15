@@ -76,10 +76,20 @@ export function buildSearchPlan(title: string, artist: string, known?: KnownAlia
   if (native && artist.trim()) add(native, artist.trim(), "annotated-native-title");
   for (const t of titles.slice(1)) add(t, canonicalArtistQuery(artist), "symbols+spacing");
   // Try confirmed cross-script spellings before broad title-only searches consume the budget.
-  const alternatives = prioritizeArtistAliases(artists).filter((a) => spelling(a) !== spelling(artist));
-  const aliasArtists = alternatives;
+  const aliasArtists = prioritizeArtistAliases(artists).filter((a) => spelling(a) !== spelling(artist));
+  // LRCLIB may index the studio release with a Latin artist credit and only
+  // live versions under the Japanese credit. Try both before broadening the title.
+  const japanese = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+  const latinArtist = artists.find((a) => /^[\p{Script=Latin}\p{N}\p{P}\s]+$/u.test(a) && /\p{Script=Latin}/u.test(a));
+  const nativeArtist = artists.find((a) => japanese.test(a));
+  const addJapanesePair = (t: string) => {
+    if (nativeArtist) add(t, nativeArtist, "known-native-title");
+    if (latinArtist) add(t, latinArtist, "known-latin-artist");
+  };
+  if (japanese.test(title)) addJapanesePair(title);
   if (hasHangul(title)) for (const t of aliases.filter((t) => !hasHangul(t)).slice(0, 2)) {
-    add(t, aliasArtists[0] ?? artist, "known-native-title");
+    if (japanese.test(t) && (nativeArtist || latinArtist)) addJapanesePair(t);
+    else add(t, latinArtist ?? artists.find((a) => !hasHangul(a)) ?? artist, "known-native-title");
   }
   for (const a of aliasArtists.slice(0, 2)) for (const t of titles.slice(0, 2)) add(t, a, "known-title+artist-alias");
   for (const a of aliasArtists.slice(2)) add(title.trim(), a, "known-title+artist-alias");

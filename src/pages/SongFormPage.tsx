@@ -10,10 +10,13 @@ import { useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Check, X, Headphones, AudioLines, SlidersHorizontal, Disc3, ChevronDown } from "lucide-react";
 import type { Song, SongFormInput } from "../types/song";
+import { SongDiscovery, DiscoveryLyrics } from "../components/song/SongDiscovery";
+import { lookupIdentity, type SongChoice } from "../lyrics/songDiscovery";
 import { YouTubeSearchPicker } from "../components/song/YouTubeSearchPicker";
 import { bookListTarget } from "../utils/bookListNavigation";
 import { normalizeLyrics } from "../utils/lyrics";
-import { parseAliasInput } from "../utils/songAliases";
+import { suggestOriginalTitle } from "../lyrics/recordingHints";
+import { getSongAliases, parseAliasInput } from "../utils/songAliases";
 
 interface SongFormPageProps {
   loading: boolean;
@@ -111,10 +114,10 @@ export function SongFormPage(props: SongFormPageProps) {
     <p>수정할 곡을 불러오지 못했어요.</p>
     <button className="mt-4 underline" onClick={() => navigate(bookListTarget(ownerId, null))}>노래책으로</button>
   </div>;
-  return <SongEditor key={ownerId + "/" + id} editingSong={song} onAdd={props.onAdd} onUpdate={props.onUpdate}/>;
+  return <SongEditor key={ownerId + "/" + id} songs={props.songs} editingSong={song} onAdd={props.onAdd} onUpdate={props.onUpdate}/>;
 }
 
-function SongEditor({ editingSong, onAdd, onUpdate }: Pick<SongFormPageProps, "onAdd" | "onUpdate"> & { editingSong?: Song }) {
+function SongEditor({ editingSong, songs, onAdd, onUpdate }: Pick<SongFormPageProps, "onAdd" | "onUpdate" | "songs"> & { editingSong?: Song }) {
   const { ownerId } = useParams();
   const navigate = useNavigate();
   const { state } = useLocation();
@@ -136,7 +139,17 @@ function SongEditor({ editingSong, onAdd, onUpdate }: Pick<SongFormPageProps, "o
   const [saving, setSaving] = useState(false);
   const [showYouTubeSearch, setShowYouTubeSearch] = useState(!editingSong?.youtubeVideoId);
 
+  const [choice, setChoice] = useState<SongChoice>();
+  const videoQuery = choice && !form.youtubeVideoId ? lookupIdentity(choice).videoQuery : undefined;
+  const [videoTitle, setVideoTitle] = useState("");
+  const titleAliases = parseAliasInput(form.titleAliases);
+  const aliases = getSongAliases({ title: form.title, artist: form.artist, titleAliases, artistAliases: parseAliasInput(form.artistAliases) });
+  const suggestion = videoTitle && titleAliases.length < 10 && form.artist.trim()
+    ? suggestOriginalTitle(videoTitle, form.title, [form.artist, ...aliases.artists], aliases.titles)
+    : undefined;
+
   function setField<K extends keyof FormState>(key: K, value: FormState[K]) {
+    if (key === "title" || key === "artist") setChoice(undefined);
     if (errors[key]) setErrors(prev => ({ ...prev, [key]: undefined }));
     setSaveError(null);
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -228,7 +241,7 @@ function SongEditor({ editingSong, onAdd, onUpdate }: Pick<SongFormPageProps, "o
         <fieldset disabled={saving} className="min-w-0 space-y-4">
           <section>
             <h2><Disc3/>곡 정보</h2>
-            <p className="editor-hint">제목과 가수만 입력해도 저장할 수 있어요.</p>
+            <p className="editor-hint">{isEditing ? "제목과 가수만 입력해도 저장할 수 있어요." : "제목을 입력하면 같은 이름의 곡을 찾아요. 가수를 직접 입력해도 돼요."}</p>
             <div className="lg:grid lg:grid-cols-2 lg:gap-3 lg:space-y-0 space-y-4">
               <div>
                 <label htmlFor="editor-title" className={labelCls}>제목 *</label>
@@ -255,6 +268,34 @@ function SongEditor({ editingSong, onAdd, onUpdate }: Pick<SongFormPageProps, "o
                 )}
               </div>
             </div>
+            {!isEditing && !choice && (form.lyrics || form.youtubeVideoId) && (
+              <p className="editor-hint">이미 입력한 가사나 반주는 그대로 유지돼요. 선택할 곡과 맞는지 확인하세요.</p>
+            )}
+            {!isEditing && form.title.trim() && (choice ? (
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                <span className="flex-1 text-amber-200">{choice.title} · {choice.artist}</span>
+                <button type="button" className="underline" onClick={async () => {
+                  if ((form.lyrics || form.youtubeVideoId) && !await confirmAsync({
+                    title: "다른 곡을 찾을까요?",
+                    message: "현재 작성 중인 가사와 선택한 반주를 비워요.",
+                    confirmLabel: "비우고 다시 찾기", tone: "danger",
+                  })) return;
+                  setField("lyrics", "");
+                  setField("youtubeVideoId", "");
+                  setVideoTitle("");
+                  setShowYouTubeSearch(true);
+                  setChoice(undefined);
+                  setField("artist", "");
+                }}>다른 곡 찾기</button>
+              </div>
+            ) : (
+              <SongDiscovery key={form.title.trim()} title={form.title.trim()} artist={form.artist}
+                songs={songs.filter(s => s.ownerId === ownerId)} onPick={picked => {
+                  setField("title", picked.title);
+                  setField("artist", picked.artist);
+                  setChoice(picked);
+                }}/>
+            ))}
           </section>
           <section>
             <h2><Headphones/>YouTube 반주 <small>선택</small></h2>
@@ -274,13 +315,26 @@ function SongEditor({ editingSong, onAdd, onUpdate }: Pick<SongFormPageProps, "o
                 </div>
               ) : (
                 <YouTubeSearchPicker
-                  initialQuery={`${form.title} ${form.artist}`.trim()}
+                  key={videoQuery ?? "manual"}
+                  autoQuery={videoQuery}
+                  initialQuery={videoQuery ?? `${form.title} ${form.artist}`.trim()}
                   currentVideoId={form.youtubeVideoId || undefined}
-                  onSelect={(videoId) => {
+                  onSelect={(videoId, title) => {
+                    setVideoTitle(title);
                     setField("youtubeVideoId", videoId);
                     setShowYouTubeSearch(false);
                   }}
                 />
+              )}
+              {aliases.titles.length > 0 && <p className="editor-hint break-words">가사 검색 별칭 · {aliases.titles.join(" / ")}</p>}
+              {!showYouTubeSearch && suggestion && (
+                <div className="mt-3 rounded-lg border border-current/25 p-3 text-sm">
+                  <p>반주 영상에 나온 ‘{suggestion}’이 같은 곡의 제목인가요?</p>
+                  <button type="button" className="mt-2 underline underline-offset-4"
+                    onClick={() => setField("titleAliases", [form.titleAliases.trim(), suggestion].filter(Boolean).join(", "))}>
+                    같은 곡이에요 · 제목 별칭에 추가
+                  </button>
+                </div>
               )}
             </div>
 
@@ -289,6 +343,7 @@ function SongEditor({ editingSong, onAdd, onUpdate }: Pick<SongFormPageProps, "o
             <h2><AudioLines/>가사 <small>선택</small></h2>
             <p className="editor-hint">한 줄씩 붙여 넣으세요. 싱크가 있는 가사도 그대로 사용할 수 있어요.</p>
             <div>
+              {choice && !form.lyrics && <DiscoveryLyrics choice={choice} onFill={text => setField("lyrics", text)}/>}
               <textarea aria-label="가사" placeholder="가사를 입력하거나 붙여 넣으세요"
                 className={inputCls + " min-h-[160px] lg:min-h-[280px]"}
                 value={form.lyrics}

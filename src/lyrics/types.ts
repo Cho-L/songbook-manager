@@ -62,7 +62,7 @@ export interface LyricsLookupMetadata {
   album?: string;
 }
 
-export const LYRICS_SEARCH_REVISION = 5;
+export const LYRICS_SEARCH_REVISION = 6;
 export type LyricsSearchStopReason = "matched" | "completed" | "rate-limit" | "retry-after" | "server-error-limit" | "server-recovery-limit" | "network" | "invalid" | "unauthorized" | "service-error" | "request-limit" | "aborted";
 export interface DiscoverySummary {
   stopReason?: LyricsSearchStopReason;
@@ -247,6 +247,8 @@ export interface SyncEntry {
   createdAt: number;
   outcome: SyncOutcome;
   searchRevision?: number;
+  aliasKey?: string;
+  rememberedTitle?: string;
   discovery?: DiscoverySummary;
   source?: string;
   candidate?: { id: string; title: string; artist: string; duration?: number };

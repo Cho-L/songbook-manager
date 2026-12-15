@@ -76,6 +76,13 @@ export function LyricsCandidatePanel({ auto, mrDuration, ids }: { auto: Auto; mr
                 {c.evidence ? `${c.evidence.label} · ${c.confirmationOnly ? "직접 확인 필요" : LEVEL_LABEL[c.evidence.level]}` : ""}
               </span>
             </button>
+            {openId === c.id && preview && auto.canRemember(c) && (
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                <button type="button" className={btn} style={btnStyle} data-testid="remember-title"
+                  onClick={() => auto.changeTitleMemory(c)}>‘{c.title}’ 원제로 기억</button>
+                <span>같은 곡일 때만 눌러 주세요. 이 브라우저에서 이 노래책의 다음 검색에 사용해요.</span>
+              </div>
+            )}
             {openId === c.id && preview && <CandidateDetail key={c.id} auto={auto} preview={preview} candId={c.id} mrDuration={mrDuration} ownerId={ownerId} />}
           </li>
         ))}
