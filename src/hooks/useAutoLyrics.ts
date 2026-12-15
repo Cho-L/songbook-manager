@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Song } from "../types/song";
 import { hasTimestamps, parseLyrics, stripLyricTracks } from "../utils/lyrics";
+import { canRememberTitle, rememberedTitle, setRememberedTitle, subscribeTitleMemory, titleMemoryKey, titleMemorySnapshot } from "../lyrics/titleMemory";
 import { getSongAliases } from "../utils/songAliases";
 import { notify } from "../components/ui/feedback";
 import { describeLyricsError, isAbort } from "../lyrics/errors";
@@ -159,11 +160,17 @@ export function useAutoLyrics(rawSong: Song | undefined, hookOpts: AutoLyricsOpt
   // 발음/번역 보조 줄은 가사 줄 정렬·캐시 키에서 제외한다 (원문 기준)
   const ownLyrics = useMemo(() => stripLyricTracks(rawLyrics), [rawLyrics]);
   const aliasKey = JSON.stringify([rawSong?.titleAliases ?? [], rawSong?.artistAliases ?? []]);
-  const known = useMemo(
+  const memoryKey = useMemo(() => titleMemoryKey(rawSong), [rawSong]);
+  const memorySnapshot = useSyncExternalStore(subscribeTitleMemory, titleMemorySnapshot, () => "[]");
+  // Update future searches without resetting an open preview or overwriting current lyrics.
+  const remembered = useMemo(() => rememberedTitle(memoryKey, memorySnapshot), [memoryKey, memorySnapshot]);
+  const baseAliases = useMemo(
     () => getSongAliases({ title: rawSong?.title ?? "", artist: rawSong?.artist ?? "", titleAliases: rawSong?.titleAliases, artistAliases: rawSong?.artistAliases }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [rawSong?.title, rawSong?.artist, aliasKey]
   );
+  const known = useMemo(() => remembered
+    ? { ...baseAliases, titles: [remembered, ...baseAliases.titles] } : baseAliases, [baseAliases, remembered]);
   const ownSynced = useMemo(() => hasTimestamps(parseLyrics(ownLyrics)), [ownLyrics]);
   const title = rawSong?.title ?? "";
   const artist = rawSong?.artist ?? "";
@@ -194,7 +201,7 @@ export function useAutoLyrics(rawSong: Song | undefined, hookOpts: AutoLyricsOpt
         if (id !== reqRef.current) return; // 곡이 바뀌었거나 더 새로운 요청이 있음 → 이 결과는 버린다
         poolRef.current = found;
         setPool(found);
-        const cached = { ...result, aliasKey };
+        const cached = { ...result, aliasKey, rememberedTitle: opts.candidateId ? undefined : remembered };
         writeEntry(cached);
         setEntry(cached);
         // 사용자가 직접 확인한 후보면 아티스트 표기(예: 아이유 ↔ IU)를 별칭으로 기억해 다음 검색부터 바로 맞춘다
@@ -206,7 +213,7 @@ export function useAutoLyrics(rawSong: Song | undefined, hookOpts: AutoLyricsOpt
         if (id === reqRef.current) setSearching(false);
       }
     },
-    [songId, title, artist, ownLyrics, known, aliasKey, beginDiagnostics]
+    [songId, title, artist, ownLyrics, known, aliasKey, remembered, beginDiagnostics]
   );
 
   useEffect(() => () => {
@@ -234,7 +241,7 @@ export function useAutoLyrics(rawSong: Song | undefined, hookOpts: AutoLyricsOpt
     }
     const cached = readEntry(songId);
     if (cached) {
-      if (isEntryValid(cached, { title, artist, ownLyrics }) && !isExpired(cached, Date.now(), aliasKey)) {
+      if (isEntryValid(cached, { title, artist, ownLyrics }) && !isExpired(cached, Date.now(), aliasKey, remembered)) {
         setEntry(cached);
         return;
       }
@@ -406,6 +413,16 @@ export function useAutoLyrics(rawSong: Song | undefined, hookOpts: AutoLyricsOpt
   return {
     diagnostics, diagnosticStopReason, diagnosticsEnabled, setDiagnosticsEnabled,
     candidates: pool,
+    remembered,
+    canRemember: (c: ScoredCandidate) => !remembered && canRememberTitle(rawSong, c),
+    changeTitleMemory: (candidate?: ScoredCandidate) => {
+      if (candidate && (!pool.includes(candidate) || !canRememberTitle(rawSong, candidate))) return;
+      if (!setRememberedTitle(memoryKey, candidate?.title)) {
+        notify("브라우저 저장소를 사용할 수 없어 원제 기억을 변경하지 못했어요.");
+        return;
+      }
+      notify(candidate ? "다음 가사 검색부터 이 원제도 찾아요." : "기억한 원제를 지웠어요. 현재 가사는 그대로 유지돼요.");
+    },
     listing,
     loadCandidates,
     searchForRecording,

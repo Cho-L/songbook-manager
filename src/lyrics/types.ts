@@ -248,6 +248,7 @@ export interface SyncEntry {
   outcome: SyncOutcome;
   searchRevision?: number;
   aliasKey?: string;
+  rememberedTitle?: string;
   discovery?: DiscoverySummary;
   source?: string;
   candidate?: { id: string; title: string; artist: string; duration?: number };

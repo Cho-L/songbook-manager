@@ -79,6 +79,12 @@ export function AutoLyricsBar({ auto, currentTime, mrDuration, showManage }: Aut
         </div>
       ))}
 
+      {auto.remembered && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs" role="status">
+          <span className="break-all">이 브라우저에 기억한 원제 · {auto.remembered}</span>
+          <button type="button" className={btn} style={btnStyle} onClick={() => auto.changeTitleMemory()}>원제 기억 지우기</button>
+        </div>
+      )}
       <LyricsSearchDiagnostics enabled={auto.diagnosticsEnabled ?? false} requests={auto.diagnostics ?? []} stopReason={auto.diagnosticStopReason}
         onToggle={(enabled) => auto.setDiagnosticsEnabled(enabled)} />
 
