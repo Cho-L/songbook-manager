@@ -8,6 +8,29 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 7,
+    date: "2026-12-15",
+    title: "제목으로 곡 찾고, 가사는 한 줄씩 편집해요",
+    changes: [
+      {
+        title: "가수가 달라도 제목만으로 검색",
+        description: "‘노래 추가’에서 ‘무희’처럼 제목만 입력해 보세요. 가수와 앨범을 보고 곡을 고르면 가사와 YouTube 반주 후보를 찾아요.",
+      },
+      {
+        title: "다음 검색에 원제 활용",
+        description: "가사 후보에서 같은 곡을 확인한 뒤 ‘원제로 기억’을 눌러 보세요. 이 브라우저에서 같은 노래책의 해당 곡을 찾을 때 원제도 함께 검색해요.",
+      },
+      {
+        title: "가사를 바꾸기 전에 비교",
+        description: "‘싱크만 보기’로 시간 정보가 있는 가사를 골라 보세요. 저장 전에 기존 발음과 번역이 어떻게 달라지는지 확인할 수 있어요.",
+      },
+      {
+        title: "한 줄씩 편집하고 방송 자막 미리 보기",
+        description: "곡 편집에서 원문과 한글 발음, 번역을 줄별로 수정하고 OBS 자막으로 어떻게 보일지 확인하세요.",
+      },
+    ],
+  },
+  {
     version: 6,
     date: "2026-12-14",
     title: "공연 전 점검부터 가사 집중까지",

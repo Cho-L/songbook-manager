@@ -197,3 +197,52 @@ export function editTranslations(raw: string, changes: ReadonlyMap<number, strin
   appendTranslation();
   return out.join(raw.includes("\r\n") ? "\r\n" : "\n");
 }
+
+export type EditableLyric = Pick<LyricLine, "text" | "pron" | "trans">;
+
+export function lyricRowError(row: EditableLyric): string | null {
+  if (!row.text.trim()) return "원문을 입력하세요. 줄 삭제는 전체 가사 칸에서 할 수 있어요.";
+  if (TRACK_PATTERN.test(row.text) || TIMESTAMP_PATTERN.test(row.text)) {
+    return "시간이나 발음·번역 태그는 전체 가사 칸에서 수정하세요.";
+  }
+  if ([row.text, row.pron, row.trans].some(value => value && /[\r\n]/.test(value))) {
+    return "한 칸에는 한 줄만 입력할 수 있어요.";
+  }
+  return null;
+}
+
+/** Index by parsed line, including blank lines. Preserve untouched tags and timestamp spelling. */
+export function editLyricRows(raw: string, changes: ReadonlyMap<number, EditableLyric>) {
+  if (!changes.size) return raw;
+  const original = parseLyrics(raw);
+  const output: string[] = [];
+  const lines = raw.split(/\r?\n/);
+  let index = -1;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (TRACK_PATTERN.test(line)) {
+      output.push(line);
+      continue;
+    }
+    const previous = original[++index];
+    const row = changes.get(index);
+    if (!row || !previous.text.trim()) {
+      output.push(line);
+      continue;
+    }
+    const error = lyricRowError(row);
+    if (error) throw new Error(error);
+    output.push(line.slice(0, line.length - previous.text.length) + row.text);
+    const pronChanged = (row.pron ?? "") !== (previous.pron ?? "");
+    const transChanged = (row.trans ?? "") !== (previous.trans ?? "");
+    while (i + 1 < lines.length) {
+      const match = lines[i + 1].match(TRACK_PATTERN);
+      if (!match) break;
+      i++;
+      if (match[1] === "발음" ? !pronChanged : !transChanged) output.push(lines[i]);
+    }
+    if (pronChanged && row.pron?.trim()) output.push(`{발음} ${row.pron.trim()}`);
+    if (transChanged && row.trans?.trim()) output.push(`{번역} ${row.trans.trim()}`);
+  }
+  return output.join(raw.includes("\r\n") ? "\r\n" : "\n");
+}
