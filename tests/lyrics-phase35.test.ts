@@ -61,7 +61,8 @@ function mbFetch(log: string[], opts: { aliasesOnRecording?: boolean } = {}): ty
   }) as typeof fetch;
 }
 const run = async (title: string, artist: string, mbLog: string[] = [], lrLog: string[] = []) => {
-  const al = getSongAliases({ title, artist });
+  // Exercise the MusicBrainz fallback without the bundled title dictionary.
+  const al = getSongAliases({ title: "", artist });
   const lr = new LrclibProvider("https://x", lrFetch(lrLog));
   const mb = new MusicBrainzAliasProvider("https://m", mbFetch(mbLog));
   const out = await searchCandidates(lr, { title, artist, titleAliases: al.titles, artistAliases: al.artists }, undefined, mb);

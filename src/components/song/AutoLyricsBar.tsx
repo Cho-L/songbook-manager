@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { orderByMrDuration } from "../../lyrics/recordingHints";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import type { useAutoLyrics } from "../../hooks/useAutoLyrics";
 import { describeStatus } from "../../hooks/useAutoLyrics";
@@ -46,11 +47,16 @@ export function AutoLyricsBar({ auto, currentTime, mrDuration, showManage }: Aut
     videoId: auto.rawSong?.youtubeVideoId,
   });
 
+  const ordered = useMemo(() => orderByMrDuration(auto.candidates, mrDuration), [auto.candidates, mrDuration]);
   const canTune = auto.applied && (auto.entry?.outcome === "synced" || auto.entry?.outcome === "partial");
   const showRetry = ["failed", "not-found", "mismatch", "no-sync"].includes(status.kind);
   const nothing = status.kind === "off" && !showManage;
   if (nothing) return null;
   const offset = auto.warp.offset;
+  const display = { ...auto, candidates: ordered };
+  const choiceIds = status.kind === "needs-choice" ? auto.entry?.options?.map((o) => o.id) : undefined;
+  const visible = (pool: Auto["candidates"]) => choiceIds ? pool.filter((c) => choiceIds.includes(c.id)) : pool.slice(0, 8);
+  const original = visible(auto.candidates);
 
   return (
     <div className="max-w-2xl mx-auto mb-4 text-[13px]" data-testid="auto-lyrics" style={{ color: "inherit" }}>
@@ -76,10 +82,14 @@ export function AutoLyricsBar({ auto, currentTime, mrDuration, showManage }: Aut
       <LyricsSearchDiagnostics enabled={auto.diagnosticsEnabled ?? false} requests={auto.diagnostics ?? []} stopReason={auto.diagnosticStopReason}
         onToggle={(enabled) => auto.setDiagnosticsEnabled(enabled)} />
 
-      {status.kind === "needs-choice" && auto.entry?.options && (
-        <LyricsCandidatePanel auto={auto} mrDuration={mrDuration} ids={auto.entry.options.map((o) => o.id)} />
+      {(choiceIds || (showMore && status.kind !== "needs-choice")) && (
+        <>
+          {visible(ordered).some((c, i) => c !== original[i]) && (
+            <p className="mt-2 text-xs">동점 후보는 반주 길이에 가까운 순으로 표시했어요. 싱크는 직접 확인해 주세요.</p>
+          )}
+          <LyricsCandidatePanel auto={display} mrDuration={mrDuration} ids={choiceIds} />
+        </>
       )}
-      {showMore && status.kind !== "needs-choice" && <LyricsCandidatePanel auto={auto} mrDuration={mrDuration} />}
 
       {auto.rawSong && status.kind !== "off" && (
         <ManualLyricsSearch key={`manual-${auto.rawSong.id}`} auto={auto} mrDuration={mrDuration} />

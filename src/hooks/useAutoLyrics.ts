@@ -194,8 +194,9 @@ export function useAutoLyrics(rawSong: Song | undefined, hookOpts: AutoLyricsOpt
         if (id !== reqRef.current) return; // 곡이 바뀌었거나 더 새로운 요청이 있음 → 이 결과는 버린다
         poolRef.current = found;
         setPool(found);
-        writeEntry(result);
-        setEntry(result);
+        const cached = { ...result, aliasKey };
+        writeEntry(cached);
+        setEntry(cached);
         // 사용자가 직접 확인한 후보면 아티스트 표기(예: 아이유 ↔ IU)를 별칭으로 기억해 다음 검색부터 바로 맞춘다
         if (opts.candidateId && result.candidate && !manualCandidates.current.has(opts.candidateId) && !found.some((c) => c.id === opts.candidateId && c.confirmationOnly)) learnArtistAliases(artist, result.candidate.artist);
       } catch (e) {
@@ -205,14 +206,14 @@ export function useAutoLyrics(rawSong: Song | undefined, hookOpts: AutoLyricsOpt
         if (id === reqRef.current) setSearching(false);
       }
     },
-    [songId, title, artist, ownLyrics, known, beginDiagnostics]
+    [songId, title, artist, ownLyrics, known, aliasKey, beginDiagnostics]
   );
 
   useEffect(() => () => {
     ++reqRef.current;
     controller.current?.abort();
     recordingController.current?.abort();
-  }, [songId, title, artist, ownLyrics, ownSynced, enabled]);
+  }, [songId, title, artist, ownLyrics, ownSynced, enabled, aliasKey]);
 
   // 곡이 바뀌면: 캐시 확인 → 없거나 무효면 검색
   useEffect(() => {
@@ -233,7 +234,7 @@ export function useAutoLyrics(rawSong: Song | undefined, hookOpts: AutoLyricsOpt
     }
     const cached = readEntry(songId);
     if (cached) {
-      if (isEntryValid(cached, { title, artist, ownLyrics }) && !isExpired(cached)) {
+      if (isEntryValid(cached, { title, artist, ownLyrics }) && !isExpired(cached, Date.now(), aliasKey)) {
         setEntry(cached);
         return;
       }
@@ -245,7 +246,7 @@ export function useAutoLyrics(rawSong: Song | undefined, hookOpts: AutoLyricsOpt
     void run();
     // run 은 위 의존성(곡 정보)이 바뀔 때 새로 만들어지므로 같은 키로 한 번만 실행된다
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [songId, title, artist, ownLyrics, ownSynced, enabled]);
+  }, [songId, title, artist, ownLyrics, ownSynced, enabled, aliasKey]);
 
   // Reject stale results during the render before the cache-reset effect runs, too.
   const applied = Boolean(entry && isEntryValid(entry, { title, artist, ownLyrics }) && appliesToLyrics(entry, ownLyrics));

@@ -6,7 +6,7 @@ interface YouTubeSearchPickerProps {
   /** 검색창 초기값으로 쓸 "제목 + 가수" 조합 */
   initialQuery?: string;
   currentVideoId?: string;
-  onSelect: (videoId: string) => void;
+  onSelect: (videoId: string, title: string) => void;
 }
 
 export function YouTubeSearchPicker({
@@ -104,7 +104,7 @@ export function YouTubeSearchPicker({
               </div>
               <button
                 type="button"
-                onClick={() => onSelect(r.videoId)}
+                onClick={() => onSelect(r.videoId, r.title)}
                 className={`shrink-0 px-2.5 py-1.5 rounded-md text-[12px] flex items-center gap-1 ${
                   currentVideoId === r.videoId
                     ? "bg-amber-400 text-[#14161F]"

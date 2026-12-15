@@ -12,7 +12,8 @@ import type { Song, SongFormInput } from "../types/song";
 import { YouTubeSearchPicker } from "../components/song/YouTubeSearchPicker";
 import { bookListTarget } from "../utils/bookListNavigation";
 import { normalizeLyrics } from "../utils/lyrics";
-import { parseAliasInput } from "../utils/songAliases";
+import { suggestOriginalTitle } from "../lyrics/recordingHints";
+import { getSongAliases, parseAliasInput } from "../utils/songAliases";
 
 interface SongFormPageProps {
   loading: boolean;
@@ -134,6 +135,13 @@ function SongEditor({ editingSong, onAdd, onUpdate }: Pick<SongFormPageProps, "o
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [showYouTubeSearch, setShowYouTubeSearch] = useState(!editingSong?.youtubeVideoId);
+
+  const [videoTitle, setVideoTitle] = useState("");
+  const titleAliases = parseAliasInput(form.titleAliases);
+  const aliases = getSongAliases({ title: form.title, artist: form.artist, titleAliases, artistAliases: parseAliasInput(form.artistAliases) });
+  const suggestion = videoTitle && titleAliases.length < 10 && form.artist.trim()
+    ? suggestOriginalTitle(videoTitle, form.title, [form.artist, ...aliases.artists], aliases.titles)
+    : undefined;
 
   function setField<K extends keyof FormState>(key: K, value: FormState[K]) {
     if (errors[key]) setErrors(prev => ({ ...prev, [key]: undefined }));
@@ -275,11 +283,22 @@ function SongEditor({ editingSong, onAdd, onUpdate }: Pick<SongFormPageProps, "o
                 <YouTubeSearchPicker
                   initialQuery={`${form.title} ${form.artist}`.trim()}
                   currentVideoId={form.youtubeVideoId || undefined}
-                  onSelect={(videoId) => {
+                  onSelect={(videoId, title) => {
+                    setVideoTitle(title);
                     setField("youtubeVideoId", videoId);
                     setShowYouTubeSearch(false);
                   }}
                 />
+              )}
+              {aliases.titles.length > 0 && <p className="editor-hint break-words">가사 검색 별칭 · {aliases.titles.join(" / ")}</p>}
+              {!showYouTubeSearch && suggestion && (
+                <div className="mt-3 rounded-lg border border-current/25 p-3 text-sm">
+                  <p>반주 영상에 나온 ‘{suggestion}’이 같은 곡의 제목인가요?</p>
+                  <button type="button" className="mt-2 underline underline-offset-4"
+                    onClick={() => setField("titleAliases", [form.titleAliases.trim(), suggestion].filter(Boolean).join(", "))}>
+                    같은 곡이에요 · 제목 별칭에 추가
+                  </button>
+                </div>
               )}
             </div>
 

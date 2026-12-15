@@ -60,11 +60,13 @@ test("라이브 전송: 원문과 발음이 같은 인덱스, 발음 없으면 �
   assert.equal("pron" in none, false);
 });
 
-test("재현: 한글 제목 + 한글 가수 → 기본 사전 가수 별칭으로 원어 곡을 찾아 '직접 선택' 목록에 올린다", async () => {
+test("제목 사전이 없을 때: 한글 제목 + 한글 가수 → 기본 사전 가수 별칭으로 원어 곡을 찾아 '직접 선택' 목록에 올린다", async () => {
   const al = getSongAliases({ title: KO.title, artist: KO.artist });
   assert.ok(al.artists.includes("あいみょん"));
-  const p = mock();
-  const { entry } = await resolveLyricsDetailed({ ...KO, titleAliases: al.titles, artistAliases: al.artists }, p);
+  const seeded = await resolveLyricsDetailed({ ...KO, titleAliases: al.titles, artistAliases: al.artists }, mock());
+  assert.equal(seeded.entry.outcome, "synced");
+  assert.equal(seeded.entry.candidate?.id, "1");
+  const { entry } = await resolveLyricsDetailed({ ...KO, titleAliases: [], artistAliases: al.artists }, mock());
   assert.equal(entry.outcome, "needs-choice"); // 제목을 비교할 수 없으니 자동 선택하지 않는다
   const titles = entry.options?.map((o) => o.title);
   assert.ok(titles?.includes("君はロックを聴かない"));

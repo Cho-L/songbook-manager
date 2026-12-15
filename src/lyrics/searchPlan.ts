@@ -79,7 +79,9 @@ export function buildSearchPlan(title: string, artist: string, known?: KnownAlia
   const alternatives = prioritizeArtistAliases(artists).filter((a) => spelling(a) !== spelling(artist));
   const aliasArtists = alternatives;
   if (hasHangul(title)) for (const t of aliases.filter((t) => !hasHangul(t)).slice(0, 2)) {
-    add(t, aliasArtists[0] ?? artist, "known-native-title");
+    const japanese = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+    const nativeArtist = japanese.test(t) ? artists.find((a) => japanese.test(a)) : undefined;
+    add(t, nativeArtist ?? artists.find((a) => !hasHangul(a)) ?? artist, "known-native-title");
   }
   for (const a of aliasArtists.slice(0, 2)) for (const t of titles.slice(0, 2)) add(t, a, "known-title+artist-alias");
   for (const a of aliasArtists.slice(2)) add(title.trim(), a, "known-title+artist-alias");

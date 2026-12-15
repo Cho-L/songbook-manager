@@ -63,6 +63,8 @@ export const TITLE_ALIAS_ENTRIES: TitleAliasEntry[] = [
   { artist: "요아소비", titles: ["밤을 달리다", "夜に駆ける", "Yoru ni Kakeru", "Racing into the Night"] },
   { artist: "요아소비", titles: ["괴물", "怪物", "Kaibutsu", "Monster"] },
   { artist: "요아소비", titles: ["아이돌", "アイドル", "Idol"] },
+  { artist: "바운디", titles: ["무희", "踊り子", "Odoriko"] },
+  { artist: "아이묭", titles: ["너는 록을 듣지 않아", "너는 락을 듣지 않아", "君はロックを聴かない", "Kimi wa Rock wo Kikanai", "Kimi wa Rock o Kikanai"] },
   { artist: "리사", titles: ["홍련화", "紅蓮華", "Gurenge"] },
   { artist: "요네즈 켄시", titles: ["레몬", "Lemon"] },
   { artist: "히게단", titles: ["Pretender", "프리텐더"] },
