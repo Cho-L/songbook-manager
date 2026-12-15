@@ -1,3 +1,4 @@
+import { LyricRowEditor } from "../components/song/LyricRowEditor";
 import { TranslationEditor } from "../components/song/TranslationEditor";
 import "./SongFormPage.css";
 import { LyricReader } from "../components/song/LyricReader";
@@ -293,6 +294,7 @@ function SongEditor({ editingSong, onAdd, onUpdate }: Pick<SongFormPageProps, "o
                 value={form.lyrics}
                 onChange={(e) => setField("lyrics", e.target.value)}
               />
+              <LyricRowEditor raw={form.lyrics} onChange={(value) => setField("lyrics", value)} />
               <TranslationEditor raw={form.lyrics} onChange={(value) => setField("lyrics", value)} />
             </div>
           </section>

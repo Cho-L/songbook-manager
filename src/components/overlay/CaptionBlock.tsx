@@ -4,8 +4,8 @@ import type { LiveState } from "../../utils/liveBroadcast";
 import { captionRows, highlightedTrack, type TrackStyle } from "../../utils/lyricTracks";
 
 interface Props {
-  state: LiveState;
-  settings: OverlaySettings;
+  state: Pick<LiveState, "lines" | "pron" | "trans" | "lineIndex">;
+  settings: Pick<OverlaySettings, "lyricsMode" | "preset" | "lineHeight" | "letterSpacing">;
   rows: TrackStyle[];
   size: number;
   heightEm: number;
