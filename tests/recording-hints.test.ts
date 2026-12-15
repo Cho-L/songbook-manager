@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { TITLE_ALIAS_ENTRIES } from "../src/data/aliasSeed";
+import { resolveLyricsDetailed } from "../src/lyrics/pipeline";
 import { getSongAliases } from "../src/utils/songAliases";
 import { buildSearchPlan } from "../src/lyrics/searchPlan";
 import { orderByMrDuration, suggestOriginalTitle } from "../src/lyrics/recordingHints";
@@ -44,4 +46,39 @@ test("new spellings invalidate failed lookups but retain successful sync", () =>
   assert.equal(isExpired(entry, 2, "a"), false);
   assert.equal(isExpired(entry, 2, "b"), true);
   assert.equal(isExpired({ ...entry, outcome: "synced" }, 2, "b"), false);
+});
+
+test("Japanese title dictionary stays artist-scoped and reachable before broad lookup", () => {
+  for (const { artist, titles } of TITLE_ALIAS_ENTRIES) {
+    const title = titles.find(t => /[가-힣]/u.test(t));
+    const native = titles.find(t => /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(t));
+    if (!artist || !title || !native) continue;
+    const aliases = getSongAliases({ title, artist });
+    assert.ok(buildSearchPlan(title, artist, aliases).slice(0, 6).some(s => s.title === native && s.artist), title);
+    assert.ok(getSongAliases({ title: native, artist }).titles.includes(title), native);
+    assert.ok(!getSongAliases({ title, artist: "다른 가수" }).titles.includes(native), title);
+  }
+});
+
+test("a live-only Japanese credit does not block the studio recording under a Latin credit", async () => {
+  const native = "君はロックを聴かない";
+  for (const [title, artist] of [["너는 록을 듣지 않아", "아이묭"], [native, "あいみょん"]]) {
+    const known = getSongAliases({ title, artist });
+    const calls: string[] = [];
+    const { entry } = await resolveLyricsDetailed({
+      title, artist, songId: "fixture", ownLyrics: "", titleAliases: known.titles, artistAliases: known.artists,
+    }, {
+      name: "fixture",
+      async search(t, a) {
+        calls.push(t + "/" + a);
+        if (t !== native) return [];
+        const studio = a === "Aimyon";
+        return [{ title: studio ? t : t + " (Live)", artist: a, id: studio ? "studio" : "live",
+          source: "fixture", syncedLyrics: "[00:01] a\n[00:02] b\n[00:03] c" }];
+      },
+    });
+    assert.equal(entry.candidate?.id, "studio");
+    assert.deepEqual(calls.slice(-2), [native + "/あいみょん", native + "/Aimyon"]);
+    assert.ok(calls.length <= 3);
+  }
 });
