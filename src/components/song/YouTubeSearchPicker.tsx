@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Search, Check } from "lucide-react";
 import { searchYouTube, type YouTubeSearchResult } from "../../services/youtubeService";
 
@@ -6,12 +6,14 @@ interface YouTubeSearchPickerProps {
   /** 검색창 초기값으로 쓸 "제목 + 가수" 조합 */
   initialQuery?: string;
   currentVideoId?: string;
+  autoQuery?: string;
   onSelect: (videoId: string, title: string) => void;
 }
 
 export function YouTubeSearchPicker({
   initialQuery = "",
   currentVideoId,
+  autoQuery,
   onSelect,
 }: YouTubeSearchPickerProps) {
   const [manualQuery, setQuery] = useState<string>();
@@ -21,19 +23,30 @@ export function YouTubeSearchPicker({
   const [error, setError] = useState<string | null>(null);
   const [searched, setSearched] = useState(false);
 
-  async function handleSearch() {
-    if (loading || !query.trim()) return;
+  useEffect(() => {
+    if (!autoQuery) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => void handleSearch(autoQuery, controller.signal), 0);
+    return () => { clearTimeout(timer); controller.abort(); };
+    // An explicit song selection starts one lookup. Manual edits never start one.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoQuery]);
+
+  async function handleSearch(term = query, signal?: AbortSignal) {
+    if (loading || !term.trim()) return;
     setLoading(true);
     setError(null);
     setSearched(true);
     try {
-      const res = await searchYouTube(query);
+      const res = await searchYouTube(term, signal);
+      if (signal?.aborted) return;
       setResults(res);
     } catch (e) {
+      if (signal?.aborted) return;
       setError(e instanceof Error ? e.message : "YouTube 검색에 실패했습니다. 잠시 후 다시 시도해주세요.");
       setResults([]);
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }
 
@@ -58,7 +71,7 @@ export function YouTubeSearchPicker({
         <button
           type="button"
           disabled={loading || !query.trim()}
-          onClick={handleSearch}
+          onClick={() => void handleSearch()}
           aria-label="YouTube 검색"
           title="YouTube 검색"
           className="px-3 rounded-lg bg-white/[0.08] border border-white/10 text-white/70"

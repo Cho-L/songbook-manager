@@ -37,6 +37,8 @@ export const ARTIST_ALIAS_GROUPS: string[][] = [
   ["아도", "Ado", "アド"],
   ["킹누", "King Gnu", "キングヌー"],
   ["스피츠", "スピッツ", "Spitz"],
+  ["나카모리 아키나", "中森明菜", "Akina Nakamori", "Nakamori Akina"],
+  ["무라시타 코조", "村下孝蔵", "Kozo Murashita", "Kōzō Murashita"],
   ["바운디", "Vaundy", "VAUNDY"],
   ["요루시카", "ヨルシカ", "Yorushika"],
   ["후지이 카제", "藤井風", "Fujii Kaze"],
