@@ -1,0 +1,158 @@
+import assert from "node:assert/strict";
+import test, { type TestContext } from "node:test";
+import { registerHooks } from "node:module";
+import type { SoopState } from "../src/services/soopSession";
+
+// Replace Vite's worker asset and the auth client, leaving the browser session
+// and actual HTTP request construction under test.
+const hooks = registerHooks({
+  resolve(specifier, context, next) {
+    if (specifier === "./soopFrame.ts?worker&url" || specifier === "./supabaseClient") {
+      const source = specifier.includes("worker") ? 'export default "/frame.js"' :
+        'export const supabase = { auth: { getSession: () => window.auth() } }';
+      return { shortCircuit: true, url: "data:text/javascript," + encodeURIComponent(source) };
+    }
+    return next(specifier, context);
+  },
+});
+const { startSoop } = await import("../src/services/soopSession");
+hooks.deregister();
+
+const flush = () => new Promise<void>(resolve => setImmediate(resolve));
+function fixture(t: TestContext) {
+  const popup = { close() {} };
+  const frame = { contentWindow: {}, sandbox: { add() {} }, remove() {} };
+  const port = { onmessage: null as null | ((event: { data: object }) => void), close() {}, postMessage() {} };
+  const origin = "https://example.test";
+  const session = { data: { session: { user: { id: "owner" }, access_token: "test" } } };
+  const browser = Object.assign(new EventTarget(), {
+    open: () => popup, setInterval, setTimeout, auth: async () => session,
+  });
+  const document = Object.assign(new EventTarget(), {
+    visibilityState: "visible", createElement: () => frame, body: { append() {} },
+  });
+  t.after(() => client.close());
+  for (const [name, value] of Object.entries({ window: browser, document, location: { origin } })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => {
+      if (previous) Object.defineProperty(globalThis, name, previous);
+      else Reflect.deleteProperty(globalThis, name);
+    });
+  }
+  const calls: string[] = [];
+  const replies = new Map<string, () => Promise<Response>>();
+  t.mock.method(globalThis, "fetch", async (url: string, options: RequestInit) => {
+    const action = new URL(url, origin).pathname.split("/").pop()!;
+    calls.push(action);
+    if (action === "disconnect") assert.equal(options.keepalive, true);
+    return replies.get(action)?.() ?? Response.json({ connectionId: String(calls.length), accessToken: "token" });
+  });
+  let state: SoopState = {};
+  const client = startSoop("owner", "app", next => { state = next; })!;
+  const send = (source: object, data: unknown, ports: object[] = []) => {
+    browser.dispatchEvent(Object.assign(new Event("message"), { source, data, ports, origin }));
+  };
+  const login = () => send(popup, { type: "soop-code", code: "ok" });
+  async function enable() {
+    login();
+    await flush();
+    send(frame.contentWindow, "soop-sdk-port", [port]);
+    port.onmessage!({ data: { type: "ready", channelId: "host" } });
+    await flush();
+    assert.equal(state.channelId, "host");
+    await client.toggle();
+    assert.equal(state.enabled, true);
+  }
+  const submit = (receivedAt = Date.now()) => port.onmessage?.({ data: { type: "request",
+    request: { senderId: "viewer", nickname: "viewer", message: "!신청 별", receivedAt } } });
+  const resume = () => document.dispatchEvent(new Event("visibilitychange"));
+  return { calls, replies, client, browser, session, login, enable, submit, resume, state: () => state };
+}
+
+test("SOOP cancels an exchange waiting on an auth lock when the tab closes", async t => {
+  const f = fixture(t);
+  const auth = Promise.withResolvers<typeof f.session>();
+  f.browser.auth = () => auth.promise;
+  f.login();
+  f.browser.dispatchEvent(new Event("pagehide"));
+  auth.resolve(f.session);
+  await flush();
+  assert.deepEqual(f.calls, []);
+});
+
+test("SOOP resumed tab expires before queued messages and does not heartbeat", async t => {
+  const f = fixture(t);
+  await f.enable();
+  const later = Date.now() + 180000;
+  t.mock.method(Date, "now", () => later);
+  f.submit();
+  f.resume();
+  await flush();
+  assert.match(f.state().notice!, /만료/);
+  assert.deepEqual(f.calls, ["exchange", "bind", "enable", "disconnect"]);
+});
+
+test("SOOP retries transient heartbeat failure, coalesces resume and closes on stale generation", async t => {
+  const f = fixture(t);
+  await f.enable();
+  f.replies.set("heartbeat", async () => new Response(null, { status: 503 }));
+  f.resume();
+  f.resume();
+  await flush();
+  assert.equal(f.calls.filter(action => action === "heartbeat").length, 1);
+  assert.equal(f.state().enabled, true);
+  f.replies.delete("heartbeat");
+  f.resume();
+  await flush();
+  assert.match(f.state().notice!, /확인했어요/);
+  f.replies.set("heartbeat", async () => Response.json({}, { status: 409 }));
+  f.resume();
+  await flush();
+  assert.equal(f.state().channelId, undefined);
+  assert.equal(f.calls.at(-1), "disconnect");
+});
+
+test("SOOP ignores stale heartbeat and submit replies after re-enabling", async t => {
+  const f = fixture(t);
+  await f.enable();
+  const heartbeat = Promise.withResolvers<Response>();
+  const submit = Promise.withResolvers<Response>();
+  f.replies.set("heartbeat", () => heartbeat.promise);
+  f.replies.set("submit", () => submit.promise);
+  const then = Date.now();
+  f.resume();
+  f.submit();
+  await flush();
+  assert.ok(f.calls.includes("heartbeat") && f.calls.includes("submit"));
+  await f.client.toggle();
+  t.mock.method(Date, "now", () => then + 1000);
+  await f.client.toggle();
+  heartbeat.resolve(Response.json({}, { status: 409 }));
+  submit.resolve(Response.json({ kind: "pending" }));
+  f.submit(then);
+  await flush();
+  assert.equal(f.calls.filter(action => action === "submit").length, 1);
+  assert.deepEqual(f.state(), { channelId: "host", enabled: true });
+});
+
+test("SOOP ignores out-of-order feedback and does not replay uncertain submissions", async t => {
+  const f = fixture(t);
+  await f.enable();
+  const older = Promise.withResolvers<Response>();
+  f.replies.set("submit", () => older.promise);
+  f.submit();
+  await flush();
+  f.replies.set("submit", async () => Response.json({ kind: "not-found" }));
+  f.submit();
+  await flush();
+  older.resolve(Response.json({ kind: "pending" }));
+  await flush();
+  assert.match(f.state().notice!, /찾지 못했어요/);
+  f.replies.set("submit", async () => { throw new TypeError("network failure"); });
+  f.submit();
+  await flush();
+  assert.match(f.state().notice!, /확인 대기 목록/);
+  assert.equal(f.state().enabled, true);
+  assert.equal(f.calls.filter(action => action === "submit").length, 3);
+});

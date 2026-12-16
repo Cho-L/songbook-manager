@@ -1,3 +1,4 @@
+import { SoopRequests } from "../components/SoopRequests";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import "./RequestQueuePage.css";
@@ -243,6 +244,7 @@ export function RequestQueuePage() {
           </div>
         )}
 
+        {ownerId && <SoopRequests key={ownerId} bookId={ownerId} accepting={!!settings?.accepting && !error} />}
         <section id="request-settings" hidden={panel !== "settings"} className="rounded-xl border p-4 mb-6" style={box} aria-labelledby="req-set">
           <h2 id="req-set" className="text-[14px] font-semibold mb-3">접수 설정</h2>
           <label className="flex items-center gap-2 text-[14px] min-h-[40px]">
