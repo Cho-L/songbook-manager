@@ -8,7 +8,8 @@ compatibility_date = "2025-01-01"
 # dist/ 가 있어야 한다 (Cloudflare 대시보드에서 빌드 명령을 "npm run build",
 # 빌드 출력 디렉터리를 "dist"로 설정해두면 배포 시 자동으로 실행된다).
 [assets]
-run_worker_first = ["/", "/api/soop/*"]
+# Keep API responses and the SOOP root callback ahead of the SPA fallback.
+run_worker_first = ["/", "/api/*"]
 directory = "./dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
