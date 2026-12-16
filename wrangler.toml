@@ -1,5 +1,7 @@
 name = "songbook-manager"
 main = "workers/worker.js"
+# Preserve dashboard-managed variables such as SOOP_SITE_ORIGIN.
+keep_vars = true
 compatibility_date = "2025-01-01"
 
 # Vite가 빌드한 정적 파일을 서빙한다. `npm run build`를 먼저 실행해서

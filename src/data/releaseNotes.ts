@@ -8,6 +8,25 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 8,
+    date: "2026-12-16",
+    title: "SOOP 채팅으로 신청곡 받기",
+    changes: [
+      {
+        title: "방송인은 신청곡 관리에서 연결하세요",
+        description: "‘SOOP 연결’로 본인 채널을 확인하세요. 전체 접수를 켜고 저장한 뒤 ‘SOOP 접수 켜기’를 누르세요. 방송 중에는 관리 탭을 열어 두세요.",
+      },
+      {
+        title: "시청자는 채팅에 !신청 곡명",
+        description: "같은 제목이 여러 곡이면 ‘!신청 무희 / 바운디’처럼 가수도 적어 주세요. 방송인이 승인하면 대기열에 올라가요.",
+      },
+      {
+        title: "공개 대기열에는 신청자 정보가 보이지 않아요",
+        description: "방송인은 관리 화면에서 신청자를 확인할 수 있어요. 공개 웹 대기열에는 닉네임과 채팅 내용이 표시되지 않아요.",
+      },
+    ],
+  },
+  {
     version: 7,
     date: "2026-12-15",
     title: "제목으로 곡 찾고, 가사는 한 줄씩 편집해요",
