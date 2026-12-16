@@ -14,9 +14,15 @@ import { handleYoutubeSearch } from "../src/server/youtubeSearchHandler";
 import { handleSongRequests } from "../src/server/songRequestHandler";
 import { handleOverlayConfig } from "../src/server/overlayConfigHandler";
 
+import { handleSoopRoute } from "../src/server/soopCallback";
+export { SoopBridge } from "../src/server/soopBridge";
+
 export default {
   async fetch(request, env, _ctx) {
     const url = new URL(request.url);
+
+    const soop = handleSoopRoute(request, env);
+    if (soop) return soop;
 
     if (url.pathname === "/api/youtube-search") {
       return handleYoutubeSearch(request, env);
