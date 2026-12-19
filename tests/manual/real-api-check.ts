@@ -117,11 +117,13 @@ async function runCase(c: Case, provider: LrclibProvider, mb: MusicBrainzAliasPr
   // 1) 앱과 같은 흐름으로 검색 (자동 선택 여부까지)
   let outcome = "-";
   let pool: ScoredCandidate[] = [];
+  let selectedId: string | undefined;
   let s0 = reqLog.length;
   try {
     const r = await resolveLyricsDetailed(input, provider, { aliasProvider: mb });
     outcome = r.entry.outcome;
     pool = r.pool;
+    selectedId = r.entry.candidate?.id;
     lines.push(`앱 검색 결과: ${outcome}${r.entry.warnings.length ? ` (${r.entry.warnings.join(" / ")})` : ""}`);
   } catch (e) {
     outcome = `API_ERROR(${e instanceof LyricsApiError ? e.kind : "unknown"})`;
@@ -142,10 +144,17 @@ async function runCase(c: Case, provider: LrclibProvider, mb: MusicBrainzAliasPr
   // B) 후보 표시
   const found = pool.find((p) => c.titleRe.test(p.title) && c.artistRe.test(p.artist));
   const hangulInput = /[가-힣]/.test(c.title);
-  if (found) {
-    const auto = isAutoAccept(found, true);
-    checks.push({ name: "올바른 곡 후보 표시", verdict: "PASS", note: `${found.title} / ${found.artist} · ${found.evidence?.label ?? ""} · ${auto ? "자동 선택됨" : "후보로 표시(직접 선택)"}${hangulInput && auto ? " ⚠ 한글 제목인데 자동 선택됨" : ""}` });
-    if (hangulInput && auto) checks[checks.length - 1].verdict = "FAIL";
+  const selected = selectedId !== undefined ? pool.find(p => p.id === selectedId) : undefined;
+  if (selectedId !== undefined) {
+    // Check the actual choice, not just the first plausible candidate in the pool.
+    const matches = selected && c.titleRe.test(selected.title) && c.artistRe.test(selected.artist);
+    const verifiedTitle = selected && [c.title, ...known.titles].some(t =>
+      t.normalize("NFKC").trim().toLowerCase() === selected.title.normalize("NFKC").trim().toLowerCase());
+    const safe = selected && matches && isAutoAccept(selected, true) && (!hangulInput || verifiedTitle);
+    checks.push({ name: "자동 선택 검증", verdict: safe ? "PASS" : "FAIL",
+      note: selected ? `${selected.title} / ${selected.artist} · ${selected.evidence?.label ?? ""}` : "선택한 곡이 후보에 없음" });
+  } else if (found) {
+    checks.push({ name: "올바른 곡 후보 표시", verdict: "PASS", note: `${found.title} / ${found.artist} · 직접 선택` });
   } else {
     const errs = searchReqs.filter((r) => r.status === "NETWORK_ERROR" || (typeof r.status === "number" && r.status >= 400));
     checks.push(errs.length === searchReqs.length && searchReqs.length > 0 ? { name: "올바른 곡 후보 표시", verdict: "BLOCKED", note: `모든 검색 요청 실패 (${errs[0].status})` } : { name: "올바른 곡 후보 표시", verdict: hangulInput ? "NA" : "FAIL", note: `후보 ${pool.length}개 중 일치 없음${hangulInput ? " — 한글 제목은 '가수별 곡 찾기'로 직접 고르는 경로를 확인" : ""}` });
@@ -227,6 +236,7 @@ async function main() {
   const tally: Record<Verdict, number> = { PASS: 0, FAIL: 0, BLOCKED: 0, NA: 0 };
   for (const r of results) for (const k of r.checks) tally[k.verdict]++;
   console.log(`\n=== 요약 (${MODE}) PASS ${tally.PASS} · FAIL ${tally.FAIL} · BLOCKED ${tally.BLOCKED} · NA ${tally.NA}`);
+  if (SELFTEST && tally.FAIL) process.exitCode = 1;
   if (tally.BLOCKED > 0 && tally.PASS === 0) console.log("→ 이 환경에서는 외부 API 에 연결할 수 없어 실제 검증을 하지 못했습니다 (BLOCKED). 인터넷이 되는 PC 에서 다시 실행하세요.");
   const md = [`# 실제 API 검증 결과 — ${MODE}`, `실행: ${new Date().toISOString()}`, "", ...results.flatMap((r) => [`## [${r.c.n}] ${r.c.title} / ${r.c.artist}`, `앱 검색 결과: ${r.outcome}`, "", "요청:", ...r.requests.map((q) => `- ${q.service} \`${q.path}\` → ${q.status} (${q.ms}ms)${q.detail ? ` ${q.detail}` : ""}`), "", "검사:", ...r.checks.map((k) => `- **${k.verdict}** ${k.name} — ${k.note}`), ""]), `요약: PASS ${tally.PASS} · FAIL ${tally.FAIL} · BLOCKED ${tally.BLOCKED} · NA ${tally.NA}`].join("\n");
   writeFileSync(`${OUT}.md`, md);
