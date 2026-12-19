@@ -1,3 +1,4 @@
+import { scrollToSection } from "../utils/scrollToSection";
 import { LyricRowEditor } from "../components/song/LyricRowEditor";
 import { TranslationEditor } from "../components/song/TranslationEditor";
 import "./SongFormPage.css";
@@ -297,7 +298,7 @@ function SongEditor({ editingSong, songs, onAdd, onUpdate }: Pick<SongFormPagePr
                 }}/>
             ))}
           </section>
-          <section>
+          <section id="mr" ref={scrollToSection}>
             <h2><Headphones/>YouTube 반주 <small>선택</small></h2>
             <div>
               {!showYouTubeSearch && form.youtubeVideoId ? (

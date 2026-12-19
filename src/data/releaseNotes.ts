@@ -8,6 +8,15 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 15,
+    date: "2026-12-19",
+    title: "신청곡을 부르기 전에 대기열에서 바로 점검하세요",
+    changes: [
+      { title: "준비된 곡 한눈에 보기", description: "방송인 신청 관리 화면에서 MR이 지정되고 모든 가사 줄에 싱크가 있는 곡을 표시해요. 가사 오버레이의 최근 응답도 확인할 수 있어요." },
+      { title: "빠진 항목 바로 수정", description: "MR, 가사, 싱크나 일본어 한글 발음이 빠졌다면 해당 항목을 누르세요. 새 탭에서 수정하고 돌아오면 준비 상태를 다시 확인해요." },
+    ],
+  },
+  {
     version: 14,
     date: "2026-12-19",
     title: "방송마다 어울리는 OBS 디자인을 한 번에",
