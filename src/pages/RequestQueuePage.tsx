@@ -1,3 +1,7 @@
+import { PerformanceGuide } from "../components/PerformanceGuide";
+import type { Song } from "../types/song";
+import { checkSong } from "../utils/playlistPrep";
+import { LyricsReceiverStatus } from "../components/overlay/LyricsReceiverStatus";
 import { RequestInsights } from "../components/RequestInsights";
 import { SoopRequests } from "../components/SoopRequests";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -17,11 +21,40 @@ import {
 import { DEFAULT_QUEUE_OVERLAY, buildQueueOverlayUrl, compareQueues, type QueueOverlaySettings } from "../utils/queueOverlay";
 import { canTransition, moveInOrder, type PublicQueue, type RequestSettings, type RequestSource, type RequestStatus, type SongRequest } from "../utils/songRequest";
 
+// Song updates replace the object. Avoid parsing unchanged lyrics on each queue poll.
+const prepCache = new WeakMap<Song, ReturnType<typeof checkSong>>();
+function cachedPrep(song: Song) {
+  const previous = prepCache.get(song);
+  if (previous) return previous;
+  const prep = checkSong(song);
+  prepCache.set(song, prep);
+  return prep;
+}
+
 const POLL_MS = 5000;
 const sources: Record<RequestSource, string> = { web: "웹", chzzk: "치지직", soop: "SOOP", admin: "관리자" };
 
 /** 관리자용 신청곡 대기열: 접수 켜기/끄기, 승인·거절, 순서 조정, 재생/완료 처리. (RequireOwner 안에서만 열린다) */
-export function RequestQueuePage() {
+export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
+  songs: Song[];
+  loading: boolean;
+  songError: string | null;
+  reloadSongs: () => Promise<void>;
+}) {
+  const openedEditor = useRef(false);
+  useEffect(() => {
+    const refresh = () => {
+      if (!openedEditor.current || document.hidden || loading) return;
+      openedEditor.current = false;
+      void reloadSongs();
+    };
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [loading, reloadSongs]);
   const { ownerId } = useParams();
   const navigate = useNavigate();
   const { design } = useBookDesign(ownerId);
@@ -130,6 +163,34 @@ export function RequestQueuePage() {
   const finished = rows.filter((r) => r.status === "done" || r.status === "rejected" || r.status === "canceled");
   const approvedIds = queue.filter((r) => r.status === "approved").map((r) => r.id);
 
+  const book = useMemo(() => new Map(songs.filter(song => song.ownerId === ownerId)
+    .map(song => [song.id, song])), [songs, ownerId]);
+  function getPrep(id: string | null) {
+    const song = id && book.get(id);
+    return song ? cachedPrep(song) : undefined;
+  }
+  const readyCount = queue.filter(r => r.status === "approved" && getPrep(r.songId)?.issues.length === 0).length;
+  function preparation(r: SongRequest) {
+    if (loading || songError) return null;
+    const prep = getPrep(r.songId);
+    if (!prep) return <p className="mt-2 text-xs">노래책에서 곡을 찾을 수 없어요</p>;
+    const path = `/books/${ownerId}/songs/${encodeURIComponent(prep.song.id)}`;
+    const fix = (label: string, suffix: string) => (
+      <Link key={label} to={path + suffix} target="_blank" rel="noopener noreferrer"
+        onClick={() => { openedEditor.current = true; }}
+        className="rounded-lg border px-2 py-1.5 hover:underline" style={box}
+        aria-label={`${r.title} · ${label} 수정 (새 탭)`}>{label} ↗</Link>
+    );
+    return (
+      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs" data-testid="song-prep">
+        {!prep.issues.length && <span className="inline-flex items-center gap-1 font-semibold"><Check size={14}/>공연 준비 완료</span>}
+        {!prep.mr && fix("MR 없음", "/edit#mr")}
+        {!prep.synced && fix(!prep.lyrics ? "가사 없음" : prep.syncLabel, "#lyrics")}
+        {prep.missingPronunciation && fix("한글 발음 추가 (선택)", "#lyrics")}
+      </div>
+    );
+  }
+
   const sourceCounts = (Object.keys(sources) as RequestSource[]).map((source) => ({
     source,
     pending: pending.filter((row) => row.source === source).length,
@@ -187,7 +248,7 @@ export function RequestQueuePage() {
           </Link>
           <div className="flex items-center gap-3" data-testid="sum-note">
             <span>{error ? "갱신 실패 · " : ""}마지막 갱신 {updatedText}</span>
-            <button type="button" onClick={() => void act(async () => undefined)} disabled={busy} className="inline-flex items-center gap-1" aria-label="새로고침">
+            <button type="button" onClick={() => { void reloadSongs(); void act(async () => undefined); }} disabled={busy} className="inline-flex items-center gap-1" aria-label="새로고침">
               <RefreshCw size={13} /> 새로고침
             </button>
           </div>
@@ -332,39 +393,56 @@ export function RequestQueuePage() {
         </section>
 
         <div className="desk-columns mb-5 grid items-start gap-5">
-          <section className="desk-column" aria-labelledby="req-pending">
-            <h2 id="req-pending" className="flex items-center gap-2 text-lg font-bold"><Inbox size={19} />확인 대기 <span>{pending.length}</span></h2>
-            {(sourceCounts.length > 0 || filter !== "all") && (
-              <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="확인 대기 경로 필터">
-                <button aria-pressed={filter === "all"} onClick={() => setFilter("all")}>전체 {pending.length}</button>
-                {(Object.keys(sources) as RequestSource[]).map((source) => {
-                  const count = sourceCounts.find((entry) => entry.source === source)?.pending ?? 0;
-                  return count || filter === source ? (
-                    <button key={source} aria-pressed={filter === source} onClick={() => setFilter(source)}>
-                      {sources[source]} {count}
-                    </button>
-                  ) : null;
-                })}
-              </div>
+          <div className="grid min-w-0 gap-4">
+            {ownerId && okAt && !error && !loading && !songError && (
+              <PerformanceGuide rows={rows} bookId={ownerId} now={okAt} getPrep={getPrep} />
             )}
-            {!visiblePending.length && <p className="desk-empty" style={muted} data-testid="pending-empty">
-              {filter !== "all" ? `${sources[filter]} 확인 대기가 없어요.` : error ? "목록을 다시 확인해 주세요." : !okAt ? "목록 확인 중" : "새 신청이 없어요."}
-              {filter !== "all" && pending.length > 0 && <button className="ml-2 underline" onClick={() => setFilter("all")}>
-                다른 경로 {pending.length}건 보기
-              </button>}
-            </p>}
-            <ul className="flex flex-col gap-2" data-testid="pending-list">
-              {visiblePending.map((r) => (
-                <Row key={r.id} r={r}>
-                  <button type="button" data-testid="approve" disabled={busy} onClick={() => setStatus(r, "approved")} className={smallBtn + " desk-primary"}><Check className="h-3.5 w-3.5" /> 승인</button>
-                  <button type="button" data-testid="reject" disabled={busy} onClick={() => setStatus(r, "rejected")} className={smallBtn} style={box}><X className="h-3.5 w-3.5" /> 거절</button>
-                </Row>
-              ))}
-            </ul>
-          </section>
+            <section className="desk-column" aria-labelledby="req-pending">
+              <h2 id="req-pending" className="flex items-center gap-2 text-lg font-bold"><Inbox size={19} />확인 대기 <span>{pending.length}</span></h2>
+              {(sourceCounts.length > 0 || filter !== "all") && (
+                <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="확인 대기 경로 필터">
+                  <button aria-pressed={filter === "all"} onClick={() => setFilter("all")}>전체 {pending.length}</button>
+                  {(Object.keys(sources) as RequestSource[]).map((source) => {
+                    const count = sourceCounts.find((entry) => entry.source === source)?.pending ?? 0;
+                    return count || filter === source ? (
+                      <button key={source} aria-pressed={filter === source} onClick={() => setFilter(source)}>
+                        {sources[source]} {count}
+                      </button>
+                    ) : null;
+                  })}
+                </div>
+              )}
+              {!visiblePending.length && <p className="desk-empty" style={muted} data-testid="pending-empty">
+                {filter !== "all" ? `${sources[filter]} 확인 대기가 없어요.` : error ? "목록을 다시 확인해 주세요." : !okAt ? "목록 확인 중" : "새 신청이 없어요."}
+                {filter !== "all" && pending.length > 0 && <button className="ml-2 underline" onClick={() => setFilter("all")}>
+                  다른 경로 {pending.length}건 보기
+                </button>}
+              </p>}
+              <ul className="flex flex-col gap-2" data-testid="pending-list">
+                {visiblePending.map((r) => (
+                  <Row key={r.id} r={r} prep={preparation(r)}>
+                    <button type="button" data-testid="approve" disabled={busy} onClick={() => setStatus(r, "approved")} className={smallBtn + " desk-primary"}><Check className="h-3.5 w-3.5" /> 승인</button>
+                    <button type="button" data-testid="reject" disabled={busy} onClick={() => setStatus(r, "rejected")} className={smallBtn} style={box}><X className="h-3.5 w-3.5" /> 거절</button>
+                  </Row>
+                ))}
+              </ul>
+            </section>
+          </div>
 
           <section className="desk-column" aria-labelledby="req-queue">
             <h2 id="req-queue" className="flex items-center gap-2 text-lg font-bold"><ListMusic size={20} />대기열 <span>{queue.length}</span></h2>
+            {queue.length > 0 && ownerId && (
+              <div className="mb-3 rounded-xl border p-3" style={box}>
+                <p className="text-sm font-semibold" role="status">
+                  {loading ? "곡 정보 확인 중…" : songError ? "곡 정보를 불러오지 못했어요. 새로고침해 주세요." :
+                    `대기곡 준비 완료 ${readyCount}곡 · 확인 필요 ${approvedIds.length - readyCount}곡`}
+                </p>
+                <p className="mt-1 mb-2 text-xs leading-relaxed" style={muted}>
+                  저장된 MR과 모든 가사 줄의 싱크를 확인해요. 부족한 항목은 새 탭에서 수정할 수 있어요. 영상 재생은 직접 확인해 주세요.
+                </p>
+                <div className="rounded-xl bg-[#181525] text-white"><LyricsReceiverStatus bookId={ownerId} /></div>
+              </div>
+            )}
             {sourceCounts.length > 0 && (
               <ul aria-label="신청 경로별 현황" className="mb-3 flex min-h-8 flex-wrap items-center gap-x-4 gap-y-1 text-xs" style={muted}>
                 {sourceCounts.map(({ source, pending, approved }) => (
@@ -377,7 +455,7 @@ export function RequestQueuePage() {
               {queue.map((r) => {
                 const i = approvedIds.indexOf(r.id);
                 return (
-                  <Row key={r.id} r={r}>
+                  <Row key={r.id} r={r} prep={preparation(r)}>
                     {r.status === "playing" ? (
                       <>
                         <span className="text-[12px] font-semibold" style={{ color: "var(--book-chrome-text)" }}>▶ 재생 중</span>
@@ -437,14 +515,15 @@ export function RequestQueuePage() {
   );
 }
 
-function Row({ r, children }: { r: SongRequest; children: React.ReactNode }) {
+function Row({ r, children, prep }: { r: SongRequest; prep?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <li className="desk-row" data-testid="request-row" data-status={r.status}>
+    <li id={"queue-item-" + r.id} tabIndex={-1} className="desk-row" data-testid="request-row" data-status={r.status}>
       <div className="min-w-0 flex-1 basis-36">
         <div className="truncate text-[15px] font-semibold" title={r.title}>{r.title}</div>
         <div className="mt-1 truncate text-xs text-[var(--book-chrome-muted)]" title={r.artist + " · " + r.requesterName}>
           {r.artist} · {sources[r.source]} · {r.requesterName}
         </div>
+        {prep}
       </div>
       <div className="flex flex-wrap items-center gap-1.5">{children}</div>
     </li>

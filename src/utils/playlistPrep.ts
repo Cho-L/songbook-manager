@@ -3,6 +3,7 @@ import { parseLyrics } from "./lyrics";
 
 export function checkSong(song: Song) {
   const lines = parseLyrics(song.lyrics).filter(line => line.text.trim());
+  const japanese = lines.filter(line => /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(line.text));
   const timed = lines.filter(line => line.time !== null).length;
   const mr = Boolean(song.youtubeVideoId?.trim());
   const lyrics = lines.length > 0;
@@ -14,6 +15,7 @@ export function checkSong(song: Song) {
   ];
   return {
     song, mr, lyrics, synced, syncLabel, issues,
+    missingPronunciation: japanese.some(line => !line.pron?.trim()),
     hasTranslation: lines.some(line => line.trans),
     hasPronunciation: lines.some(line => line.pron),
   };

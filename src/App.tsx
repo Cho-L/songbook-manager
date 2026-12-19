@@ -88,7 +88,7 @@ function BookRoutes() {
         path="/requests"
         element={
           <RequireOwner ownerOnly>
-            <RequestQueuePage key={ownerId} />
+            <RequestQueuePage key={ownerId} songs={songs} loading={loading} songError={error} reloadSongs={reload} />
           </RequireOwner>
         }
       />
