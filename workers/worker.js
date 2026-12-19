@@ -10,6 +10,7 @@
  * YOUTUBE_API_KEY는 Cloudflare 대시보드(또는 wrangler secret)로 설정한 환경변수이며,
  * 서버 핸들러에서만 쓰이고 브라우저에는 절대 노출되지 않는다.
  */
+import { handleSongMetadata } from "../src/server/songMetadataHandler";
 import { handleYoutubeSearch } from "../src/server/youtubeSearchHandler";
 import { handleSongRequests } from "../src/server/songRequestHandler";
 import { handleOverlayConfig } from "../src/server/overlayConfigHandler";
@@ -23,6 +24,8 @@ export default {
 
     const soop = handleSoopRoute(request, env);
     if (soop) return soop;
+
+    if (url.pathname === "/api/song-metadata") return handleSongMetadata(request, env);
 
     if (url.pathname === "/api/youtube-search") {
       return handleYoutubeSearch(request, env);

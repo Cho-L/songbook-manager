@@ -8,6 +8,15 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 16,
+    date: "2026-12-19",
+    title: "곡 정보가 비어 있어도 쉽게 준비해요",
+    changes: [
+      { title: "곡 정보 자동 채우기", description: "곡 추가·수정이나 여러 곡 선택에서 다른 언어의 제목과 가수 표기를 확인하고 빈칸만 채워 보세요." },
+      { title: "빠르기 정보가 없는 신청곡", description: "다음 곡 추천에서 BPM이 없는 곡은 발라드·댄스 같은 장르와 태그도 참고해요." },
+    ],
+  },
+  {
     version: 15,
     date: "2026-12-19",
     title: "신청곡을 부르기 전에 대기열에서 바로 점검하세요",
