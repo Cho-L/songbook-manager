@@ -1,3 +1,4 @@
+import { FeaturedSongs } from "../components/BookBrand";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { confirmAsync, notify } from "../components/ui/feedback";
 import {
@@ -112,7 +113,7 @@ export function HomePage({
   const { favoriteIds: ownerFavoriteIds } = useFavorites(ownerId);
   const { preferences } = usePreferences(currentUser?.id);
   const { playlists } = usePlaylists(ownerId);
-  const { design } = useBookDesign(ownerId);
+  const { design } = useBookDesign(ownerId, true);
   const [motionPaused, setMotionPaused] = useState(false);
   const hasMotion = design.stageMotion && isStageBackdrop(design.backdrop);
 
@@ -530,6 +531,7 @@ export function HomePage({
 
       <Header
         title={design.title || (ownerName ? `${ownerName}의 노래책` : "노래책")}
+        brand={design.brand}
         motion={hasMotion && !motionPaused} backdrop={design.backdrop}
         availability={songs.length ? queueLabel(queue) : undefined}
         accepting={queue?.accepting}
@@ -577,6 +579,12 @@ export function HomePage({
           </>
         }
       />
+
+      {!query.trim() && !favOnly && !selectionMode && currentPage === 1 && (
+        <FeaturedSongs songs={songs} brand={design.brand} destination={song =>
+          queue?.accepting && !statusOf(song) ? requestPath(song.id) : `/books/${ownerId}/songs/${song.id}`
+        }/>
+      )}
 
       {selectionMode && (
         <div className="px-5 mb-2 flex flex-wrap items-center gap-2 text-[12.5px]">

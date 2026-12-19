@@ -1,3 +1,5 @@
+import { ChannelLinks } from "../BookBrand";
+import type { BookBrand } from "../../utils/bookBrand";
 import { StageMotion } from "../StageMotion";
 import { isStageBackdrop, type BookBackdrop } from "../../types/bookDesign";
 import type { ReactNode } from "react";
@@ -5,6 +7,7 @@ import { Music2, Star } from "lucide-react";
 import "./BookHeader.css";
 
 interface HeaderProps {
+  brand?: BookBrand;
   motion?: boolean;
   backdrop?: BookBackdrop;
   availability?: string;
@@ -16,13 +19,13 @@ interface HeaderProps {
   children?: ReactNode;
 }
 
-export function Header({ motion, backdrop, availability, accepting, title = "나의 노래책", description, totalCount, favoriteCount, children }: HeaderProps) {
+export function Header({ brand, motion, backdrop, availability, accepting, title = "나의 노래책", description, totalCount, favoriteCount, children }: HeaderProps) {
   return (
     <header className="book-cover">
-      {backdrop && isStageBackdrop(backdrop) ? (
+      {brand?.banner || (backdrop && isStageBackdrop(backdrop)) ? (
         <>
-          <img className="book-panorama" src={`/stage/${backdrop}.svg`} alt="" />
-          {motion && <StageMotion backdrop={backdrop} />}
+          <img className="book-panorama" src={brand?.banner || `/stage/${backdrop}.svg`} alt="" />
+          {motion && backdrop && <StageMotion backdrop={backdrop} />}
         </>
       ) : (
         <div className="book-art" aria-hidden="true">
@@ -32,13 +35,19 @@ export function Header({ motion, backdrop, availability, accepting, title = "나
           </div>
         </div>
       )}
-      {availability && <div className="book-state" role="status" data-open={accepting}>{availability}</div>}
-      <div className="book-stats">
-        <span><Music2 size={16} aria-hidden /> 전체 {totalCount}곡</span>
-        <span><Star size={15} aria-hidden /> 즐겨찾기 {favoriteCount}곡</span>
+      <div className="brand-identity">
+        {brand?.avatar && <img className="brand-avatar" alt="" src={brand.avatar}/>}
+        <div>
+          {availability && <div className="book-state" role="status" data-open={accepting}>{availability}</div>}
+          <div className="book-stats">
+            <span><Music2 size={16} aria-hidden /> 전체 {totalCount}곡</span>
+            <span><Star size={15} aria-hidden /> 즐겨찾기 {favoriteCount}곡</span>
+          </div>
+        </div>
       </div>
       <h1 className="font-serif">{title}</h1>
       {description && <p>{description}</p>}
+      {brand && <ChannelLinks brand={brand}/>}
       {children && <div className="book-actions">{children}</div>}
     </header>
   );

@@ -1,3 +1,5 @@
+import { BrandEditor, FeaturedSongs } from "../components/BookBrand";
+import { channels, channelUrl, cleanBrand } from "../utils/bookBrand";
 import { Header } from "../components/layout/Header";
 import { useNavigate, useParams } from "react-router-dom";
 import "./BookDesignPage.css";
@@ -60,7 +62,7 @@ export function BookDesignPage({ songs }: { songs: Song[] }) {
   const { ownerId } = useParams();
   const navigate = useNavigate();
   const { profile: currentUser } = useAuth();
-  const { design: saved, loading, error, update } = useBookDesign(ownerId);
+  const { design: saved, loading, error, update } = useBookDesign(ownerId, true);
   const { favoriteIds } = useFavorites(ownerId);
   const previewRef = useRef<HTMLElement>(null);
   const [draft, setDraft] = useState<BookDesign | null>(null);
@@ -70,6 +72,8 @@ export function BookDesignPage({ songs }: { songs: Song[] }) {
   const [saving, setSaving] = useState(false);
   const [complete, setComplete] = useState(false);
   const design = draft ?? saved;
+  const [uploading, setUploading] = useState(false);
+  const invalidChannel = channels.find(({key}) => design.brand.links[key] && !channelUrl(key, design.brand.links[key]!));
   const changed = (Object.keys(design) as (keyof BookDesign)[]).filter(key => design[key] !== saved[key]);
   const dirty = changed.length > 0;
   const preview = compare ? saved : design;
@@ -108,9 +112,11 @@ export function BookDesignPage({ songs }: { songs: Song[] }) {
   }
 
   async function save() {
-    if (saving || !dirty || compare) return;
+    if (saving || uploading || invalidChannel || !dirty || compare) return;
     setSaving(true);
-    const failure = await update(Object.fromEntries(changed.map(key => [key, design[key]])));
+    const patch = Object.fromEntries(changed.map(key => [key, design[key]]));
+    if (patch.brand) patch.brand = cleanBrand(design.brand);
+    const failure = await update(patch);
     setSaving(false);
     setSaveError(failure);
     if (!failure) {
@@ -131,18 +137,21 @@ export function BookDesignPage({ songs }: { songs: Song[] }) {
   return (
     <main className="settings-editor design-studio">
       <div className="studio-top">
-        <button disabled={saving} onClick={() => discard(true)}><ChevronLeft size={16}/>노래책으로</button>
+        <button disabled={saving || uploading} onClick={() => discard(true)}><ChevronLeft size={16}/>노래책으로</button>
         <button className="preview-jump" onClick={() => previewRef.current?.focus()}>미리보기</button>
         <span role="status">{saving ? "저장 중…" : dirty ? "저장 전" : complete ? "저장 완료" : ""}</span>
-        <button disabled={!dirty || saving} onClick={() => discard(false)}><RotateCcw size={15}/>되돌리기</button>
-        <button className="design-save" disabled={!dirty || saving || compare} onClick={save}><Check size={17}/>저장</button>
+        <button disabled={!dirty || saving || uploading} onClick={() => discard(false)}><RotateCcw size={15}/>되돌리기</button>
+        <button className="design-save" disabled={!dirty || saving || uploading || !!invalidChannel || compare} onClick={save}><Check size={17}/>저장</button>
+        {invalidChannel && <p role="alert" className="basis-full text-red-300">공개 채널 링크에서 {invalidChannel.label} 주소를 수정하거나 비워 주세요.</p>}
         {saveError && <p role="alert" className="basis-full text-red-300">저장하지 못했어요. 변경 내용은 남아 있어요. {saveError}</p>}
       </div>
       <h1>노래책 꾸미기</h1>
       <p className="studio-note">저장하면 방문자에게도 적용돼요. 노래 부르기 개인 설정은 그대로 유지돼요.</p>
       <div className="design-grid">
-        <fieldset disabled={saving} className="min-w-0 space-y-4">
+        <fieldset disabled={saving || uploading} className="min-w-0 space-y-4">
+          <BrandEditor brand={design.brand} songs={songs} change={brand => change({brand})} busy={uploading} onBusy={setUploading}/>
           <section className="stage-collection">
+            {design.brand.banner && <p className="studio-note">직접 올린 배너가 표지에 표시돼요. 테마 그림을 보려면 배너를 삭제하세요.</p>}
             <h2>무대 테마 <span>미리보기</span></h2>
             <p className="studio-note">{backgroundOnly ? "아래에서 배경을 선택하세요. 현재 색상과 글꼴은 유지돼요." : "배경과 색상, 글꼴을 함께 바꿔 보세요. 제목과 곡 배치는 유지돼요."}</p>
             <div className="style-choices" role="group" aria-label="테마 적용 범위">
@@ -226,8 +235,8 @@ export function BookDesignPage({ songs }: { songs: Song[] }) {
           <div className="preview-bar">
             <h2><Eye size={18}/>미리보기</h2>
             <div className="style-choices">
-              <button disabled={saving} aria-pressed={!compare} onClick={() => setCompare(false)}>편집 중</button>
-              <button disabled={!dirty || saving} aria-pressed={compare} onClick={() => setCompare(true)}>저장된 모습</button>
+              <button disabled={saving || uploading} aria-pressed={!compare} onClick={() => setCompare(false)}>편집 중</button>
+              <button disabled={!dirty || saving || uploading} aria-pressed={compare} onClick={() => setCompare(true)}>저장된 모습</button>
             </div>
           </div>
           <div className="book-preview" style={{
@@ -239,8 +248,9 @@ export function BookDesignPage({ songs }: { songs: Song[] }) {
             "--book-text": preview.textColor,
             color: preview.textColor,
           } as React.CSSProperties}>
-            <Header motion={preview.stageMotion} backdrop={preview.backdrop} title={preview.title || defaultTitle} description={preview.description}
+            <Header brand={preview.brand} motion={preview.stageMotion} backdrop={preview.backdrop} title={preview.title || defaultTitle} description={preview.description}
               totalCount={examples.length} favoriteCount={songs.length ? songs.filter(s => favoriteIds.has(s.id)).length : 1}/>
+            <FeaturedSongs songs={songs} brand={preview.brand}/>
             <div inert className={preview.songDisplay === "card" ? "preview-cards" : "mt-4 space-y-2"}>
               {examples.slice(0,4).map((song,index) => <SongListItem key={song.id} song={song} trackNumber={index+1}
                 isFavorite={songs.length ? favoriteIds.has(song.id) : index === 0} onFavoriteClick={() => {}} onClick={() => {}} onPlayClick={() => {}}

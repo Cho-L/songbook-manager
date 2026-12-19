@@ -1,3 +1,4 @@
+import { cleanBrand } from "../utils/bookBrand";
 import { isStageBackdrop, DEFAULT_BOOK_DESIGN, type BookDesign } from "../types/bookDesign";
 import { supabase, isSupabaseConfigured } from "./supabaseClient";
 
@@ -10,6 +11,7 @@ interface BookDesignRow {
   surface_color: string;
   text_color: string;
   backdrop?: string;
+  brand?: unknown;
   stage_motion?: boolean;
   font?: string;
   title: string | null;
@@ -25,6 +27,7 @@ function rowToDesign(row: BookDesignRow): BookDesign {
     surfaceColor: row.surface_color,
     textColor: row.text_color,
     backdrop: row.backdrop === "karaoke" || isStageBackdrop(row.backdrop) ? row.backdrop : "none",
+    brand: cleanBrand(row.brand),
     stageMotion: row.stage_motion === true,
     font: row.font === "clean" || row.font === "serif" ? row.font : "default",
     title: row.title,
@@ -41,6 +44,7 @@ function designToRow(design: Partial<BookDesign>) {
   if (design.surfaceColor !== undefined) row.surface_color = design.surfaceColor;
   if (design.textColor !== undefined) row.text_color = design.textColor;
   if (design.backdrop !== undefined) row.backdrop = design.backdrop;
+  if (design.brand) row.brand = cleanBrand(design.brand);
   if (design.stageMotion !== undefined) row.stage_motion = design.stageMotion;
   if (design.font !== undefined) row.font = design.font;
   if (design.title !== undefined) row.title = design.title;
@@ -50,27 +54,28 @@ function designToRow(design: Partial<BookDesign>) {
 }
 
 export const bookDesignRepository = {
-  async get(ownerId: string): Promise<BookDesign> {
+  async get(ownerId: string, includeBrand = false): Promise<BookDesign> {
     if (!isSupabaseConfigured || !supabase) {
       try {
         const raw = localStorage.getItem(LOCAL_KEY_PREFIX + ownerId);
-        return raw ? { ...DEFAULT_BOOK_DESIGN, ...JSON.parse(raw) } : DEFAULT_BOOK_DESIGN;
+        const local = raw ? JSON.parse(raw) : {};
+        return { ...DEFAULT_BOOK_DESIGN, ...local, brand: cleanBrand(local.brand) };
       } catch {
         return DEFAULT_BOOK_DESIGN;
       }
     }
-    const { data, error } = await supabase
-      .from("book_designs")
-      .select("*")
-      .eq("owner_id", ownerId)
-      .maybeSingle();
+    const table = supabase.from("book_designs");
+    const query = includeBrand ? table.select("*") : table.select(
+      "preset,accent_color,background_color,surface_color,text_color,backdrop,stage_motion,font,title,description,song_display"
+    );
+    const { data, error } = await query.eq("owner_id", ownerId).maybeSingle();
     if (error) throw error;
     return data ? rowToDesign(data as BookDesignRow) : DEFAULT_BOOK_DESIGN;
   },
 
   async update(ownerId: string, patch: Partial<BookDesign>): Promise<BookDesign> {
     if (!isSupabaseConfigured || !supabase) {
-      const current = await bookDesignRepository.get(ownerId);
+      const current = await bookDesignRepository.get(ownerId, true);
       const merged = { ...current, ...patch };
       localStorage.setItem(LOCAL_KEY_PREFIX + ownerId, JSON.stringify(merged));
       return merged;
@@ -80,6 +85,9 @@ export const bookDesignRepository = {
       .upsert({ owner_id: ownerId, ...designToRow(patch) }, { onConflict: "owner_id" })
       .select()
       .single();
+    if (error?.code === "PGRST204" && patch.brand) {
+      throw new Error("공개 프로필 저장을 위해 서버 업데이트가 필요해요.");
+    }
     if (error?.code === "PGRST204" && patch.stageMotion !== undefined) {
       throw new Error("배경 효과 저장을 위해 서버 업데이트가 필요해요. 기존 디자인은 유지돼요.");
     }
