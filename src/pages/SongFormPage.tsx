@@ -1,3 +1,4 @@
+import { SongMetadata } from "../components/song/SongMetadata";
 import { scrollToSection } from "../utils/scrollToSection";
 import { LyricRowEditor } from "../components/song/LyricRowEditor";
 import { TranslationEditor } from "../components/song/TranslationEditor";
@@ -297,6 +298,17 @@ function SongEditor({ editingSong, songs, onAdd, onUpdate }: Pick<SongFormPagePr
                   setChoice(picked);
                 }}/>
             ))}
+            {ownerId && form.title.trim() && form.artist.trim() && (
+              <SongMetadata key={JSON.stringify([ownerId,form.title,form.artist])} bookId={ownerId}
+                song={{ title: form.title, artist: form.artist, bpm: form.bpm ? Number(form.bpm) : undefined,
+                  genre: form.genre, titleAliases, artistAliases: parseAliasInput(form.artistAliases) }}
+                apply={patch => {
+                  if (patch.bpm && !form.bpm) setField("bpm", String(patch.bpm));
+                  if (patch.genre && !form.genre.trim()) setField("genre", patch.genre);
+                  if (patch.titleAliases && !form.titleAliases.trim()) setField("titleAliases", patch.titleAliases.join(", "));
+                  if (patch.artistAliases && !form.artistAliases.trim()) setField("artistAliases", patch.artistAliases.join(", "));
+                }} />
+            )}
           </section>
           <section id="mr" ref={scrollToSection}>
             <h2><Headphones/>YouTube 반주 <small>선택</small></h2>

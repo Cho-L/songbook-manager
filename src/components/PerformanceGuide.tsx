@@ -37,8 +37,9 @@ export function PerformanceGuide({ rows, bookId, now, getPrep }: {
           <p className="text-xs">대기 {pick.order}번째 · MR과 가사 싱크 준비 완료{pick.bpm ? ` · ${pick.bpm} BPM` : ""}</p>
           <h3 className="mt-2 break-words text-xl font-bold" data-testid="guide-pick">{pick.title}</h3>
           <p className="break-words text-sm text-[var(--book-chrome-muted)]">{pick.artist}</p>
+          {pick.hinted && <p className="mt-2 text-sm">BPM이 없어 장르와 태그를 참고했어요.</p>}
           {pick.repeat && <p className="mt-2 text-sm">준비된 곡을 모두 최근 6시간 안에 불렀어요. 앙코르로 추천해요.</p>}
-          {!pick.matches && <p className="mt-2 text-sm">조건에 맞는 BPM이 없어 대기 순서로 골랐어요.</p>}
+          {!pick.matches && <p className="mt-2 text-sm">조건에 맞는 BPM이나 장르·태그가 없어 대기 순서로 골랐어요.</p>}
           <button type="button" className="desk-primary mt-3 inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm"
             onClick={() => {
               const row = document.getElementById("queue-item-" + pick.id);

@@ -1,3 +1,4 @@
+import type { MetadataPatch } from "../utils/songMetadata";
 import type { Song, SongFormInput } from "../types/song";
 import { sampleSongs } from "../data/sampleSongs";
 import { supabase, isSupabaseConfigured } from "./supabaseClient";
@@ -15,6 +16,7 @@ export interface SongRepository {
   getByOwner(ownerId: string): Promise<Song[]>;
   add(input: SongFormInput, ownerId: string): Promise<Song>;
   update(id: string, input: SongFormInput): Promise<Song | null>;
+  fillMetadata(song: Song, patch: MetadataPatch): Promise<boolean>;
   toggleFavorite(id: string): Promise<Song | null>;
   /**
    * MR(youtubeVideoId)이 "지금도 비어 있을 때만" 값을 쓴다 (다른 필드는 건드리지 않는다).
@@ -96,6 +98,17 @@ export class LocalSongRepository implements SongRepository {
     songs[idx] = updated;
     this.writeRaw(songs);
     return updated;
+  }
+
+  async fillMetadata(song: Song, patch: MetadataPatch) {
+    const songs = this.ensureSeeded();
+    const current = songs.find(s => s.id === song.id && s.ownerId === song.ownerId);
+    if (!current || current.updatedAt !== song.updatedAt || !Object.keys(patch).length ||
+      (patch.bpm && current.bpm != null) || (patch.genre && current.genre?.trim()) ||
+      (patch.titleAliases && current.titleAliases?.length) || (patch.artistAliases && current.artistAliases?.length)) return false;
+    Object.assign(current, patch, { updatedAt: new Date().toISOString() });
+    this.writeRaw(songs);
+    return true;
   }
 
   async toggleFavorite(id: string): Promise<Song | null> {
@@ -260,6 +273,22 @@ export class SupabaseSongRepository implements SongRepository {
     // RLS로 인해 본인 소유가 아니면 data가 null로 옴 (에러가 아니라 0 row 매칭)
     if (error) throw aliasColumnError(error) ?? error;
     return data ? rowToSong(data as SongRow) : null;
+  }
+
+  async fillMetadata(song: Song, patch: MetadataPatch) {
+    // Only write reviewed fields. The songs_set_updated_at trigger guards edits in other tabs.
+    const values = {
+      ...(patch.bpm && song.bpm == null && { bpm: patch.bpm }),
+      ...(patch.genre && !song.genre?.trim() && { genre: patch.genre }),
+      ...(patch.titleAliases && !song.titleAliases?.length && { title_aliases: patch.titleAliases }),
+      ...(patch.artistAliases && !song.artistAliases?.length && { artist_aliases: patch.artistAliases }),
+    };
+    if (!Object.keys(values).length) return false;
+    const { data, error } = await this.client().from("songs").update(values)
+      .eq("owner_id", song.ownerId).eq("id", song.id).eq("updated_at", song.updatedAt)
+      .select("id").maybeSingle();
+    if (error) throw aliasColumnError(error) ?? error;
+    return !!data;
   }
 
   async toggleFavorite(id: string): Promise<Song | null> {

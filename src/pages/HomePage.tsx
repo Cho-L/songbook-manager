@@ -1,3 +1,4 @@
+import { SongMetadata } from "../components/song/SongMetadata";
 import { BookShare } from "../components/BookShare";
 import { FeaturedSongs } from "../components/BookBrand";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -606,6 +607,8 @@ export function HomePage({
           </button>
           {selectedCount > 0 && (
             <div className="flex flex-wrap items-center gap-2 w-full">
+              {isOwner && ownerId && <SongMetadata key={ownerId} bookId={ownerId}
+                songs={songs.filter(song => selectedIds.has(song.id))} reload={reload} />}
               <button
                 onClick={() => handleBulkFavorite(true)}
                 className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[var(--book-chrome-surface,rgba(255,255,255,0.05))] border border-[color:var(--book-chrome-border,rgba(255,255,255,0.1))] text-[color:var(--book-chrome-muted,rgba(255,255,255,0.5))]"

@@ -21,13 +21,18 @@ export function performanceGuide(rows: Request[], bookId: string, now: number, t
     const prep = getPrep(row.songId);
     if (!prep || prep.song.ownerId !== bookId || prep.issues.length) return [];
     const bpm = prep.song.bpm;
-    const matches = tempo === "queue" || (bpm != null && bpm > 0 && (tempo === "slow" ? bpm <= 90 : bpm >= 120));
+    const known = bpm != null && bpm > 0;
+    const hints = [prep.song.genre, ...prep.song.tags].map(t => t?.trim().toLowerCase());
+    const slow = hints.some(t => t && ["잔잔한", "잔잔하게", "발라드", "ballad", "slow"].includes(t));
+    const fast = hints.some(t => t && ["신나는", "신나게", "댄스", "dance", "fast"].includes(t));
+    const hinted = tempo !== "queue" && !known && slow !== fast && (tempo === "slow" ? slow : fast);
+    const matches = tempo === "queue" || hinted || (known && (tempo === "slow" ? bpm <= 90 : bpm >= 120));
     return [{ id: row.id, order: index + 1, title: prep.song.title, artist: prep.song.artist,
-      bpm, matches, repeat: played.has(row.songId) }];
+      bpm, matches, hinted, repeat: played.has(row.songId) }];
   });
   const fresh = ready.filter(item => !item.repeat);
   const pool = fresh.length ? fresh : ready;
-  const pick = pool.find(item => item.matches) ?? pool[0];
+  const pick = pool.find(item => item.matches && !item.hinted) ?? pool.find(item => item.matches) ?? pool[0];
   const setlist = recent.map(({row}, i) => `${i + 1}. ${row.title} · ${row.artist}`);
   return { pick, setlist, waiting: waiting.length };
 }

@@ -47,3 +47,18 @@ test("setlist follows completion across midnight without requester data", () => 
     {...row("other",5,"done"),bookId:"other"}];
   assert.deepEqual(guide(rows).setlist,["1. first · singer","2. last · singer"]);
 });
+
+test("missing BPM may use genre or tags, measured tempo wins over hints", () => {
+  const lookup = (id: string) => {
+    const prep = getPrep(id)!;
+    prep.song.genre = "발라드";
+    if (id === "mixed") prep.song.tags = ["댄스"];
+    return prep;
+  };
+  const a = row("a",1);
+  const pick = (rows: typeof a[]) => performanceGuide(rows,"own",now,"slow",lookup).pick;
+  assert.equal(pick([a])?.hinted,true);
+  assert.equal(pick([a,row("slow",2)])?.id,"slow");
+  assert.equal(pick([row("fast",1)])?.matches,false);
+  assert.equal(pick([row("mixed",1)])?.matches,false);
+});
