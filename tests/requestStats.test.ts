@@ -1,0 +1,44 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { requestStats, type StatRow } from "../src/utils/requestStats";
+import { DEFAULT_BOOK_DESIGN, STAGE_THEMES, isStageBackdrop } from "../src/types/bookDesign";
+import { getBookAppearance } from "../src/utils/bookAppearance";
+import { hasLowTextContrast } from "../src/utils/color";
+import { existsSync } from "node:fs";
+
+const now = Date.parse("2026-12-31T15:01:00Z");
+const row: StatRow = { songId:"1", title:"별빛", artist:"가수", source:"soop", status:"done", requestedAt:new Date(now).toISOString() };
+
+test("Korean calendar day boundary, future, invalid and prior dates", () => {
+  const rows = [row, ...["2026-12-25T15:00:00Z","2026-12-25T14:59:59Z","2026-12-31T15:01:01Z","bad"].map(requestedAt => ({ ...row, requestedAt }))];
+  const week = requestStats(rows,7,now);
+  assert.equal(week.total,2);
+  assert.deepEqual(week.daily[0], {date:"12/26",count:1});
+  assert.deepEqual(week.daily[6], {date:"1/1",count:1});
+  assert.equal(requestStats(rows,30,now).total,3);
+});
+
+test("separate same-title songs, include all statuses but count only completed requests as done", () => {
+  const stats = requestStats([row,{...row,status:"pending",source:"web"},
+    {...row,songId:"2",status:"rejected",source:"chzzk"}, {...row,songId:null,status:"canceled"}],7,now);
+  assert.deepEqual([stats.total,stats.unique,stats.done,stats.waiting],[4,3,1,1]);
+  assert.deepEqual(stats.channels,{web:1,soop:2,chzzk:1,admin:0});
+  assert.equal(stats.top[0].count,2);
+  assert.deepEqual(requestStats([],7,now).top,[]);
+});
+
+test("five local stage illustrations with readable palettes, preserving custom fields", () => {
+  assert.equal(new Set(STAGE_THEMES.map(t=>t.look.backdrop)).size,5);
+  for (const {look} of STAGE_THEMES) {
+    const book = {...DEFAULT_BOOK_DESIGN,title:"노래",songDisplay:"card" as const,...look};
+    assert.equal(book.title,"노래");
+    assert.equal(book.songDisplay,"card");
+    assert.ok(!hasLowTextContrast(book.textColor,book.backgroundColor));
+    assert.ok(!hasLowTextContrast(book.accentColor,book.backgroundColor));
+    assert.ok(isStageBackdrop(book.backdrop));
+    assert.ok(existsSync(new URL("../public/stage/"+book.backdrop+".svg",import.meta.url)));
+    assert.ok(getBookAppearance(book).backgroundImage?.includes("/stage/"+book.backdrop+".svg"));
+  }
+  assert.equal(getBookAppearance(DEFAULT_BOOK_DESIGN).backgroundImage,undefined);
+  assert.equal(isStageBackdrop("../invalid"),false);
+});

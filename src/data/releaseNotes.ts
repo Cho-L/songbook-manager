@@ -8,6 +8,21 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 10,
+    date: "2026-12-19",
+    title: "노래책에 무대 테마를 입히고 신청곡 통계를 확인하세요",
+    changes: [
+      {
+        title: "다섯 가지 무대 테마",
+        description: "노래책 꾸미기에서 네온 시티부터 심야 레코드까지 미리 보세요. 지금 색상과 글꼴이 마음에 들면 ‘배경만 바꾸기’를 먼저 선택하세요.",
+      },
+      {
+        title: "이번 주에 어떤 노래를 많이 신청했을까요?",
+        description: "신청곡 관리의 ‘신청곡 통계’에서 최근 7일과 30일의 인기 곡, 날짜별 신청 수와 접수 경로를 확인하세요. 노래책 주인에게만 보여요.",
+      },
+    ],
+  },
+  {
     version: 9,
     date: "2026-12-19",
     title: "SOOP 신청곡은 바로 대기열로, 반주 검색은 더 정확하게",

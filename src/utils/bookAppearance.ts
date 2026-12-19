@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import type { BookDesign } from "../types/bookDesign";
+import { isStageBackdrop, type BookDesign } from "../types/bookDesign";
 import { hasLowTextContrast } from "./color";
 
 const BOOK_FONTS = {
@@ -14,6 +14,12 @@ export function getBookAppearance(design: BookDesign): CSSProperties {
     fontFamily,
     "--book-heading-font": fontFamily,
     "--book-accent-foreground": hasLowTextContrast("#000000", design.accentColor) ? "#ffffff" : "#000000",
+    ...(isStageBackdrop(design.backdrop) && {
+      backgroundImage: `linear-gradient(180deg, color-mix(in srgb, ${design.backgroundColor} 72%, transparent), color-mix(in srgb, ${design.backgroundColor} 65%, transparent) 36%, ${design.backgroundColor} 100%), url("/stage/${design.backdrop}.svg")`,
+      backgroundPosition: "top center, 72% top",
+      backgroundRepeat: "no-repeat",
+      backgroundSize: "100% 25rem, max(100%, 69rem) 25rem",
+    }),
     ...(design.backdrop === "karaoke" && {
       backgroundImage: `linear-gradient(180deg, color-mix(in srgb, ${design.backgroundColor} 84%, transparent), ${design.backgroundColor}), url("/karaoke-lobby.webp")`,
       backgroundPosition: "top center",
