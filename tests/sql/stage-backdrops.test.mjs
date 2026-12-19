@@ -13,5 +13,11 @@ assert.equal((await db.query("select relrowsecurity from pg_class where oid = 'p
 assert.deepEqual((await db.query("select backdrop from public.book_designs order by backdrop")).rows.map(r=>r.backdrop),["karaoke","none"]);
 await db.exec("insert into public.book_designs values ('neon'),('sakura'),('orbit'),('lagoon'),('vinyl')");
 await assert.rejects(db.exec("insert into public.book_designs values ('unknown')"), {code:"23514"});
+const motion = readFileSync(new URL("../../supabase/migrations/20261219_stage_motion.sql", import.meta.url), "utf8");
+await db.exec(motion);
+assert.equal((await db.query("select count(*)::int n from book_designs where not stage_motion")).rows[0].n, 7);
+await db.exec("update book_designs set stage_motion=true where backdrop='orbit'");
+await db.exec(motion);
+assert.deepEqual((await db.query("select backdrop from book_designs where stage_motion")).rows,[{backdrop:"orbit"}]);
 await db.close();
 console.log("PASS stage backdrops");

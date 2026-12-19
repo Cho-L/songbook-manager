@@ -43,6 +43,8 @@ import { useFavorites } from "../hooks/useFavorites";
 import { usePreferences } from "../hooks/usePreferences";
 import { usePlaylists } from "../hooks/usePlaylists";
 import { useBookDesign } from "../hooks/useBookDesign";
+import { StageMotion } from "../components/StageMotion";
+import { isStageBackdrop } from "../types/bookDesign";
 import { getBookAppearance } from "../utils/bookAppearance";
 import { profileRepository } from "../services/profileRepository";
 import { playlistRepository } from "../services/playlistRepository";
@@ -111,6 +113,8 @@ export function HomePage({
   const { preferences } = usePreferences(currentUser?.id);
   const { playlists } = usePlaylists(ownerId);
   const { design } = useBookDesign(ownerId);
+  const [motionPaused, setMotionPaused] = useState(false);
+  const hasMotion = design.stageMotion && isStageBackdrop(design.backdrop);
 
   const [bookOwner, setBookOwner] = useState<Profile | null>(null);
   // 검색어/정렬/즐겨찾기/페이지는 URL 쿼리(?q=&sort=&fav=1&page=)가 단일 출처다.
@@ -430,6 +434,7 @@ export function HomePage({
         } as React.CSSProperties
       }
     >
+      {hasMotion && !motionPaused && <StageMotion backdrop={design.backdrop}/>}
       <div className="px-5 lg:px-8 pt-5 flex flex-wrap items-center justify-between gap-y-2">
         <button
           onClick={() => navigate("/")}
@@ -438,6 +443,10 @@ export function HomePage({
           <ChevronLeft className="h-4 w-4" /> 노래책 선택
         </button>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {hasMotion && <button className={NAV_LINK + " motion-toggle"} type="button"
+            onClick={() => setMotionPaused(paused => !paused)}>
+            {motionPaused ? "배경 효과 켜기" : "배경 효과 끄기"}
+          </button>}
           <UpdateNotice className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-[color:var(--book-chrome-text)] hover:underline" />
           {isOwner && (
             <button

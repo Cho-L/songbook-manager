@@ -10,6 +10,7 @@ interface BookDesignRow {
   surface_color: string;
   text_color: string;
   backdrop?: string;
+  stage_motion?: boolean;
   font?: string;
   title: string | null;
   description: string | null;
@@ -24,6 +25,7 @@ function rowToDesign(row: BookDesignRow): BookDesign {
     surfaceColor: row.surface_color,
     textColor: row.text_color,
     backdrop: row.backdrop === "karaoke" || isStageBackdrop(row.backdrop) ? row.backdrop : "none",
+    stageMotion: row.stage_motion === true,
     font: row.font === "clean" || row.font === "serif" ? row.font : "default",
     title: row.title,
     description: row.description,
@@ -39,6 +41,7 @@ function designToRow(design: Partial<BookDesign>) {
   if (design.surfaceColor !== undefined) row.surface_color = design.surfaceColor;
   if (design.textColor !== undefined) row.text_color = design.textColor;
   if (design.backdrop !== undefined) row.backdrop = design.backdrop;
+  if (design.stageMotion !== undefined) row.stage_motion = design.stageMotion;
   if (design.font !== undefined) row.font = design.font;
   if (design.title !== undefined) row.title = design.title;
   if (design.description !== undefined) row.description = design.description;
@@ -77,6 +80,9 @@ export const bookDesignRepository = {
       .upsert({ owner_id: ownerId, ...designToRow(patch) }, { onConflict: "owner_id" })
       .select()
       .single();
+    if (error?.code === "PGRST204" && patch.stageMotion !== undefined) {
+      throw new Error("배경 효과 저장을 위해 서버 업데이트가 필요해요. 기존 디자인은 유지돼요.");
+    }
     if (error?.code === "23514" && isStageBackdrop(patch.backdrop)) {
       throw new Error("새 테마를 저장하려면 서버의 배경 설정을 업데이트해야 해요. 기존 디자인은 그대로예요.");
     }

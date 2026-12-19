@@ -1,0 +1,17 @@
+.recap { margin-top:1rem; }
+.recap-save,.recap-toggle { display:inline-flex; align-items:center; justify-content:center; gap:.5rem; font-size:.9rem; font-weight:700; padding:.7rem 1rem; border-radius:.8rem; background:var(--book-chrome-text); color:var(--book-background); }
+.recap-editor { display:grid; gap:1rem; margin-top:1rem; padding-top:1rem; border-top:1px solid var(--desk-line); }
+.recap-editor > div { min-width:0; }
+.recap-editor label { display:block; font-size:.82rem; margin:.85rem 0 .5rem; }
+.recap-editor input { display:block; margin-top:.3rem; padding:.6rem; width:100%; background:var(--desk-panel); border-radius:.65rem; border:1px solid var(--desk-line); }
+.recap-file { display:block; position:relative; margin-top:.3rem; padding:.7rem; background:var(--desk-panel); border:1px solid var(--desk-line); border-radius:.65rem; }
+.recap-file:focus-within { outline:2px solid currentColor; }
+.recap-file input { position:absolute; inset:0; height:100%; margin:0; opacity:0; cursor:pointer; }
+.recap-themes,.recap-ratio { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.9rem; }
+.recap-themes button,.recap-ratio button { min-width:5rem; flex:1; font-size:.8rem; border:1px solid var(--desk-line); border-radius:.7rem; padding:.45rem .25rem; }
+.recap-themes img { width:100%; height:3.5rem; object-fit:cover; object-position:72% center; border-radius:.45rem; margin-bottom:.35rem; }
+.recap-editor button[aria-pressed=true] { border-color:currentColor; background:var(--desk-panel); font-weight:700; }
+.recap-save { margin-top:1rem; }
+.recap-preview { display:grid; place-items:center; min-height:12rem; padding:.75rem; border-radius:1rem; background:var(--desk-panel); }
+.recap-preview img { width:100%; max-width:27rem; border-radius:.6rem; box-shadow:0 8px 24px #0002; }
+@media(min-width:850px){ .recap-editor { grid-template-columns:1.2fr 1fr; gap:2rem; } }

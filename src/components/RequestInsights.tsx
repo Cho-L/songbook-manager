@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { RequestRecap } from "./RequestRecap";
+import { recapData } from "../utils/requestRecap";
+import { useEffect, useMemo, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import type { AdminRequestRepository } from "../services/songRequestRepository";
 import type { RequestSource } from "../utils/songRequest";
@@ -26,7 +28,8 @@ export function RequestInsights({ repo, bookId, labels }: Props) {
   }, [bookId, repo, revision]);
 
   const ready = snapshot && snapshot !== "error" ? snapshot : null;
-  const stats = ready && requestStats(ready.rows.slice(0, STATS_LIMIT), days, ready.time);
+  const stats = useMemo(() => ready && requestStats(ready.rows.slice(0, STATS_LIMIT), days, ready.time), [ready,days]);
+  const recap = useMemo(() => ready && stats && recapData(stats,ready.time,ready.rows.length > STATS_LIMIT), [ready,stats]);
   const peak = stats ? Math.max(1, ...stats.daily.map(d => d.count)) : 1;
   return <section id="request-stats" className="insights" aria-label="신청곡 통계">
     <div className="insight-bar">
@@ -60,6 +63,7 @@ export function RequestInsights({ repo, bookId, labels }: Props) {
           </div>
         </div>}
         <p>신청일 기준으로 취소·거절도 포함해요. 지운 기록과 보관 기간이 지난 SOOP 기록은 집계에서 빠질 수 있어요.</p>
+        {stats.total > 0 && recap && <RequestRecap data={recap}/>}
       </>}
   </section>;
 }

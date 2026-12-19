@@ -1,0 +1,27 @@
+.personal-book:has(> .stage-motion), .book-preview:has(> .stage-motion) { position:relative; isolation:isolate; }
+.stage-motion {
+  position:absolute; inset:0 0 auto; z-index:-1; height:min(25rem,100%); overflow:hidden;
+  pointer-events:none; mask-image:linear-gradient(black 62%,transparent); contain:strict;
+}
+.stage-motion i { position:absolute; display:block; width:var(--dot); height:var(--dot); border-radius:50%; animation:stage-glow ease-in-out infinite; }
+.motion-orbit i { background:#fff5d4; box-shadow:0 0 12px #8eeaff; clip-path:polygon(50% 0,60% 39%,100% 50%,60% 61%,50% 100%,40% 61%,0 50%,40% 39%); }
+.motion-sakura i { border-radius:80% 0 80% 35%; background:#df6392; height:calc(var(--dot)*1.6); top:-2rem !important; animation-name:stage-petal; animation-timing-function:linear; }
+.motion-neon i { height:2px; width:calc(var(--dot)*9); background:linear-gradient(90deg,transparent,#fe8bf7); animation-name:stage-beam; }
+.motion-neon i:nth-child(odd) { background:linear-gradient(90deg,transparent,#8ef5ff); }
+.motion-lagoon i { background:#fff9; border:1px solid #0f988a; animation-name:stage-rise; }
+.motion-vinyl i { background:#ffce77; box-shadow:0 0 1rem #ff9e3a; animation-name:stage-dust; }
+@keyframes stage-petal {
+  0% { transform:translate3d(0,0,0) rotate(0deg); opacity:0; }
+  25% { transform:translate3d(2rem,7rem,0) rotate(100deg); opacity:.42; }
+  60% { transform:translate3d(-1rem,16rem,0) rotate(220deg); opacity:.3; }
+  100% { transform:translate3d(3rem,28rem,0) rotate(360deg); opacity:0; }
+}
+@keyframes stage-glow { 0%,100% {opacity:.08; transform:scale(.5)} 50% {opacity:.8;transform:scale(1.35)} }
+@keyframes stage-beam { 0%,100% {opacity:0} 40% { opacity:.55 } 80%,100% { transform:translate3d(15rem,0,0);opacity:0 } }
+@keyframes stage-rise { 0%,100% {opacity:0} 50% {opacity:.42} 100% { transform:translate3d(2rem,-9rem,0) } }
+@keyframes stage-dust { 0%,100% {opacity:0} 55% {opacity:.5} 100% {transform:translate3d(-4rem,-6rem,0) scale(.4)} }
+.motion-accessibility { display:none; }
+@media (prefers-reduced-motion:reduce) {
+  .stage-motion, .personal-book button.motion-toggle { display:none; }
+  .motion-accessibility { display:block; }
+}
