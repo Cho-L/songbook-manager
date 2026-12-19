@@ -48,7 +48,7 @@ export function RequestRecap({data}: {data: RecapData}) {
         </div>
         <label>방송 이름<input type="text" maxLength={30} autoComplete="off" placeholder="카드에 넣을 이름" value={channel}
           onChange={e=>setChannel(e.currentTarget.value)}/></label>
-        <label>로고 · PNG, JPG, WebP 5MB 이하<input type="file" accept="image/png,image/jpeg,image/webp"
+        <label>로고 · PNG, JPG, WebP 5MB 이하<span className="recap-file">{logo ? "로고 선택됨 · 다른 이미지로 변경" : "로고 이미지 선택"}<input type="file" accept="image/png,image/jpeg,image/webp"
           onChange={e=>{
             const file = e.currentTarget.files?.[0];
             if (!file) return;
@@ -56,7 +56,7 @@ export function RequestRecap({data}: {data: RecapData}) {
             const valid = ["image/png","image/jpeg","image/webp"].includes(file.type) && file.size <= 5*1024*1024;
             setError(valid ? "" : "5MB 이하의 PNG, JPG, WebP 파일을 선택하세요.");
             setLogo(valid ? file : null);
-          }}/></label>
+          }}/></span></label>
         {(logo || error) && <button className="underline" onClick={()=>{setLogo(null);setError("");}}>로고 빼기</button>}
         <p>공유 전 곡명과 이름을 확인하세요. 신청자의 닉네임과 채팅은 넣지 않아요.</p>
         {ready?.url && !error && <a className="recap-save" download={`songbook-${data.days}d-${theme}.png`} href={ready.url}>
