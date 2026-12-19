@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { soopApi, startSoop, type SoopState } from "../services/soopSession";
 
-export function SoopRequests({ bookId, accepting }: { bookId: string; accepting: boolean }) {
+export function SoopRequests({ bookId, accepting, onQueued }: { bookId: string; accepting: boolean; onQueued: () => void }) {
   const [clientId, setClientId] = useState("");
   const [state, setState] = useState<SoopState>({});
   const session = useRef<ReturnType<typeof startSoop>>(undefined);
@@ -33,8 +33,8 @@ export function SoopRequests({ bookId, accepting }: { bookId: string; accepting:
         </span>
       </div>
       {state.channelId && <p className="break-all">연결 채널 · {state.channelId}</p>}
-      <p>본인 방송에서 <strong>!신청 곡제목</strong>을 받으려면 이 탭을 열어 두세요.</p>
-      <p style={{ color: "var(--book-chrome-muted)" }}>이 페이지를 벗어나거나 새로고침하면 다시 연결해야 해요.{" "}
+      <p><strong>!신청 곡제목</strong>으로 한 곡이 정해지면 승인 없이 재생 대기열에 들어가요. 재생은 직접 시작해요.</p>
+      <p style={{ color: "var(--book-chrome-muted)" }}>접수 중에는 이 탭을 열어 두세요. 이 페이지를 벗어나거나 새로고침하면 다시 연결해야 해요.{" "}
         <a className="underline" href="/privacy/soop" target="_blank" rel="noreferrer">SOOP 개인정보 처리 안내</a>
       </p>
       <div aria-live="polite" className="space-y-1 empty:hidden">
@@ -50,7 +50,7 @@ export function SoopRequests({ bookId, accepting }: { bookId: string; accepting:
           ? <button className="px-2 underline min-h-10" onClick={() => session.current?.close()}>
             {state.channelId ? "SOOP 연결 해제" : "연결 취소"}
           </button>
-          : <button className={button} onClick={() => { session.current = startSoop(bookId, clientId, setState); }}>
+          : <button className={button} onClick={() => { session.current = startSoop(bookId, clientId, setState, onQueued); }}>
             {state.notice ? "SOOP 다시 연결" : "SOOP 연결"}
           </button>}
       </div>
