@@ -1,0 +1,33 @@
+import type { SongRequest } from "./songRequest";
+import type { checkSong } from "./playlistPrep";
+
+export type Tempo = "queue" | "slow" | "fast";
+type Request = Pick<SongRequest, "id" | "bookId" | "songId" | "status" | "title" | "artist" | "doneAt" | "position">;
+type Prep = Pick<ReturnType<typeof checkSong>, "issues" | "song">;
+
+export function performanceGuide(rows: Request[], bookId: string, now: number, tempo: Tempo,
+  getPrep: (id: string) => Prep | undefined) {
+  const own = rows.filter(row => row.bookId === bookId);
+  const recent = own.flatMap(row => {
+    if (row.status !== "done" || !row.doneAt) return [];
+    const time = Date.parse(row.doneAt);
+    return time <= now && now - time < 6 * 3600000 ? [{ row, time }] : [];
+  }).sort((a,b) => a.time - b.time);
+  const played = new Set(recent.map(({row}) => row.songId));
+  const playing = new Set(own.filter(r => r.status === "playing").map(r => r.songId));
+  const waiting = own.filter(r => r.status === "approved").sort((a,b) => a.position - b.position);
+  const ready = waiting.flatMap((row, index) => {
+    if (!row.songId || playing.has(row.songId)) return [];
+    const prep = getPrep(row.songId);
+    if (!prep || prep.song.ownerId !== bookId || prep.issues.length) return [];
+    const bpm = prep.song.bpm;
+    const matches = tempo === "queue" || (bpm != null && bpm > 0 && (tempo === "slow" ? bpm <= 90 : bpm >= 120));
+    return [{ id: row.id, order: index + 1, title: prep.song.title, artist: prep.song.artist,
+      bpm, matches, repeat: played.has(row.songId) }];
+  });
+  const fresh = ready.filter(item => !item.repeat);
+  const pool = fresh.length ? fresh : ready;
+  const pick = pool.find(item => item.matches) ?? pool[0];
+  const setlist = recent.map(({row}, i) => `${i + 1}. ${row.title} · ${row.artist}`);
+  return { pick, setlist, waiting: waiting.length };
+}

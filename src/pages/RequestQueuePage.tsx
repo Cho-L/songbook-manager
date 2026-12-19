@@ -1,3 +1,4 @@
+import { PerformanceGuide } from "../components/PerformanceGuide";
 import type { Song } from "../types/song";
 import { checkSong } from "../utils/playlistPrep";
 import { LyricsReceiverStatus } from "../components/overlay/LyricsReceiverStatus";
@@ -392,36 +393,41 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
         </section>
 
         <div className="desk-columns mb-5 grid items-start gap-5">
-          <section className="desk-column" aria-labelledby="req-pending">
-            <h2 id="req-pending" className="flex items-center gap-2 text-lg font-bold"><Inbox size={19} />확인 대기 <span>{pending.length}</span></h2>
-            {(sourceCounts.length > 0 || filter !== "all") && (
-              <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="확인 대기 경로 필터">
-                <button aria-pressed={filter === "all"} onClick={() => setFilter("all")}>전체 {pending.length}</button>
-                {(Object.keys(sources) as RequestSource[]).map((source) => {
-                  const count = sourceCounts.find((entry) => entry.source === source)?.pending ?? 0;
-                  return count || filter === source ? (
-                    <button key={source} aria-pressed={filter === source} onClick={() => setFilter(source)}>
-                      {sources[source]} {count}
-                    </button>
-                  ) : null;
-                })}
-              </div>
+          <div className="grid min-w-0 gap-4">
+            {ownerId && okAt && !error && !loading && !songError && (
+              <PerformanceGuide rows={rows} bookId={ownerId} now={okAt} getPrep={getPrep} />
             )}
-            {!visiblePending.length && <p className="desk-empty" style={muted} data-testid="pending-empty">
-              {filter !== "all" ? `${sources[filter]} 확인 대기가 없어요.` : error ? "목록을 다시 확인해 주세요." : !okAt ? "목록 확인 중" : "새 신청이 없어요."}
-              {filter !== "all" && pending.length > 0 && <button className="ml-2 underline" onClick={() => setFilter("all")}>
-                다른 경로 {pending.length}건 보기
-              </button>}
-            </p>}
-            <ul className="flex flex-col gap-2" data-testid="pending-list">
-              {visiblePending.map((r) => (
-                <Row key={r.id} r={r} prep={preparation(r)}>
-                  <button type="button" data-testid="approve" disabled={busy} onClick={() => setStatus(r, "approved")} className={smallBtn + " desk-primary"}><Check className="h-3.5 w-3.5" /> 승인</button>
-                  <button type="button" data-testid="reject" disabled={busy} onClick={() => setStatus(r, "rejected")} className={smallBtn} style={box}><X className="h-3.5 w-3.5" /> 거절</button>
-                </Row>
-              ))}
-            </ul>
-          </section>
+            <section className="desk-column" aria-labelledby="req-pending">
+              <h2 id="req-pending" className="flex items-center gap-2 text-lg font-bold"><Inbox size={19} />확인 대기 <span>{pending.length}</span></h2>
+              {(sourceCounts.length > 0 || filter !== "all") && (
+                <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="확인 대기 경로 필터">
+                  <button aria-pressed={filter === "all"} onClick={() => setFilter("all")}>전체 {pending.length}</button>
+                  {(Object.keys(sources) as RequestSource[]).map((source) => {
+                    const count = sourceCounts.find((entry) => entry.source === source)?.pending ?? 0;
+                    return count || filter === source ? (
+                      <button key={source} aria-pressed={filter === source} onClick={() => setFilter(source)}>
+                        {sources[source]} {count}
+                      </button>
+                    ) : null;
+                  })}
+                </div>
+              )}
+              {!visiblePending.length && <p className="desk-empty" style={muted} data-testid="pending-empty">
+                {filter !== "all" ? `${sources[filter]} 확인 대기가 없어요.` : error ? "목록을 다시 확인해 주세요." : !okAt ? "목록 확인 중" : "새 신청이 없어요."}
+                {filter !== "all" && pending.length > 0 && <button className="ml-2 underline" onClick={() => setFilter("all")}>
+                  다른 경로 {pending.length}건 보기
+                </button>}
+              </p>}
+              <ul className="flex flex-col gap-2" data-testid="pending-list">
+                {visiblePending.map((r) => (
+                  <Row key={r.id} r={r} prep={preparation(r)}>
+                    <button type="button" data-testid="approve" disabled={busy} onClick={() => setStatus(r, "approved")} className={smallBtn + " desk-primary"}><Check className="h-3.5 w-3.5" /> 승인</button>
+                    <button type="button" data-testid="reject" disabled={busy} onClick={() => setStatus(r, "rejected")} className={smallBtn} style={box}><X className="h-3.5 w-3.5" /> 거절</button>
+                  </Row>
+                ))}
+              </ul>
+            </section>
+          </div>
 
           <section className="desk-column" aria-labelledby="req-queue">
             <h2 id="req-queue" className="flex items-center gap-2 text-lg font-bold"><ListMusic size={20} />대기열 <span>{queue.length}</span></h2>
@@ -511,7 +517,7 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
 
 function Row({ r, children, prep }: { r: SongRequest; prep?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <li className="desk-row" data-testid="request-row" data-status={r.status}>
+    <li id={"queue-item-" + r.id} tabIndex={-1} className="desk-row" data-testid="request-row" data-status={r.status}>
       <div className="min-w-0 flex-1 basis-36">
         <div className="truncate text-[15px] font-semibold" title={r.title}>{r.title}</div>
         <div className="mt-1 truncate text-xs text-[var(--book-chrome-muted)]" title={r.artist + " · " + r.requesterName}>
