@@ -8,6 +8,15 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 13,
+    date: "2026-12-19",
+    title: "내 노래책을 홍보 카드와 QR로 공유해요",
+    changes: [
+      { title: "노래책과 신청 화면 중 선택", description: "노래책 표지에서 ‘공유’를 누르세요. 시청자가 열 화면을 고르고 홍보 문구와 링크를 함께 복사할 수 있어요." },
+      { title: "방송과 SNS에 쓸 이미지 저장", description: "대표곡을 담은 세로형·정사각형 카드나 QR만 따로 저장하세요. 기기가 지원하면 공유 메뉴로 바로 보낼 수 있어요." },
+    ],
+  },
+  {
     version: 12,
     date: "2026-12-19",
     title: "내 방송의 노래책을 꾸미고 신청곡을 바로 골라요",
