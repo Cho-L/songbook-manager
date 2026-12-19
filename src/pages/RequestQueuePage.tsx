@@ -226,7 +226,7 @@ export function RequestQueuePage() {
             <div className="desk-next min-w-0 self-center px-5 py-4 sm:px-8" data-testid="sum-next">
               <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold"><ListMusic size={17} />다음 곡</h2>
               <p className="truncate text-xl font-bold" title={nextUp?.title}>{nextUp?.title ?? "다음 곡이 없어요"}</p>
-              <p className="mt-1 truncate text-sm" style={muted}>{nextUp ? `${nextUp.artist} · ${nextUp.requesterName} 님 신청` : "승인한 신청곡이 여기에 표시돼요."}</p>
+              <p className="mt-1 truncate text-sm" style={muted}>{nextUp ? `${nextUp.artist} · ${nextUp.requesterName} 님 신청` : "재생 대기 중인 신청곡이 여기에 표시돼요."}</p>
             </div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t px-5 py-3 text-[13px]" style={{ borderColor: "var(--book-chrome-border)" }}>
@@ -244,7 +244,7 @@ export function RequestQueuePage() {
           </div>
         )}
 
-        {ownerId && <SoopRequests key={ownerId} bookId={ownerId} accepting={!!settings?.accepting && !error} />}
+        {ownerId && <SoopRequests key={ownerId} onQueued={() => { if (!busyRef.current && !loadId.current) void reload(); }} bookId={ownerId} accepting={!!settings?.accepting && !error} />}
         <section id="request-settings" hidden={panel !== "settings"} className="rounded-xl border p-4 mb-6" style={box} aria-labelledby="req-set">
           <h2 id="req-set" className="text-[14px] font-semibold mb-3">접수 설정</h2>
           <label className="flex items-center gap-2 text-[14px] min-h-[40px]">
@@ -366,7 +366,7 @@ export function RequestQueuePage() {
                 ))}
               </ul>
             )}
-            {queue.length === 0 && <p className="desk-empty" style={muted}>승인한 곡이 여기에 쌓여요.</p>}
+            {queue.length === 0 && <p className="desk-empty" style={muted}>채팅 신청곡과 승인한 웹 신청곡이 여기에 표시돼요.</p>}
             <ol className="flex flex-col gap-2" data-testid="queue-list">
               {queue.map((r) => {
                 const i = approvedIds.indexOf(r.id);

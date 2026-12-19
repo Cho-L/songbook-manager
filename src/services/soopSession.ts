@@ -36,7 +36,7 @@ export interface SoopState {
   notice?: string;
 }
 
-export function startSoop(book: string, clientId: string, update: (state: SoopState) => void) {
+export function startSoop(book: string, clientId: string, update: (state: SoopState) => void, onQueued: () => void) {
   const url = new URL("https://openapi.sooplive.com/auth/code");
   url.search = new URLSearchParams({ client_id: clientId, response_type: "code" }).toString();
   const popup = window.open(url.href, "_blank", "popup,width=520,height=720");
@@ -178,7 +178,9 @@ export function startSoop(book: string, clientId: string, update: (state: SoopSt
         // Submissions are not idempotent. A lost response must never replay a song.
         void post(book, "submit", { connectionId: id, senderId, nickname, message, receivedAt },
           () => current(id)).then((result) => {
-          if (!current(id) || sequence !== latestRequest || expired()) return;
+          if (!current(id) || expired()) return;
+          if (result.kind === "approved") onQueued();
+          if (sequence !== latestRequest) return;
           show({ ...state, notice: chatFeedback(result.code ?? result.kind) });
         }).catch((error) => {
           if (!current(id)) return;

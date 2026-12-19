@@ -49,7 +49,8 @@ function fixture(t: TestContext) {
     return replies.get(action)?.() ?? Response.json({ connectionId: String(calls.length), accessToken: "token" });
   });
   let state: SoopState = {};
-  const client = startSoop("owner", "app", next => { state = next; })!;
+  let queued = 0;
+  const client = startSoop("owner", "app", next => { state = next; }, () => { queued++; })!;
   const send = (source: object, data: unknown, ports: object[] = []) => {
     browser.dispatchEvent(Object.assign(new Event("message"), { source, data, ports, origin }));
   };
@@ -67,7 +68,7 @@ function fixture(t: TestContext) {
   const submit = (receivedAt = Date.now()) => port.onmessage?.({ data: { type: "request",
     request: { senderId: "viewer", nickname: "viewer", message: "!신청 별", receivedAt } } });
   const resume = () => document.dispatchEvent(new Event("visibilitychange"));
-  return { calls, replies, client, browser, session, login, enable, submit, resume, state: () => state };
+  return { queued: () => queued, calls, replies, client, browser, session, login, enable, submit, resume, state: () => state };
 }
 
 test("SOOP cancels an exchange waiting on an auth lock when the tab closes", async t => {
@@ -146,13 +147,26 @@ test("SOOP ignores out-of-order feedback and does not replay uncertain submissio
   f.replies.set("submit", async () => Response.json({ kind: "not-found" }));
   f.submit();
   await flush();
-  older.resolve(Response.json({ kind: "pending" }));
+  older.resolve(Response.json({ kind: "approved" }));
   await flush();
+  assert.equal(f.queued(), 1);
   assert.match(f.state().notice!, /찾지 못했어요/);
   f.replies.set("submit", async () => { throw new TypeError("network failure"); });
   f.submit();
   await flush();
-  assert.match(f.state().notice!, /확인 대기 목록/);
+  assert.match(f.state().notice!, /재생 대기열과 확인 대기/);
   assert.equal(f.state().enabled, true);
   assert.equal(f.calls.filter(action => action === "submit").length, 3);
+});
+
+test("SOOP refreshes the queue on direct approval and leaves legacy submissions pending", async t => {
+  const f = fixture(t);
+  await f.enable();
+  for (const kind of ["approved", "pending"]) {
+    f.replies.set("submit", async () => Response.json({ kind }));
+    f.submit();
+    await flush();
+    assert.equal(f.queued(), 1);
+    assert.match(f.state().notice!, kind === "approved" ? /재생 대기열에 바로/ : /확인 대기/);
+  }
 });

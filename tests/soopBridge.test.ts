@@ -38,7 +38,7 @@ function fixture(config = env) {
       }
       case "/rest/v1/rpc/submit_verified_chat_song_request":
         writes.push(JSON.parse(String(init.body)));
-        return Response.json({ ok: true, id: "request" });
+        return Response.json({ ok: true, id: "request", status: "approved" });
       default: throw new Error("Unexpected request");
     }
   });
@@ -102,7 +102,7 @@ test("SOOP defaults off, rejects stale events and writes only to the owner's boo
   assert.equal((await control("submit", { ...on, ...event(), receivedAt: Date.now() - 121000 })).code, "stale_message");
   assert.equal((await control("submit", { ...on, ...event(), receivedAt: Date.now() + 31000 })).code, "stale_message");
   const input = { ...on, ...event(), channelId: "other", bookId: b };
-  assert.deepEqual(await control("submit", input), { kind: "pending" });
+  assert.deepEqual(await control("submit", input), { kind: "approved" });
   assert.equal(writes.length, 1);
   assert.equal(writes[0].p_book_id, a);
   assert.equal(writes[0].p_source, "soop");
@@ -153,5 +153,5 @@ test("SOOP rejects a delayed message from before re-enable even with a fresh con
   const next = await control("enable", off);
   assert.deepEqual(await control("submit", { ...next, ...previous }), { kind: "rejected", code: "stale_message" });
   assert.deepEqual(writes, []);
-  assert.deepEqual(await control("submit", { ...next, ...event() }), { kind: "pending" });
+  assert.deepEqual(await control("submit", { ...next, ...event() }), { kind: "approved" });
 });

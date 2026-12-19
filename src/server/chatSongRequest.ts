@@ -23,7 +23,7 @@ interface ChatEvent {
 type IntakeResult =
   | { kind: "ignored" | "unlinked" | "not-found" }
   | { kind: "ambiguous"; matches: number }
-  | { kind: "pending"; id: string }
+  | { kind: "pending" | "approved"; id: string }
   | { kind: "rejected"; code: string };
 
 const channelKey = (platform: ChatPlatform, channelId: string) => JSON.stringify([platform, channelId]);
@@ -79,9 +79,12 @@ export function createChatSongRequestIntake(
         p_name: name,
         p_key: requesterKey,
         p_source: event.platform,
-      }) as { ok?: boolean; id?: unknown; code?: unknown } | null;
+      }) as { ok?: boolean; id?: unknown; status?: unknown; code?: unknown } | null;
 
-      if (result?.ok && typeof result.id === "string") return { kind: "pending", id: result.id };
+      if (result?.ok && typeof result.id === "string") {
+        // Older installations and rollbacks still return a pending request.
+        return { kind: result.status === "approved" ? "approved" : "pending", id: result.id };
+      }
       return { kind: "rejected", code: typeof result?.code === "string" ? result.code : "server_error" };
     } catch {
       return { kind: "rejected", code: "server_error" };

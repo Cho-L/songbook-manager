@@ -29,10 +29,10 @@ test("four channels send the same command to four separate songbooks", async () 
     assert.equal(body.p_song_updated_at, catalog[0].updatedAt);
     assert.equal(body.p_message_time, request.messageTime);
     writes.push(JSON.parse(String(init?.body)));
-    return Response.json({ ok: true, id: `request-${writes.length}` });
+    return Response.json({ ok: true, status: "approved", id: `request-${writes.length}` });
   });
   for (const { platform, channelId } of bindings) {
-    assert.equal((await ingest({ ...request, platform, channelId })).kind, "pending");
+    assert.equal((await ingest({ ...request, platform, channelId })).kind, "approved");
   }
   assert.deepEqual(reads, books);
   assert.deepEqual(writes.map((row) => row.p_book_id), books);
@@ -54,4 +54,11 @@ test("unlinked, ambiguous and wrong-book requests never touch the queue", async 
   assert.deepEqual(await ingest({ ...event, channelId: "elsewhere" }), { kind: "unlinked" });
   assert.deepEqual(await ingest({ ...event, message: "안녕하세요" }), { kind: "ignored" });
   assert.throws(() => createChatSongRequestIntake([...bindings, bindings[0]], env, async () => []), /duplicate/);
+});
+
+test("legacy RPC success without confirmation stays pending", async () => {
+  const ingest = createChatSongRequestIntake(bindings, env, async () => catalog,
+    async () => Response.json({ ok: true, id: "legacy" }));
+  assert.deepEqual(await ingest({ ...request, platform: "soop", channelId: "channel-1" }),
+    { kind: "pending", id: "legacy" });
 });
