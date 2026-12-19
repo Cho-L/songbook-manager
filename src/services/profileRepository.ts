@@ -36,18 +36,18 @@ const DEMO_PROFILE: Profile = {
 
 export const profileRepository = {
   /** 공개 노래책 선택 화면에 표시할 관리자(super_admin 포함) 목록 */
-  async listAdmins(): Promise<Profile[]> {
+  async listAdmins(): Promise<Pick<Profile, "id" | "name" | "createdAt">[]> {
     if (!isSupabaseConfigured || !supabase) {
       return [DEMO_PROFILE];
     }
     const { data, error } = await supabase
       .from("profiles")
-      .select("*")
+      .select("id,name,created_at")
       .in("role", ["admin", "super_admin"])
       .order("created_at", { ascending: true });
 
     if (error) throw error;
-    return (data as ProfileRow[]).map(rowToProfile);
+    return data.map(row => ({ id: row.id, name: row.name, createdAt: row.created_at }));
   },
 
   async getDisplayName(id: string): Promise<string | null> {

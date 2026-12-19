@@ -19,5 +19,13 @@ assert.equal((await db.query("select count(*)::int n from book_designs where not
 await db.exec("update book_designs set stage_motion=true where backdrop='orbit'");
 await db.exec(motion);
 assert.deepEqual((await db.query("select backdrop from book_designs where stage_motion")).rows,[{backdrop:"orbit"}]);
+const brand = readFileSync(new URL("../../supabase/migrations/20261219_book_brand.sql", import.meta.url), "utf8");
+await db.exec(brand);
+assert.equal((await db.query("select count(*)::int n from book_designs where brand='{}'")).rows[0].n, 7);
+await db.exec(`update book_designs set brand='{"picks":["a"]}' where backdrop='orbit'`);
+await db.exec(brand);
+assert.deepEqual((await db.query("select brand from book_designs where stage_motion")).rows[0].brand, { picks: ["a"] });
+await assert.rejects(db.exec("update book_designs set brand='[]'"), /check constraint/);
+await assert.rejects(db.exec("update book_designs set brand=jsonb_build_object('x',repeat('x',200001))"), /check constraint/);
 await db.close();
 console.log("PASS stage backdrops");

@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { Star, Check, Play } from "lucide-react";
 import type { Song } from "../../types/song";
 import { DifficultyDots } from "./DifficultyDots";
@@ -5,6 +6,8 @@ import { DifficultyDots } from "./DifficultyDots";
 interface SongListItemProps {
   song: Song;
   trackNumber?: number;
+  requestPath?: string;
+  requestStatus?: "playing" | "queued" | "pending" | null;
   isFavorite: boolean;
   onClick: () => void;
   selectionMode?: boolean;
@@ -23,7 +26,7 @@ const LIST_COL = {
   artist: "lg:w-56",
   key: "lg:w-16",
   difficulty: "lg:w-20",
-  actions: "lg:w-32",
+  actions: "lg:w-52",
 };
 
 /** 데스크톱 리스트형 상단의 가벼운 컬럼 헤더 — 카드형/모바일에서는 렌더링하지 않는다(hidden lg:flex). */
@@ -125,6 +128,8 @@ function SongPlayButton({ onPlay }: { onPlay: () => void }) {
 export function SongListItem({
   song,
   trackNumber,
+  requestPath,
+  requestStatus,
   isFavorite,
   onClick,
   selectionMode = false,
@@ -141,6 +146,12 @@ export function SongListItem({
           borderColor: "color-mix(in srgb, var(--book-accent, #fbbf24) 40%, transparent)",
         }
       : undefined;
+
+  const requestAction = requestPath && !selectionMode && (
+    requestStatus ? <span className="track-status">{requestStatus === "playing" ? "재생 중" : requestStatus === "queued" ? "대기 중" : "확인 중"}</span>
+      : <Link className="track-request" to={requestPath} onClick={event => event.stopPropagation()}
+          aria-label={`${song.title} · ${song.artist} 신청`}>신청</Link>
+  );
 
   const activate = selectionMode ? onToggleSelect : onClick;
 
@@ -216,6 +227,7 @@ export function SongListItem({
           ) : (
             <span />
           )}
+          {requestAction}
           {onPlayClick && <SongPlayButton onPlay={onPlayClick} />}
         </div>
       </div>
@@ -275,6 +287,7 @@ export function SongListItem({
           {!selectionMode && (
             <FavoriteStar isFavorite={isFavorite} onFavoriteClick={onFavoriteClick} size="sm" />
           )}
+          {requestAction}
           {onPlayClick && <SongPlayButton onPlay={onPlayClick} />}
         </div>
       </div>

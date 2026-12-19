@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { bookDesignRepository } from "../services/bookDesignRepository";
 import { DEFAULT_BOOK_DESIGN, type BookDesign } from "../types/bookDesign";
 
-export function useBookDesign(ownerId: string | undefined) {
+export function useBookDesign(ownerId: string | undefined, includeBrand = false) {
   const [design, setDesign] = useState<BookDesign>(DEFAULT_BOOK_DESIGN);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -17,7 +17,7 @@ export function useBookDesign(ownerId: string | undefined) {
     setLoading(true);
     setError(null);
     bookDesignRepository
-      .get(ownerId)
+      .get(ownerId, includeBrand)
       .then((d) => {
         if (active) setDesign(d);
       })
@@ -31,7 +31,7 @@ export function useBookDesign(ownerId: string | undefined) {
     return () => {
       active = false;
     };
-  }, [ownerId]);
+  }, [ownerId, includeBrand]);
 
   const update = useCallback(
     async (patch: Partial<BookDesign>) => {

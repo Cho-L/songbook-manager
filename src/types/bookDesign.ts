@@ -1,3 +1,4 @@
+import type { BookBrand } from "../utils/bookBrand";
 export type BookDesignPreset = "default" | "light" | "dark" | "minimal" | "modern";
 export type BookBackdrop = "none" | "karaoke" | StageBackdrop;
 export type BookFont = "default" | "clean" | "serif";
@@ -10,6 +11,7 @@ export interface BookDesign {
   surfaceColor: string;
   textColor: string;
   backdrop: BookBackdrop;
+  brand: BookBrand;
   stageMotion: boolean;
   font: BookFont;
   title: string | null; // null이면 "OO의 노래책" 기본값 사용
@@ -24,6 +26,7 @@ export const DEFAULT_BOOK_DESIGN: BookDesign = {
   surfaceColor: "#ffffff", // 카드 배경 - 항상 낮은 불투명도(surfaceOpacity)와 함께 사용
   textColor: "#f2f0ea",
   backdrop: "none",
+  brand: { picks: [], links: {} },
   stageMotion: false,
   font: "default",
   title: null,
