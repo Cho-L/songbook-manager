@@ -10,6 +10,10 @@ interface YouTubeSearchPickerProps {
   onSelect: (videoId: string, title: string) => void;
 }
 
+type SearchState =
+  | { pending: true; term: string }
+  | { pending: false; results: YouTubeSearchResult[]; error?: string };
+
 export function YouTubeSearchPicker({
   initialQuery = "",
   currentVideoId,
@@ -18,36 +22,37 @@ export function YouTubeSearchPicker({
 }: YouTubeSearchPickerProps) {
   const [manualQuery, setQuery] = useState<string>();
   const query = manualQuery ?? initialQuery;
-  const [results, setResults] = useState<YouTubeSearchResult[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [searched, setSearched] = useState(false);
+  const [search, setSearch] = useState<SearchState | null>(
+    autoQuery?.trim() ? { pending: true, term: autoQuery } : null,
+  );
+  const loading = search?.pending ?? false;
+  const results = search && !search.pending ? search.results : [];
+  const error = search && !search.pending ? search.error : undefined;
 
   useEffect(() => {
-    if (!autoQuery) return;
+    if (!search?.pending) return;
     const controller = new AbortController();
-    const timer = setTimeout(() => void handleSearch(autoQuery, controller.signal), 0);
+    // Compare request identity even when the user searches A → B → A.
+    const finish = (reply: SearchState) => {
+      if (!controller.signal.aborted) setSearch(active => active === search ? reply : active);
+    };
+    const timer = setTimeout(() => {
+      void searchYouTube(search.term, controller.signal).then(
+        results => finish({ pending: false, results }),
+        e => finish({ pending: false, results: [],
+          error: e instanceof Error ? e.message : "YouTube 검색에 실패했습니다. 잠시 후 다시 시도해주세요." }),
+      );
+    }, 0);
     return () => { clearTimeout(timer); controller.abort(); };
-    // An explicit song selection starts one lookup. Manual edits never start one.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoQuery]);
+  }, [search]);
 
-  async function handleSearch(term = query, signal?: AbortSignal) {
-    if (loading || !term.trim()) return;
-    setLoading(true);
-    setError(null);
-    setSearched(true);
-    try {
-      const res = await searchYouTube(term, signal);
-      if (signal?.aborted) return;
-      setResults(res);
-    } catch (e) {
-      if (signal?.aborted) return;
-      setError(e instanceof Error ? e.message : "YouTube 검색에 실패했습니다. 잠시 후 다시 시도해주세요.");
-      setResults([]);
-    } finally {
-      if (!signal?.aborted) setLoading(false);
-    }
+  function editQuery(value?: string) {
+    setQuery(value);
+    setSearch(null);
+  }
+
+  function handleSearch() {
+    if (!loading && query.trim()) setSearch({ pending: true, term: query });
   }
 
   return (
@@ -63,7 +68,7 @@ export function YouTubeSearchPicker({
         <input
           aria-label="YouTube 검색어"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => editQuery(e.target.value)}
           onKeyDown={(e) => !e.nativeEvent.isComposing && e.key === "Enter" && handleSearch()}
           placeholder="제목 가수 (예: 밤편지 아이유)"
           className="min-w-0 flex-1 rounded-lg bg-white/[0.06] border border-white/10 px-3 py-2.5 text-[14px] placeholder-white/30 outline-none focus:border-amber-400/50"
@@ -81,7 +86,7 @@ export function YouTubeSearchPicker({
       </div>
 
       {manualQuery !== undefined && initialQuery && manualQuery !== initialQuery && (
-        <button type="button" className="mt-2 text-sm text-amber-200" onClick={() => setQuery(undefined)}>
+        <button type="button" className="mt-2 text-sm text-amber-200" onClick={() => editQuery(undefined)}>
           제목과 가수로 다시 채우기
         </button>
       )}
@@ -93,7 +98,7 @@ export function YouTubeSearchPicker({
         <p className="text-[13px] text-red-400 mt-3">{error}</p>
       )}
 
-      {!loading && !error && searched && results.length === 0 && (
+      {!loading && !error && search && results.length === 0 && (
         <p className="text-[13px] text-white/40 mt-3">검색 결과가 없습니다.</p>
       )}
 

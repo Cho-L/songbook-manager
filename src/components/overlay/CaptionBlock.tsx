@@ -36,6 +36,9 @@ export function CaptionBlock({ state, settings, rows, size, heightEm, prev, next
       const others = banner ? 0 : Math.max(0, parent.offsetHeight - box.offsetHeight);
       const budget = Math.max(1, heightEm * parseFloat(getComputedStyle(box).fontSize) - others - 2);
       const neighbors = content.querySelectorAll<HTMLElement>("[data-neighbor]");
+      // Measure without the entrance translation. On tightly fitted captions
+      // keep the fade but avoid sliding the last row past the clipping edge.
+      content.style.setProperty("--caption-slide", "0px");
       content.style.fontSize = "1em";
       neighbors.forEach((el) => { el.hidden = false; });
       const fits = () => content.scrollHeight <= budget && content.scrollWidth <= box.clientWidth + 1;
@@ -43,7 +46,11 @@ export function CaptionBlock({ state, settings, rows, size, heightEm, prev, next
         if (fits()) break;
         neighbor.hidden = true;
       }
-      if (fits()) return;
+      if (fits()) {
+        const maxSlide = Math.max(0, budget - content.scrollHeight);
+        content.style.setProperty("--caption-slide", `min(.25em, ${maxSlide}px)`);
+        return;
+      }
       let low = 0;
       let high = 1;
       for (let step = 0; step < 10; step++) {

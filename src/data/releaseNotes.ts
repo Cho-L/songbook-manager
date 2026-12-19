@@ -8,6 +8,25 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 9,
+    date: "2026-12-19",
+    title: "SOOP 신청곡은 바로 대기열로, 반주 검색은 더 정확하게",
+    changes: [
+      {
+        title: "SOOP 채팅 신청은 승인 없이 등록돼요",
+        description: "접수 중에 ‘!신청 곡명’으로 한 곡이 정해지면 대기열 끝에 들어가요. 재생은 직접 시작하고, 웹 신청은 기존처럼 승인해 주세요.",
+      },
+      {
+        title: "반주 검색어를 바꾸면 이전 결과가 사라져요",
+        description: "검색 중에 곡을 바꿔도 앞서 찾던 영상이 뒤늦게 나타나지 않아요. 새 검색어를 입력하고 바로 다시 검색할 수 있어요.",
+      },
+      {
+        title: "긴 OBS 자막이 나타날 때도 화면 안에",
+        description: "원문·발음·번역을 함께 띄울 때 자막 아래 여백에 맞춰 등장 효과를 줄여요.",
+      },
+    ],
+  },
+  {
     version: 8,
     date: "2026-12-16",
     title: "SOOP 채팅으로 신청곡 받기",
@@ -18,7 +37,7 @@ export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
       },
       {
         title: "시청자는 채팅에 !신청 곡명",
-        description: "같은 제목이 여러 곡이면 ‘!신청 무희 / 바운디’처럼 가수도 적어 주세요. 방송인이 승인하면 대기열에 올라가요.",
+        description: "같은 제목이 여러 곡이면 ‘!신청 무희 / 바운디’처럼 가수도 적어 주세요. 한 곡으로 확인되면 대기열에 바로 올라가요.",
       },
       {
         title: "공개 대기열에는 신청자 정보가 보이지 않아요",

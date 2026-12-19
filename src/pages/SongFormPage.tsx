@@ -315,7 +315,7 @@ function SongEditor({ editingSong, songs, onAdd, onUpdate }: Pick<SongFormPagePr
                 </div>
               ) : (
                 <YouTubeSearchPicker
-                  key={videoQuery ?? "manual"}
+                  key={JSON.stringify([form.title, form.artist, videoQuery])}
                   autoQuery={videoQuery}
                   initialQuery={videoQuery ?? `${form.title} ${form.artist}`.trim()}
                   currentVideoId={form.youtubeVideoId || undefined}
