@@ -337,7 +337,7 @@ create table if not exists public.book_designs (
   background_color text not null default '#14161F',
   surface_color text not null default '#ffffff',
   text_color text not null default '#f2f0ea',
-  backdrop text not null default 'none' check (backdrop in ('none','karaoke')),
+  backdrop text not null default 'none' check (backdrop in ('none','karaoke','neon','sakura','orbit','lagoon','vinyl')),
   font text not null default 'default' check (font in ('default','clean','serif')),
   title text,
   description text,

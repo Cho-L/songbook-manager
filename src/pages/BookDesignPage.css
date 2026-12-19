@@ -99,3 +99,15 @@
   .studio-top button:not(:first-child) { padding-inline: .42rem; }
   .studio-top svg { display: none; }
 }
+
+.stage-collection h2 span { color: #ffd38d; font-size: .73rem; border: 1px solid #ffca744d; border-radius: 2rem; padding: .15rem .5rem; }
+.stage-gallery { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .65rem; margin-top: 1rem; }
+.stage-gallery button { position: relative; isolation: isolate; overflow: hidden; border: 2px solid #ffffff20; height: 6rem; }
+.stage-gallery button:first-child { grid-column: 1 / -1; height: 7.25rem; }
+.stage-gallery img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 74% 40%; z-index: -1; }
+.stage-gallery button span { display: flex; justify-content: space-between; align-items: center; position: absolute; inset: auto 0 0; padding: 2rem .8rem .55rem; background: linear-gradient(transparent,#0e0b1bef); color: white; }
+.stage-gallery button:hover { border-color: #fff9; }
+@media (prefers-reduced-motion:no-preference) {
+  .stage-gallery img { transition: transform .3s; }
+  .stage-gallery button:hover img { transform: scale(1.06); }
+}

@@ -10,7 +10,7 @@ import { useBookDesign } from "../hooks/useBookDesign";
 import { getBookAppearance } from "../utils/bookAppearance";
 import { canManageBook } from "../utils/permissions";
 import { getChromeCssVars, hasLowTextContrast } from "../utils/color";
-import { BOOK_DESIGN_PRESETS, KARAOKE_BOOK_LOOK } from "../types/bookDesign";
+import { BOOK_DESIGN_PRESETS, KARAOKE_BOOK_LOOK, STAGE_THEMES } from "../types/bookDesign";
 import type { BookDesign, BookDesignPreset } from "../types/bookDesign";
 import { PreviewContrastNotice } from "../components/ui/PreviewContrastNotice";
 import { SongListItem } from "../components/song/SongListItem";
@@ -64,6 +64,7 @@ export function BookDesignPage({ songs }: { songs: Song[] }) {
   const { favoriteIds } = useFavorites(ownerId);
   const previewRef = useRef<HTMLElement>(null);
   const [draft, setDraft] = useState<BookDesign | null>(null);
+  const [backgroundOnly, setBackgroundOnly] = useState(false);
   const [compare, setCompare] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -141,6 +142,24 @@ export function BookDesignPage({ songs }: { songs: Song[] }) {
       <p className="studio-note">저장하면 방문자에게도 적용돼요. 노래 부르기 개인 설정은 그대로 유지돼요.</p>
       <div className="design-grid">
         <fieldset disabled={saving} className="min-w-0 space-y-4">
+          <section className="stage-collection">
+            <h2>무대 테마 <span>미리보기</span></h2>
+            <p className="studio-note">{backgroundOnly ? "아래에서 배경을 선택하세요. 현재 색상과 글꼴은 유지돼요." : "배경과 색상, 글꼴을 함께 바꿔 보세요. 제목과 곡 배치는 유지돼요."}</p>
+            <div className="style-choices" role="group" aria-label="테마 적용 범위">
+              <button aria-pressed={!backgroundOnly} onClick={() => setBackgroundOnly(false)}>테마 전체</button>
+              <button aria-pressed={backgroundOnly} onClick={() => setBackgroundOnly(true)}>배경만 바꾸기</button>
+            </div>
+            <div className="stage-gallery">
+              {STAGE_THEMES.map(({ label, look }) => {
+                const active = design.backdrop === look.backdrop;
+                return <button key={look.backdrop} type="button" aria-pressed={active}
+                  onClick={() => change(backgroundOnly ? { backdrop: look.backdrop } : look)} style={{ borderColor: active ? "#ffcc81" : undefined }}>
+                  <img src={`/stage/${look.backdrop}.svg`} alt=""/>
+                  <span>{label}{active && <Check size={16}/>}</span>
+                </button>;
+              })}
+            </div>
+          </section>
           <section>
             <h2><Palette size={19}/>스타일</h2>
             <button className="karaoke-look" onClick={() => change(KARAOKE_BOOK_LOOK)}>

@@ -1,4 +1,4 @@
-import { DEFAULT_BOOK_DESIGN, type BookDesign } from "../types/bookDesign";
+import { isStageBackdrop, DEFAULT_BOOK_DESIGN, type BookDesign } from "../types/bookDesign";
 import { supabase, isSupabaseConfigured } from "./supabaseClient";
 
 const LOCAL_KEY_PREFIX = "songbook:book-design:";
@@ -23,7 +23,7 @@ function rowToDesign(row: BookDesignRow): BookDesign {
     backgroundColor: row.background_color,
     surfaceColor: row.surface_color,
     textColor: row.text_color,
-    backdrop: row.backdrop === "karaoke" ? "karaoke" : "none",
+    backdrop: row.backdrop === "karaoke" || isStageBackdrop(row.backdrop) ? row.backdrop : "none",
     font: row.font === "clean" || row.font === "serif" ? row.font : "default",
     title: row.title,
     description: row.description,
@@ -77,6 +77,9 @@ export const bookDesignRepository = {
       .upsert({ owner_id: ownerId, ...designToRow(patch) }, { onConflict: "owner_id" })
       .select()
       .single();
+    if (error?.code === "23514" && isStageBackdrop(patch.backdrop)) {
+      throw new Error("새 테마를 저장하려면 서버의 배경 설정을 업데이트해야 해요. 기존 디자인은 그대로예요.");
+    }
     if (error) throw error;
     return rowToDesign(data as BookDesignRow);
   },

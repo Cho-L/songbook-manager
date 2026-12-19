@@ -1,5 +1,5 @@
 export type BookDesignPreset = "default" | "light" | "dark" | "minimal" | "modern";
-export type BookBackdrop = "none" | "karaoke";
+export type BookBackdrop = "none" | "karaoke" | StageBackdrop;
 export type BookFont = "default" | "clean" | "serif";
 export type SongDisplayMode = "list" | "card";
 
@@ -82,3 +82,16 @@ export const KARAOKE_BOOK_LOOK = {
   backdrop: "karaoke",
   font: "clean",
 } satisfies Partial<BookDesign>;
+
+export const STAGE_THEMES = [
+  { label: "네온 시티", look: { backdrop: "neon", font: "clean", backgroundColor: "#140f29", surfaceColor: "#cfbaff", accentColor: "#ff85cf", textColor: "#fff5fe" } },
+  { label: "벚꽃 편지", look: { backdrop: "sakura", font: "serif", backgroundColor: "#fff4f1", surfaceColor: "#ad4d76", accentColor: "#a32b58", textColor: "#401c31" } },
+  { label: "달의 궤도", look: { backdrop: "orbit", font: "serif", backgroundColor: "#0c1634", surfaceColor: "#90bcfe", accentColor: "#a4d9ff", textColor: "#f5f7ff" } },
+  { label: "민트 파도", look: { backdrop: "lagoon", font: "clean", backgroundColor: "#eafaf5", surfaceColor: "#06716a", accentColor: "#00655d", textColor: "#123c3c" } },
+  { label: "심야 레코드", look: { backdrop: "vinyl", font: "serif", backgroundColor: "#251419", surfaceColor: "#ffab73", accentColor: "#ffc482", textColor: "#fff3da" } },
+] as const;
+
+export type StageBackdrop = typeof STAGE_THEMES[number]["look"]["backdrop"];
+export function isStageBackdrop(value: unknown): value is StageBackdrop {
+  return STAGE_THEMES.some(theme => theme.look.backdrop === value);
+}

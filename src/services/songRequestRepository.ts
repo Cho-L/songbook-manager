@@ -1,3 +1,4 @@
+import { STATS_LIMIT, type StatRow } from "../utils/requestStats";
 import { supabase, isSupabaseConfigured } from "./supabaseClient";
 import { LocalSongRepository } from "./songRepository";
 import {
@@ -52,6 +53,7 @@ type RequestStatusGuard = {
 );
 
 export interface AdminRequestRepository {
+  recentForStats(bookId: string, signal: AbortSignal): Promise<StatRow[]>;
   list(bookId: string): Promise<SongRequest[]>;
   get(id: string, signal?: AbortSignal): Promise<SongRequest | null>;
   getSettings(bookId: string): Promise<RequestSettings>;
@@ -197,6 +199,11 @@ class LocalAdminRepository implements AdminRequestRepository {
     }
     return null;
   }
+  async recentForStats(bookId: string) {
+    return readRows(bookId).sort((a,b) => Date.parse(b.requestedAt) - Date.parse(a.requestedAt))
+      .slice(0, STATS_LIMIT + 1)
+      .map(({songId, title, artist, source, status, requestedAt}) => ({songId, title, artist, source, status, requestedAt}));
+  }
   async list(bookId: string) {
     return readRows(bookId).map(stripKey);
   }
@@ -299,6 +306,16 @@ const CONFLICT_MSG = "이미 다른 화면에서 처리된 신청이에요. 목�
 const STATUS_ORDER: Record<RequestStatus, true> = { pending: true, approved: true, playing: true, done: true, rejected: true, canceled: true };
 
 class SupabaseAdminRepository implements AdminRequestRepository {
+  async recentForStats(bookId: string, signal: AbortSignal): Promise<StatRow[]> {
+    // The live queue is ordered by position, not by date. Never select viewer details here.
+    const { data, error } = await this.db().from("song_requests")
+      .select("song_id,title,artist,source,status,requested_at")
+      .eq("book_id", bookId).order("requested_at", { ascending: false }).order("id", { ascending: false })
+      .limit(STATS_LIMIT + 1).abortSignal(signal);
+    if (error) throw setupError(error);
+    return data.map(r => ({ songId: r.song_id, title: r.title, artist: r.artist, source: r.source,
+      status: r.status, requestedAt: r.requested_at }));
+  }
   private db() {
     if (!supabase) throw new Error("Supabase 가 설정되지 않았어요.");
     return supabase;
