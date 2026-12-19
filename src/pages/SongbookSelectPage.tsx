@@ -15,7 +15,7 @@ import { UpdateNotice } from "../components/layout/UpdateNotice";
 import "./SongbookSelectPage.css";
 
 interface BookCardData {
-  profile: Profile;
+  profile: Pick<Profile, "id" | "name" | "createdAt">;
   songs: Song[];
   songCount: number;
   accentColor: string;

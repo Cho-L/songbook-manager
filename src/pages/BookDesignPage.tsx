@@ -1,4 +1,3 @@
-import { StageMotion } from "../components/StageMotion";
 import { Header } from "../components/layout/Header";
 import { useNavigate, useParams } from "react-router-dom";
 import "./BookDesignPage.css";
@@ -232,7 +231,7 @@ export function BookDesignPage({ songs }: { songs: Song[] }) {
             </div>
           </div>
           <div className="book-preview" style={{
-            ...getBookAppearance(preview),
+            ...getBookAppearance(preview, true),
             ...getChromeCssVars(preview.backgroundColor),
             "--book-accent": preview.accentColor,
             "--book-background": preview.backgroundColor,
@@ -240,8 +239,7 @@ export function BookDesignPage({ songs }: { songs: Song[] }) {
             "--book-text": preview.textColor,
             color: preview.textColor,
           } as React.CSSProperties}>
-            {preview.stageMotion && <StageMotion backdrop={preview.backdrop}/>}
-            <Header title={preview.title || defaultTitle} description={preview.description}
+            <Header motion={preview.stageMotion} backdrop={preview.backdrop} title={preview.title || defaultTitle} description={preview.description}
               totalCount={examples.length} favoriteCount={songs.length ? songs.filter(s => favoriteIds.has(s.id)).length : 1}/>
             <div inert className={preview.songDisplay === "card" ? "preview-cards" : "mt-4 space-y-2"}>
               {examples.slice(0,4).map((song,index) => <SongListItem key={song.id} song={song} trackNumber={index+1}

@@ -26,7 +26,8 @@ const SONG_SORT_OPTIONS: { value: SortOption; label: string }[] = [
   { value: "difficulty", label: "난이도순" },
   { value: "favorite", label: "즐겨찾기순" },
 ];
-import type { Profile } from "../types/user";
+import { useBookQueue } from "../hooks/useBookQueue";
+import { queueLabel, songQueueStatus } from "../utils/bookQueue";
 import { Header } from "../components/layout/Header";
 import { SearchBar } from "../components/layout/SearchBar";
 import { SortSelect } from "../components/layout/SortSelect";
@@ -43,7 +44,6 @@ import { useFavorites } from "../hooks/useFavorites";
 import { usePreferences } from "../hooks/usePreferences";
 import { usePlaylists } from "../hooks/usePlaylists";
 import { useBookDesign } from "../hooks/useBookDesign";
-import { StageMotion } from "../components/StageMotion";
 import { isStageBackdrop } from "../types/bookDesign";
 import { getBookAppearance } from "../utils/bookAppearance";
 import { profileRepository } from "../services/profileRepository";
@@ -116,7 +116,16 @@ export function HomePage({
   const [motionPaused, setMotionPaused] = useState(false);
   const hasMotion = design.stageMotion && isStageBackdrop(design.backdrop);
 
-  const [bookOwner, setBookOwner] = useState<Profile | null>(null);
+  const [bookOwner, setBookOwner] = useState<{ id: string; name: string | null }>();
+  const queue = useBookQueue(songs.length ? ownerId : undefined);
+  const statusOf = useMemo(() => songQueueStatus(queue), [queue]);
+  const ownerName = bookOwner && bookOwner.id === ownerId ? bookOwner.name : null;
+  const requestPath = (song?: string) => {
+    const params = new URLSearchParams();
+    if (query.trim()) params.set("q", query);
+    if (song) params.set("song", song);
+    return `/books/${ownerId}/request` + (params.size ? "?" + params : "");
+  };
   // 검색어/정렬/즐겨찾기/페이지는 URL 쿼리(?q=&sort=&fav=1&page=)가 단일 출처다.
   // 예전에는 컴포넌트 state라서, 곡 상세로 갔다가 뒤로 가기를 하면 HomePage가 새로 마운트되며 1페이지로 초기화됐다.
   const { search: bookListSearch } = useLocation();
@@ -165,8 +174,15 @@ export function HomePage({
 
   useEffect(() => {
     if (!ownerId) return;
-    profileRepository.getById(ownerId).then(setBookOwner);
-  }, [ownerId]);
+    if (design.title) return;
+    let active = true;
+    void profileRepository.getDisplayName(ownerId).then(name => {
+      if (active) setBookOwner({ id: ownerId, name });
+    }).catch(() => {
+      if (active) setBookOwner({ id: ownerId, name: null });
+    });
+    return () => { active = false; };
+  }, [ownerId, design.title]);
 
   useEffect(() => {
     setPageSize(preferences.pageSize);
@@ -429,12 +445,11 @@ export function HomePage({
           "--book-surface": design.surfaceColor,
           "--book-text": design.textColor,
           ...getChromeCssVars(design.backgroundColor),
-          ...getBookAppearance(design),
+          ...getBookAppearance(design, true),
           color: design.textColor,
         } as React.CSSProperties
       }
     >
-      {hasMotion && !motionPaused && <StageMotion backdrop={design.backdrop}/>}
       <div className="px-5 lg:px-8 pt-5 flex flex-wrap items-center justify-between gap-y-2">
         <button
           onClick={() => navigate("/")}
@@ -514,14 +529,17 @@ export function HomePage({
       </div>
 
       <Header
-        title={design.title || (bookOwner ? `${bookOwner.name}의 노래책` : "노래책")}
+        title={design.title || (ownerName ? `${ownerName}의 노래책` : "노래책")}
+        motion={hasMotion && !motionPaused} backdrop={design.backdrop}
+        availability={songs.length ? queueLabel(queue) : undefined}
+        accepting={queue?.accepting}
         description={design.description}
         totalCount={songs.length}
         favoriteCount={favoriteCount}
       >
         {ownerId && songs.length > 0 && (
-          <Link to={`/books/${ownerId}/request${query.trim() ? "?" + new URLSearchParams({ q: query }) : ""}`} className="book-request">
-            <Send size={16} aria-hidden /> 신청곡 보내기
+          <Link to={requestPath()} className="book-request">
+            <Send size={16} aria-hidden /> {queue?.accepting ? "신청곡 고르기" : queue ? "대기열 보기" : "신청 현황 보기"}
           </Link>
         )}
         <Link to={`/books/${ownerId}/playlists`}>
@@ -661,6 +679,8 @@ export function HomePage({
                 selectionMode={selectionMode}
                 selected={selectedIds.has(song.id)}
                 onToggleSelect={() => toggleSelect(song.id)}
+                requestPath={queue?.accepting && !selectionMode ? requestPath(song.id) : undefined}
+                requestStatus={statusOf(song)}
                 displayMode={design.songDisplay}
                 onPlayClick={() => navigate(`/books/${ownerId}/songs/${song.id}/sing`, listOrigin)}
                 onFavoriteClick={() => handleFavoriteClick(song.id)}

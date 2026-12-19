@@ -1,3 +1,4 @@
+import { songQueueStatus } from "../utils/bookQueue";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { AudioLines, Check, ChevronLeft, Clock3, ListMusic, RefreshCw, Send, X } from "lucide-react";
@@ -142,19 +143,7 @@ export function SongRequestPage({ songs, loading, error }: Props) {
     else arr.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     return arr;
   }, [bookSongs, chatMatches, query, sort]);
-  // 곡별 신청 상태: songId 가 있으면 그것으로, 없는 옛 서버 응답이면 제목+가수로 맞춘다
-  const statusOf = useMemo(() => {
-    const byId = new Map<string, "playing" | "queued">();
-    const byText = new Map<string, "playing" | "queued">();
-    for (const q of queue?.queue ?? []) {
-      const st = q.status === "playing" ? "playing" : "queued";
-      if (q.songId) byId.set(q.songId, st);
-      else byText.set(`${q.title}\u0000${q.artist}`, st);
-    }
-    const pend = new Set(queue?.pendingSongIds ?? []);
-    return (s: Song): "playing" | "queued" | "pending" | null =>
-      byId.get(s.id) ?? byText.get(`${s.title}\u0000${s.artist}`) ?? (pend.has(s.id) ? "pending" : null);
-  }, [queue]);
+  const statusOf = useMemo(() => songQueueStatus(queue), [queue]);
   const closed = queue !== null && !queue.accepting;
   const available = availableOnly ? matched.filter((s) => !statusOf(s) && !sentIds.has(s.id)) : matched;
   const results = selectedSong ? [selectedSong] : available.slice(0, shown);

@@ -1,4 +1,3 @@
-.personal-book:has(> .stage-motion), .book-preview:has(> .stage-motion) { position:relative; isolation:isolate; }
 .stage-motion {
   position:absolute; inset:0 0 auto; z-index:-1; height:min(25rem,100%); overflow:hidden;
   pointer-events:none; mask-image:linear-gradient(black 62%,transparent); contain:strict;
