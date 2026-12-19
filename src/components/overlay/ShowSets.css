@@ -1,0 +1,47 @@
+.obs-editor .show-launch {
+  width:100%; display:flex; align-items:center; gap:1rem; text-align:left; padding:1rem 1.25rem;
+  border:1px solid #b8bcff55; border-radius:1rem; color:#fafaff;
+  background:linear-gradient(90deg,#1c1d36 15%,#1c1d36aa 65%,#191a3088),url(/stage/orbit.svg) 78% 32%/cover;
+}
+.show-launch > svg { flex:none; color:#ccd5ff; }
+.show-launch > svg:last-child { margin-left:auto; }
+.show-launch small { display:block; color:#d3daf5; margin-top:.18rem; }
+.show-launch:disabled { opacity:.7; }
+.show-dialog {
+  width:min(1000px,96vw); max-height:94dvh; margin:auto; padding:1.5rem; overflow:auto; overscroll-behavior:contain;
+  background:#111421; color:#f5f7ff; border:1px solid #41475e; border-radius:1.5rem; box-shadow:0 2rem 8rem #020514bb;
+  font: .9rem/1.5 "Noto Sans KR",system-ui,sans-serif;
+}
+.show-dialog::backdrop { background:#070916ce; }
+.show-top,.show-dialog form,.show-library,.show-looks button,.show-library button,.show-tabs,.show-delete { display:flex; gap:.5rem; align-items:center; }
+.show-top,.show-looks button { justify-content:space-between; }
+.show-dialog .show-top h2 { font-size:1.4rem; font-weight:750; }
+.show-dialog button,.show-dialog input { padding:.5rem .8rem; border:1px solid #ffffff26; background:#222739; color:#f6f7ff; border-radius:.7rem; min-height:2.6rem; font-weight:600; }
+.show-dialog button:disabled { opacity:.5; }
+.show-dialog button:hover:not(:disabled) { border-color:#fff; }
+.show-dialog button[aria-pressed=true] { color:#ffdb9a; border-color:#ffc16d; box-shadow:inset 0 0 0 1px #ffc16d; }
+.show-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.78fr); gap:1.5rem; min-width:0; margin-top:1.25rem; overflow-wrap:anywhere; }
+.show-dialog h3 { font-size:1rem; font-weight:700; margin-bottom:.75rem; }
+.show-looks { display:grid; gap:.55rem; margin-bottom:1.4rem; }
+.show-looks button { width:100%; min-height:4.4rem; background-position:60% 42%; background-size:cover; padding-inline:1rem; font-size:1rem; }
+.show-library { flex-wrap:wrap; max-height:10rem; overflow:auto; }
+.show-library button { font-size:.83rem; min-height:2.3rem; }
+.show-dialog form { margin-top:.75rem; }
+.show-dialog input { min-width:0; flex:1; background:#0c0f19; font-weight:400; }
+.show-dialog p { color:#c2c9dd; font-size:.82rem; margin-top:.6rem; line-height:1.65; }
+.show-delete button { background:transparent; border:0; color:#ffb8aa; font-size:.8rem; }
+.show-tabs button { flex:1; padding:.45rem .15rem; font-size:.85rem; }
+.show-tabs small { display:block; font-size:.73rem; opacity:.85; font-weight:450; }
+.show-monitor { margin:.9rem 0; display:grid; grid-template-columns:minmax(0,1fr); justify-items:center; align-items:center; min-height:13rem; overflow:hidden; border-radius:1rem; background:linear-gradient(#0e102845,#090a1b70),url(/karaoke-lobby.webp) center/cover; }
+.show-monitor > div { overflow:hidden; }
+.show-dialog .show-apply { width:100%; margin-top:.9rem; background:#ffd28b; color:#201b16; font-size:1rem; min-height:3rem; }
+.show-dialog [role=status]:not(:empty) { padding:.75rem; margin-top:.8rem; border-radius:.65rem; color:#fbe3b4; background:#373022; }
+@media (max-width:760px) {
+  .show-dialog { padding:1rem; }
+  .show-layout { grid-template-columns:minmax(0,1fr); }
+  .show-looks { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .show-looks button { font-size:.8rem; padding:.5rem; word-break:keep-all; }
+  .show-looks svg { display:none; }
+  .show-top { position:sticky; z-index:2; top:-1rem; background:#111421; padding-block:.45rem; }
+}
+.show-dialog .show-size-warning { color:#ffda97; font-weight:650; }

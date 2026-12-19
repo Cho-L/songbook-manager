@@ -114,7 +114,7 @@ function BookRoutes() {
         path="/overlay-studio"
         element={
           <RequireOwner>
-            <OverlayStudioPage />
+            <OverlayStudioPage key={ownerId} />
           </RequireOwner>
         }
       />

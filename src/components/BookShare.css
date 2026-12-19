@@ -1,0 +1,42 @@
+.book-actions .share-open {
+  display:flex; align-items:center; justify-content:center; gap:.5rem; min-height:2.75rem;
+  padding:0 1rem; font-weight:650; font-size:.875rem; border-radius:.85rem;
+  background:var(--book-chrome-surface); border:1px solid var(--book-chrome-border);
+}
+.book-actions .share-open:hover { border-color:currentColor; }
+.book-share {
+  margin:auto; width:min(48rem,94vw); max-height:92dvh; overflow:auto; overscroll-behavior:contain;
+  padding:1.4rem; border-radius:1.4rem; border:1px solid #363e59; background:#141829; color:#f7f8ff;
+  font: .9rem/1.5 "Noto Sans KR",system-ui,sans-serif; box-shadow:0 20px 100px #040617aa;
+}
+.book-share::backdrop { background:#05081bc9; }
+.share-heading, .share-buttons, .share-themes { display:flex; align-items:center; gap:.45rem; }
+.share-heading { justify-content:space-between; margin-bottom:1rem; }
+.share-heading h2 { font-size:1.3rem; font-weight:750; }
+.share-heading button { padding:.55rem; }
+.share-layout { display:grid; grid-template-columns:1.1fr 1fr; gap:1.4rem; }
+.share-layout > div { min-width:0; }
+.share-layout h3 { font-weight:700; margin:1.3rem 0 .65rem; }
+.share-layout h3:first-child { margin-top:0; }
+.share-layout .share-buttons > *, .share-themes button {
+  display:flex; flex:1; align-items:center; justify-content:center; min-height:2.7rem; padding:.4rem .15rem;
+  border-radius:.75rem; background:#232940; color:#f1f3ff; border:1px solid #3b4362; gap:.35rem;
+  font-size:.84rem; font-weight:650;
+}
+.share-layout .share-buttons [aria-pressed=true], .share-layout .share-buttons a { background:#c2ceff; color:#15182c; }
+.share-layout .share-buttons > :hover { border-color:#fff; }
+.share-caption { display:flex; align-items:center; gap:.4rem; margin-top:.65rem; font-size:.84rem; }
+.share-layout textarea { resize:vertical; word-break:break-all; width:100%; padding:.65rem; background:#0c1020; border-radius:.6rem; color:#d2dcff; margin:.6rem 0; font-size:.82rem; }
+.book-share .share-layout p { margin-top:.55rem; color:#c0c7e0; font-size:.81rem; }
+.share-themes button { overflow:hidden; padding:2px; }
+.share-themes button[aria-pressed=true] { border:2px solid #cfdbff; }
+.share-themes img { width:100%; height:3rem; object-fit:cover; object-position:72% center; border-radius:.55rem; }
+.share-art { align-self:center; }
+.share-preview { display:block; width:100%; max-width:21rem; border-radius:1rem; border:1px solid #373e59; margin:0 auto .8rem; }
+@media (max-width:680px) {
+  .share-layout { grid-template-columns:1fr; }
+  .share-heading { position:sticky; top:-1rem; background:#141829; z-index:1; padding:.4rem 0; }
+  .book-share { padding:1rem; }
+  .book-actions .share-open { flex:1 1 auto; }
+  .share-layout .share-buttons > * { font-size:.78rem; }
+}

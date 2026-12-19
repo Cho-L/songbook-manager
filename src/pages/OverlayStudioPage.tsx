@@ -1,3 +1,4 @@
+import { ShowSets } from "../components/overlay/ShowSets";
 import "./OverlayStudioPage.css";
 import { CaptionQuickControls } from "../components/overlay/CaptionQuickControls";
 import { decodeTracks, highlightedTrack, trackLabels } from "../utils/lyricTracks";
@@ -86,6 +87,19 @@ function Row({ label, children, hint }: { label: string; children: React.ReactNo
       {children}
       {hint && <span className="block mt-0.5 text-[11px] text-[var(--book-chrome-muted)]">{hint}</span>}
     </label>
+  );
+}
+
+function StudioSample({ draft, longSample = false }: { draft: StudioConfig; longSample?: boolean }) {
+  const inset = draft.box.padding + draft.box.borderW;
+  return draft.kind === "queue" ? (
+    <QueueOverlayView queue={SAMPLE_QUEUE} settings={draft.queue} box={draft.box} />
+  ) : (
+    <div style={{ position: "absolute", inset: 0, boxSizing: "border-box", overflow: "hidden", padding: draft.box.padding, borderRadius: draft.box.radius, border: draft.box.borderW > 0 ? `${draft.box.borderW}px solid ${draft.box.borderColor}` : "none" }}>
+      <div style={{ position: "relative", width: "100%", height: "100%" }}>
+        <OverlayView state={draft.kind === "lyrics" && longSample ? LONG_LYRICS : SAMPLE_LIVE} status="waiting" settings={{ ...draft.overlay, animation: false }} width={draft.box.w - 2 * inset} height={draft.box.h - 2 * inset} />
+      </div>
+    </div>
   );
 }
 
@@ -219,7 +233,6 @@ export function OverlayStudioPage() {
   // 미리보기: 실제 OBS 크기(box.w × box.h)로 그린 뒤 패널 폭에 맞게 축소한다 = 실제 화면과 같은 모습
   const scale = Math.min(1, panelW / draft.box.w, panelH / draft.box.h);
   const previewH = Math.round(draft.box.h * scale);
-  const inset = draft.box.padding + draft.box.borderW;
   const ov = draft.overlay;
   const overlayText = ov.textColor || "ffffff";
   const overlayBackground = ov.bgColor || "14161f";
@@ -247,7 +260,17 @@ export function OverlayStudioPage() {
         <ChevronLeft className="h-4 w-4" /> 뒤로
       </button>
       <h1 className="text-xl font-semibold mb-1">OBS 오버레이 스튜디오</h1>
-      <p className="text-[13px] mb-4" style={muted}>오버레이 종류마다 따로 꾸미고 저장해서, 각각 다른 OBS 브라우저 소스로 연결하세요.</p>
+      <p className="text-[13px] mb-4" style={muted}>각 화면을 따로 편집하거나 방송 프리셋으로 세 화면을 함께 적용하세요.</p>
+      {ownerId && <ShowSets key={ownerId} book={ownerId} kind={kind}
+        openOnLoad={!initialPreset && new URLSearchParams(search).get("sets") === "1"}
+        disabled={dirty || saving || loadState !== "ready"}
+        preview={config => <StudioSample draft={config}/>}
+        applied={(config, result) => {
+          setDraft(config);
+          setDraftPresetName(null);
+          setSavedJson(JSON.stringify(toStoredConfig(config)));
+          setSaveInfo(result);
+        }}/>}
 
       <div className="flex flex-wrap gap-2 mb-4" role="tablist" aria-label="오버레이 종류">
         {OVERLAY_KINDS.map((k) => (
@@ -276,15 +299,7 @@ export function OverlayStudioPage() {
           <div ref={panelRef} className="obs-canvas" style={{ height: previewH + 2 }} data-testid="studio-preview">
             <div style={{ width: draft.box.w * scale, height: previewH, margin: "auto", background: BACKDROP_CSS[backdrop], overflow: "hidden" }}>
               <div style={{ width: draft.box.w, height: draft.box.h, transform: `scale(${scale})`, transformOrigin: "top left", position: "relative" }}>
-                {kind === "queue" ? (
-                  <QueueOverlayView queue={SAMPLE_QUEUE} settings={draft.queue} box={draft.box} />
-                ) : (
-                  <div style={{ position: "absolute", inset: 0, boxSizing: "border-box", overflow: "hidden", padding: draft.box.padding, borderRadius: draft.box.radius, border: draft.box.borderW > 0 ? `${draft.box.borderW}px solid ${draft.box.borderColor}` : "none" }}>
-                    <div style={{ position: "relative", width: "100%", height: "100%" }}>
-                      <OverlayView state={kind === "lyrics" && longSample ? LONG_LYRICS : SAMPLE_LIVE} status="waiting" settings={{ ...ov, animation: false }} width={draft.box.w - 2 * inset} height={draft.box.h - 2 * inset} />
-                    </div>
-                  </div>
-                )}
+                <StudioSample draft={draft} longSample={longSample}/>
               </div>
             </div>
           </div>

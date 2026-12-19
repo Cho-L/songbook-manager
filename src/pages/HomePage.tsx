@@ -1,3 +1,4 @@
+import { BookShare } from "../components/BookShare";
 import { FeaturedSongs } from "../components/BookBrand";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { confirmAsync, notify } from "../components/ui/feedback";
@@ -113,7 +114,7 @@ export function HomePage({
   const { favoriteIds: ownerFavoriteIds } = useFavorites(ownerId);
   const { preferences } = usePreferences(currentUser?.id);
   const { playlists } = usePlaylists(ownerId);
-  const { design } = useBookDesign(ownerId, true);
+  const { design, loading: designLoading } = useBookDesign(ownerId, true);
   const [motionPaused, setMotionPaused] = useState(false);
   const hasMotion = design.stageMotion && isStageBackdrop(design.backdrop);
 
@@ -121,6 +122,7 @@ export function HomePage({
   const queue = useBookQueue(songs.length ? ownerId : undefined);
   const statusOf = useMemo(() => songQueueStatus(queue), [queue]);
   const ownerName = bookOwner && bookOwner.id === ownerId ? bookOwner.name : null;
+  const bookTitle = design.title || (ownerName ? `${ownerName}의 노래책` : "노래책");
   const requestPath = (song?: string) => {
     const params = new URLSearchParams();
     if (query.trim()) params.set("q", query);
@@ -530,7 +532,7 @@ export function HomePage({
       </div>
 
       <Header
-        title={design.title || (ownerName ? `${ownerName}의 노래책` : "노래책")}
+        title={bookTitle}
         brand={design.brand}
         motion={hasMotion && !motionPaused} backdrop={design.backdrop}
         availability={songs.length ? queueLabel(queue) : undefined}
@@ -547,6 +549,9 @@ export function HomePage({
         <Link to={`/books/${ownerId}/playlists`}>
           <ListMusic size={18} aria-hidden /> 플레이리스트
         </Link>
+        {ownerId && !loading && !designLoading && !error && (
+          <BookShare key={ownerId} id={ownerId} title={bookTitle} design={design} songs={songs}/>
+        )}
       </Header>
 
       <SearchBar

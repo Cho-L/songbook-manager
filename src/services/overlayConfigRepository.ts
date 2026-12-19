@@ -1,4 +1,6 @@
 import { supabase, isSupabaseConfigured } from "./supabaseClient";
+import { defaultStudioConfig, OVERLAY_KINDS } from "../utils/overlayStudio";
+import type { ShowSet } from "../utils/obsSets";
 import { sanitizeStudioConfig, toStoredConfig, type OverlayKind, type StudioConfig } from "../utils/overlayStudio";
 
 /**
@@ -93,4 +95,47 @@ export async function fetchPublicOverlayConfig(book: string, kind: OverlayKind, 
   if (!res.ok || !data || typeof data !== "object") throw new Error("overlay-config unavailable");
   const d = data as { config?: unknown; rev?: unknown };
   return { config: d.config ? sanitizeStudioConfig(kind, d.config) : null, rev: typeof d.rev === "number" ? d.rev : 0 };
+}
+
+// Read all kinds together. Never promote an old browser-only backup to a server setting.
+export async function loadShowSet(book: string): Promise<ShowSet> {
+  const set = { song: defaultStudioConfig("song"), lyrics: defaultStudioConfig("lyrics"), queue: defaultStudioConfig("queue") };
+  if (!supabase) {
+    for (const k of OVERLAY_KINDS) set[k] = readLocal(book, k) ?? set[k];
+    return set;
+  }
+  const { data, error } = await supabase.from("overlay_configs").select("kind,config").eq("book_id", book);
+  if (error) throw error;
+  for (const k of OVERLAY_KINDS) {
+    const row = data.find(item => item.kind === k);
+    if (row) set[k] = sanitizeStudioConfig(k, row.config);
+  }
+  return set;
+}
+
+export async function saveShowSet(book: string, set: ShowSet): Promise<SaveResult> {
+  const rows = OVERLAY_KINDS.map(kind => ({
+    book_id: book, kind, config: toStoredConfig(sanitizeStudioConfig(kind, set[kind])),
+  }));
+  if (supabase) {
+    // A single PostgREST statement commits or rejects all three rows.
+    const { error } = await supabase.from("overlay_configs").upsert(rows, { onConflict: "book_id,kind" });
+    if (error) throw error;
+    for (const { kind } of rows) writeLocal(book, kind, set[kind]);
+  } else {
+    const before = rows.map(row => localStorage.getItem(localKey(book, row.kind)));
+    try {
+      for (const row of rows) localStorage.setItem(localKey(book, row.kind), JSON.stringify(row.config));
+    } catch (error) {
+      rows.forEach(({ kind }, i) => {
+        const key = localKey(book, kind);
+        const old = before[i];
+        if (old === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, old);
+      });
+      throw error;
+    }
+  }
+  for (const { kind } of rows) announce(book, kind);
+  return { source: supabase ? "server" : "local", serverIssue: supabase ? null : "not_configured" };
 }
