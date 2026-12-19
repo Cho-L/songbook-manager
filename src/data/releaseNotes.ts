@@ -8,6 +8,21 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 11,
+    date: "2026-12-19",
+    title: "신청곡 결산을 이미지로 남기고 무대에 움직임을 더해요",
+    changes: [
+      {
+        title: "우리 방송의 인기 신청곡을 한 장에",
+        description: "신청곡 통계에서 최근 7일 또는 30일을 고르고 ‘결산 카드 만들기’를 눌러 보세요. 이름과 로고를 넣어 정사각형이나 세로형 PNG로 저장할 수 있어요.",
+      },
+      {
+        title: "무대 테마에 배경 효과 켜기",
+        description: "노래책 꾸미기에서 무대 테마를 고른 뒤 배경 효과를 켜고 저장하세요. 방문자도 자신의 화면에서 효과를 끌 수 있어요.",
+      },
+    ],
+  },
+  {
     version: 10,
     date: "2026-12-19",
     title: "노래책에 무대 테마를 입히고 신청곡 통계를 확인하세요",

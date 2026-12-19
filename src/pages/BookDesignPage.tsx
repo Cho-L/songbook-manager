@@ -1,3 +1,4 @@
+import { StageMotion } from "../components/StageMotion";
 import { Header } from "../components/layout/Header";
 import { useNavigate, useParams } from "react-router-dom";
 import "./BookDesignPage.css";
@@ -10,7 +11,7 @@ import { useBookDesign } from "../hooks/useBookDesign";
 import { getBookAppearance } from "../utils/bookAppearance";
 import { canManageBook } from "../utils/permissions";
 import { getChromeCssVars, hasLowTextContrast } from "../utils/color";
-import { BOOK_DESIGN_PRESETS, KARAOKE_BOOK_LOOK, STAGE_THEMES } from "../types/bookDesign";
+import { BOOK_DESIGN_PRESETS, KARAOKE_BOOK_LOOK, STAGE_THEMES, isStageBackdrop } from "../types/bookDesign";
 import type { BookDesign, BookDesignPreset } from "../types/bookDesign";
 import { PreviewContrastNotice } from "../components/ui/PreviewContrastNotice";
 import { SongListItem } from "../components/song/SongListItem";
@@ -159,6 +160,15 @@ export function BookDesignPage({ songs }: { songs: Song[] }) {
                 </button>;
               })}
             </div>
+            {isStageBackdrop(design.backdrop) && <>
+              <label className="cursor-pointer">
+                <input type="checkbox" className="mr-2 accent-amber-400" checked={design.stageMotion}
+                  onChange={event => change({ stageMotion: event.currentTarget.checked })}/>
+                노래책에 움직이는 배경 효과 켜기
+              </label>
+              <p className="studio-note">방문자는 효과를 끌 수 있어요. OBS와 공연 화면에는 적용되지 않아요.</p>
+              <p className="motion-accessibility studio-note">이 기기의 동작 줄이기 설정으로 효과를 숨겼어요.</p>
+            </>}
           </section>
           <section>
             <h2><Palette size={19}/>스타일</h2>
@@ -230,6 +240,7 @@ export function BookDesignPage({ songs }: { songs: Song[] }) {
             "--book-text": preview.textColor,
             color: preview.textColor,
           } as React.CSSProperties}>
+            {preview.stageMotion && <StageMotion backdrop={preview.backdrop}/>}
             <Header title={preview.title || defaultTitle} description={preview.description}
               totalCount={examples.length} favoriteCount={songs.length ? songs.filter(s => favoriteIds.has(s.id)).length : 1}/>
             <div inert className={preview.songDisplay === "card" ? "preview-cards" : "mt-4 space-y-2"}>
