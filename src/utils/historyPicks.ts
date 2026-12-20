@@ -47,3 +47,53 @@ export function shuffleSongs(songs: Song[]) {
   }
   return result;
 }
+
+// Use the same KST day boundary as the performance report, with a six-hour
+// buffer across midnight for streams that run late.
+export function smartPicks(songs: Song[], bookId: string, rows: HistoryRow[], now: number) {
+  const midnight = Math.floor((now + 9 * 3600000) / day) * day - 9 * 3600000;
+  const blocked = new Set(rows.filter(row => {
+    if (row.status === "approved" || row.status === "playing") return true;
+    const done = row.doneAt ? Date.parse(row.doneAt) : NaN;
+    return row.status === "done" && done <= now && (done >= midnight || now - done < 6 * 3600000);
+  }).map(row => row.songId));
+
+  const candidates = historyPicks(songs, bookId, rows, now, "popular")
+    .filter(p => !blocked.has(p.song.id));
+  type Candidate = typeof candidates[number];
+  const popular = candidates.filter(p => p.requests > 0);
+  const revisit = candidates.filter(p => p.days !== null && p.days >= 7)
+    .sort((a,b) => b.requests - a.requests || (b.days ?? 0) - (a.days ?? 0));
+  const fresh = candidates.filter(p => p.completed === 0);
+  const seen = new Set<string>();
+  const result: (Candidate & { reason: string })[] = [];
+  // Each alternative page consumes the next unused pick in each category.
+  function lane(list: Candidate[], label: (p: Candidate) => string) {
+    let i = 0;
+    return () => {
+      while (i < list.length) {
+        const p = list[i++];
+        if (seen.has(p.song.id)) continue;
+        seen.add(p.song.id);
+        result.push({ ...p, reason: label(p) });
+        return true;
+      }
+      return false;
+    };
+  }
+  const request = lane(popular, p => `시청자 신청 ${p.requests}건`);
+  const comeback = lane(revisit, p => `마지막 완료 ${p.days}일 전${p.requests ? " · 신청 " + p.requests + "건" : ""}`);
+  const noHistory = candidates.every(p => !p.requests && !p.completed);
+  const discoveryReason = noHistory ? "노래책에서 랜덤 추천" : "최근 완료 기록 없음";
+  const discovery = lane(fresh, () => discoveryReason);
+  const fill = lane(candidates, p => p.requests ? `시청자 신청 ${p.requests}건` : p.completed ? `최근 완료 ${p.completed}회` : discoveryReason);
+  while (seen.size < candidates.length) {
+    const start = result.length;
+    request();
+    comeback();
+    discovery();
+    while (result.length < start + 3 && fill()) { /* fill short pages */ }
+    if (result.length === start) break;
+  }
+  return result;
+}

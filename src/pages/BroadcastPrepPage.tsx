@@ -328,7 +328,7 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
               {ownsBook && !loading && !error && bookSongs.length > 0 && <>
                 <button type="button" aria-expanded={showPicks} onClick={() => setShowPicks(!showPicks)}
                   className="mt-3 w-full rounded-xl border border-violet-300/25 bg-violet-400/10 px-3 py-3 text-sm font-semibold text-violet-100 hover:bg-violet-400/20">
-                  {showPicks ? "추천 접기" : "오늘 뭐 부르지? · 내 노래책에서 추천받기"}
+                  {showPicks ? "추천 접기" : "오늘 뭐 부르지? · 추천 3곡 보기"}
                 </button>
                 {showPicks && <HistoryPicks key={ownerId} bookId={ownerId} songs={bookSongs} choose={id => {
                   selectRehearsal({ kind: "song", id });
