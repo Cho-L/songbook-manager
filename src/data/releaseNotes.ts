@@ -8,6 +8,34 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 17,
+    date: "2026-12-20",
+    title: "오늘 뭐 부르지? 내 노래책에서 추천받아요",
+    changes: [
+      { title: "방송 준비에서 선곡하기", description: "‘한 곡으로 리허설’에서 신청 인기순, 자주 부른 곡, 오랜만에, 랜덤 중 골라 보세요. 최근 30일간 들어온 신청과 완료 기록을 참고해요." },
+      { title: "대기열에서 다음 곡 찾기", description: "준비된 대기곡도 신청 인기순이나 완료 횟수로 살펴볼 수 있어요. 순서와 재생은 바뀌지 않아요." },
+    ],
+  },
+  {
+    version: 16,
+    date: "2026-12-19",
+    title: "곡 정보가 비어 있어도 쉽게 준비해요",
+    changes: [
+      { title: "곡 정보 자동 채우기", description: "곡 추가·수정이나 여러 곡 선택에서 다른 언어의 제목과 가수 표기를 확인하고 빈칸만 채워 보세요." },
+      { title: "빠르기 정보가 없는 신청곡", description: "다음 곡 추천에서 BPM이 없는 곡은 발라드·댄스 같은 장르와 태그도 참고해요." },
+    ],
+  },
+  {
+    version: 15,
+    date: "2026-12-19",
+    title: "신청곡을 부르기 전에 대기열에서 바로 점검하세요",
+    changes: [
+      { title: "다음 곡 추천과 세트리스트", description: "준비된 신청곡 중 최근 6시간에 완료하지 않은 곡을 먼저 추천해요. 빠르기를 고르거나 완료한 곡 목록을 복사해 보세요." },
+      { title: "준비된 곡 한눈에 보기", description: "방송인 신청 관리 화면에서 MR이 지정되고 모든 가사 줄에 싱크가 있는 곡을 표시해요. 가사 오버레이의 최근 응답도 확인할 수 있어요." },
+      { title: "빠진 항목 바로 수정", description: "MR, 가사, 싱크나 일본어 한글 발음이 빠졌다면 해당 항목을 누르세요. 새 탭에서 수정하고 돌아오면 준비 상태를 다시 확인해요." },
+    ],
+  },
+  {
     version: 14,
     date: "2026-12-19",
     title: "방송마다 어울리는 OBS 디자인을 한 번에",

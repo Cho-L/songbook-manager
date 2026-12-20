@@ -99,3 +99,7 @@
     padding: 0;
   }
 }
+.desk-row:focus {
+  outline: 2px solid var(--book-chrome-text);
+  outline-offset: 2px;
+}

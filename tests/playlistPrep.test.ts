@@ -32,3 +32,11 @@ test("moves preserve all entries and leave original available for rollback", () 
   assert.deepEqual(ids, ["a","b","c"]);
   for (const n of [-1,0,3,1.5]) assert.equal(moveTrack(ids, 0, n), ids);
 });
+
+test("pronunciation is optional and checked per Japanese lyric line", () => {
+  const ready = { ...song, youtubeVideoId: "abcdefghijk", lyrics: "[00:01]きみ\n{발음} 키미\n[00:02]キミ" };
+  assert.deepEqual(checkSong(ready).issues, []);
+  assert.equal(checkSong(ready).missingPronunciation, true);
+  assert.equal(checkSong({ ...ready, lyrics: ready.lyrics + "\n{발음} 키미\n[00:03]너" }).missingPronunciation, false);
+  assert.equal(checkSong({ ...ready, lyrics: "[00:01]너와 나" }).missingPronunciation, false);
+});

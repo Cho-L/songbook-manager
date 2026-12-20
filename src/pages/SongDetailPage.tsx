@@ -1,3 +1,4 @@
+import { scrollToSection } from "../utils/scrollToSection";
 import { useCallback } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { confirmAsync, notify } from "../components/ui/feedback";
@@ -293,7 +294,7 @@ export function SongDetailPage({ songs, onRemove, onUpdate }: SongDetailPageProp
           )}
 
           {isOwnerForAuto && (
-            <div className="mt-5">
+            <div className="mt-5" id="lyrics" ref={scrollToSection}>
               <div className="text-xs mb-1.5" style={{ color: "var(--book-chrome-muted, rgba(255,255,255,0.4))" }}>
                 가사 자동 찾기
               </div>
