@@ -1,6 +1,6 @@
 import type { SongRequest, RequestSource } from "./songRequest";
 
-export type StatRow = Pick<SongRequest, "songId" | "title" | "artist" | "source" | "status" | "requestedAt">;
+export type StatRow = Pick<SongRequest, "songId" | "title" | "artist" | "source" | "status" | "requestedAt"> & { doneAt?: string | null };
 export const STATS_LIMIT = 500;
 const day = 86400000;
 const kst = 9 * 3600000;

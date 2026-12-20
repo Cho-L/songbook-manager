@@ -1,13 +1,16 @@
+import { songHistory } from "./historyPicks";
 import type { SongRequest } from "./songRequest";
 import type { checkSong } from "./playlistPrep";
 
-export type Tempo = "queue" | "slow" | "fast";
-type Request = Pick<SongRequest, "id" | "bookId" | "songId" | "status" | "title" | "artist" | "doneAt" | "position">;
+export type Tempo = "queue" | "popular" | "familiar" | "slow" | "fast";
+type Request = Pick<SongRequest, "id" | "bookId" | "songId" | "status" | "title" | "artist" | "doneAt" | "position" | "requestedAt" | "source">;
 type Prep = Pick<ReturnType<typeof checkSong>, "issues" | "song">;
 
 export function performanceGuide(rows: Request[], bookId: string, now: number, tempo: Tempo,
   getPrep: (id: string) => Prep | undefined) {
   const own = rows.filter(row => row.bookId === bookId);
+  const byHistory = tempo === "popular" || tempo === "familiar";
+  const history = byHistory ? songHistory(own, now).counts : undefined;
   const recent = own.flatMap(row => {
     if (row.status !== "done" || !row.doneAt) return [];
     const time = Date.parse(row.doneAt);
@@ -26,13 +29,15 @@ export function performanceGuide(rows: Request[], bookId: string, now: number, t
     const slow = hints.some(t => t && ["잔잔한", "잔잔하게", "발라드", "ballad", "slow"].includes(t));
     const fast = hints.some(t => t && ["신나는", "신나게", "댄스", "dance", "fast"].includes(t));
     const hinted = tempo !== "queue" && !known && slow !== fast && (tempo === "slow" ? slow : fast);
-    const matches = tempo === "queue" || hinted || (known && (tempo === "slow" ? bpm <= 90 : bpm >= 120));
+    const counts = history?.get(row.songId);
+    const score = (tempo === "popular" ? counts?.requests : counts?.completed) ?? 0;
+    const matches = byHistory || tempo === "queue" || hinted || (known && (tempo === "slow" ? bpm <= 90 : bpm >= 120));
     return [{ id: row.id, order: index + 1, title: prep.song.title, artist: prep.song.artist,
-      bpm, matches, hinted, repeat: played.has(row.songId) }];
+      bpm, score, matches, hinted, repeat: played.has(row.songId) }];
   });
   const fresh = ready.filter(item => !item.repeat);
   const pool = fresh.length ? fresh : ready;
-  const pick = pool.find(item => item.matches && !item.hinted) ?? pool.find(item => item.matches) ?? pool[0];
+  const pick = byHistory ? [...pool].sort((a,b) => b.score - a.score)[0] : pool.find(item => item.matches && !item.hinted) ?? pool.find(item => item.matches) ?? pool[0];
   const setlist = recent.map(({row}, i) => `${i + 1}. ${row.title} · ${row.artist}`);
   return { pick, setlist, waiting: waiting.length };
 }

@@ -202,7 +202,7 @@ class LocalAdminRepository implements AdminRequestRepository {
   async recentForStats(bookId: string) {
     return readRows(bookId).sort((a,b) => Date.parse(b.requestedAt) - Date.parse(a.requestedAt))
       .slice(0, STATS_LIMIT + 1)
-      .map(({songId, title, artist, source, status, requestedAt}) => ({songId, title, artist, source, status, requestedAt}));
+      .map(({songId, title, artist, source, status, requestedAt, doneAt}) => ({songId, title, artist, source, status, requestedAt, doneAt}));
   }
   async list(bookId: string) {
     return readRows(bookId).map(stripKey);
@@ -309,12 +309,12 @@ class SupabaseAdminRepository implements AdminRequestRepository {
   async recentForStats(bookId: string, signal: AbortSignal): Promise<StatRow[]> {
     // The live queue is ordered by position, not by date. Never select viewer details here.
     const { data, error } = await this.db().from("song_requests")
-      .select("song_id,title,artist,source,status,requested_at")
+      .select("song_id,title,artist,source,status,requested_at,done_at")
       .eq("book_id", bookId).order("requested_at", { ascending: false }).order("id", { ascending: false })
       .limit(STATS_LIMIT + 1).abortSignal(signal);
     if (error) throw setupError(error);
     return data.map(r => ({ songId: r.song_id, title: r.title, artist: r.artist, source: r.source,
-      status: r.status, requestedAt: r.requested_at }));
+      status: r.status, requestedAt: r.requested_at, doneAt: r.done_at }));
   }
   private db() {
     if (!supabase) throw new Error("Supabase 가 설정되지 않았어요.");

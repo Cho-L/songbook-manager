@@ -8,7 +8,7 @@ import { checkSong } from "../src/utils/playlistPrep";
 const now = Date.parse("2026-12-19T16:00:00Z");
 const at = (hours: number) => new Date(now - hours * 3600000).toISOString();
 function row(id: string, position: number, status: SongRequest["status"] = "approved") {
-  return { id, position, bookId: "own", title: id, artist: "singer", songId: id, status, doneAt: at(1), requesterName: "private" };
+  return { id, position, source: "web" as const, requestedAt: at(24), bookId: "own", title: id, artist: "singer", songId: id, status, doneAt: at(1), requesterName: "private" };
 }
 function getPrep(id: string) {
   if (id === "deleted") return;
@@ -61,4 +61,14 @@ test("missing BPM may use genre or tags, measured tempo wins over hints", () => 
   assert.equal(pick([a,row("slow",2)])?.id,"slow");
   assert.equal(pick([row("fast",1)])?.matches,false);
   assert.equal(pick([row("mixed",1)])?.matches,false);
+});
+
+test("queue history ranks prepared approved tracks, respects owner and recent repeat", () => {
+  const pending = [row("a",1),row("b",2)];
+  const old = {...row("b",0,"done"),doneAt:at(12)};
+  assert.equal(guide([...pending, old],"popular").pick?.id,"b");
+  assert.equal(guide([...pending, old],"familiar").pick?.id,"b");
+  assert.equal(guide([...pending, {...old,bookId:"other"}],"popular").pick?.id,"a");
+  assert.equal(guide([...pending, {...old,doneAt:at(2)}],"popular").pick?.id,"a");
+  assert.equal(guide([...pending, row("b",3,"pending")],"popular").pick?.id,"a");
 });

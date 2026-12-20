@@ -1,3 +1,4 @@
+import { HistoryPicks } from "../components/HistoryPicks";
 import { useAuth } from "../hooks/useAuth";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
@@ -100,6 +101,7 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
   const songId = params.get("song");
   const playlistId = params.get("playlist");
   const [mode, setMode] = useState<"song" | "playlist">(playlistId ? "playlist" : "song");
+  const [showPicks, setShowPicks] = useState(false);
   const [query, setQuery] = useState("");
   const [resultLimit, setResultLimit] = useState(RESULT_PAGE_SIZE);
   const search = useImeSafeInput(query, (value) => {
@@ -323,6 +325,18 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
           </div>
           {mode === "song" ? (
             <>
+              {ownsBook && !loading && !error && bookSongs.length > 0 && <>
+                <button type="button" aria-expanded={showPicks} onClick={() => setShowPicks(!showPicks)}
+                  className="mt-3 w-full rounded-xl border border-violet-300/25 bg-violet-400/10 px-3 py-3 text-sm font-semibold text-violet-100 hover:bg-violet-400/20">
+                  {showPicks ? "추천 접기" : "오늘 뭐 부르지? · 내 노래책에서 추천받기"}
+                </button>
+                {showPicks && <HistoryPicks key={ownerId} bookId={ownerId} songs={bookSongs} choose={id => {
+                  selectRehearsal({ kind: "song", id });
+                  setQuery("");
+                  setShowPicks(false);
+                  songPickerTitle.current?.focus();
+                }} />}
+              </>}
               <label className="relative mt-3 block">
                 <Search className="pointer-events-none absolute left-3 top-3.5 size-4 text-[#c5b7d6]" aria-hidden="true" />
                 <input type="search" aria-label="곡 제목이나 가수 검색" value={search.value} {...search.inputProps}

@@ -3,7 +3,7 @@ import { ArrowDown, Copy, ListMusic } from "lucide-react";
 import { performanceGuide, type Tempo } from "../utils/performanceGuide";
 import { notify } from "./ui/feedback";
 
-const tempos = [["queue", "대기순"], ["slow", "잔잔하게"], ["fast", "신나게"]] as const;
+const tempos = [["queue", "대기순"], ["popular", "신청 인기순"], ["familiar", "자주 부른 곡"], ["slow", "잔잔하게"], ["fast", "신나게"]] as const;
 
 export function PerformanceGuide({ rows, bookId, now, getPrep }: {
   rows: Parameters<typeof performanceGuide>[0];
@@ -37,6 +37,10 @@ export function PerformanceGuide({ rows, bookId, now, getPrep }: {
           <p className="text-xs">대기 {pick.order}번째 · MR과 가사 싱크 준비 완료{pick.bpm ? ` · ${pick.bpm} BPM` : ""}</p>
           <h3 className="mt-2 break-words text-xl font-bold" data-testid="guide-pick">{pick.title}</h3>
           <p className="break-words text-sm text-[var(--book-chrome-muted)]">{pick.artist}</p>
+          {(tempo === "popular" || tempo === "familiar") && <p className="mt-2 text-sm">
+            최근 30일 신청 기준 · {tempo === "popular" ? "승인된 시청자 신청" : "신청곡 완료"} {pick.score}건
+            {!pick.score && " · 기록이 없어 대기 순서로 골랐어요."}
+          </p>}
           {pick.hinted && <p className="mt-2 text-sm">BPM이 없어 장르와 태그를 참고했어요.</p>}
           {pick.repeat && <p className="mt-2 text-sm">준비된 곡을 모두 최근 6시간 안에 불렀어요. 앙코르로 추천해요.</p>}
           {!pick.matches && <p className="mt-2 text-sm">조건에 맞는 BPM이나 장르·태그가 없어 대기 순서로 골랐어요.</p>}
