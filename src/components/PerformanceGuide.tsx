@@ -16,7 +16,7 @@ export function PerformanceGuide({ rows, bookId, now, getPrep }: {
   const direct = useDirectPlays(bookId);
   const { pick, setlist, waiting } = performanceGuide(rows, bookId, now, tempo, getPrep, direct);
   if (!waiting && !setlist.length) return null;
-  const scope = "최근 6시간 · 신청 완료와 이 브라우저의 직접 공연" + (rows.length >= 500 ? " · 불러온 500건 한정" : "");
+  const scope = "최근 6시간 · 신청 완료와 직접 공연" + (rows.length >= 500 ? " · 불러온 500건 한정" : "");
   async function copy() {
     try {
       await navigator.clipboard.writeText(["신청곡 세트리스트", scope, ...setlist].join("\n"));

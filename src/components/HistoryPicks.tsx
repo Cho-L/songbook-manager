@@ -50,7 +50,7 @@ export function HistoryPicks({ bookId, songs, choose }: {
     </div>
     <div aria-live="polite" className="my-4">
       <p className="flex items-center gap-1 text-xs text-[#dfc5ff]"><Sparkles size={14}/>
-        {snapshot.failed ? "신청 기록 조회 실패 · 이 브라우저의 기록만 참고해요" : fallback ? "해당 기록이 없어 랜덤 추천" :
+        {snapshot.failed ? "신청 기록 조회 실패 · 직접 공연 기록만 참고해요" : fallback ? "해당 기록이 없어 랜덤 추천" :
           mode === "rediscover" && days === null ? "기간 내 완료 기록이 없는 곡" :
           mode === "random" ? "노래책에서 랜덤 추천" : "최근 기록을 참고했어요"}
       </p>
@@ -63,6 +63,6 @@ export function HistoryPicks({ bookId, songs, choose }: {
       <button type="button" className="rounded-lg bg-[#ffda87] px-4 py-2 font-semibold text-[#261b12]" onClick={() => choose(song.id)}>이 곡으로 준비</button>
       {picks.length > 1 && <button type="button" className="inline-flex items-center gap-1 py-2" onClick={() => setIndex(i => i+1)}><Shuffle size={15}/>다른 곡 보기</button>}
     </div>
-    {!snapshot.failed && <p className="mt-3 text-xs leading-relaxed text-[#c5b7d6]">최근 30일 · 이 브라우저의 직접 공연과 신청 기록{snapshot.rows.length > STATS_LIMIT && " · 최신 500건 한정"} · 신청은 승인·재생·완료만 집계해요. 6시간 내 완료곡은 뒤에 보여줘요.</p>}
+    {!snapshot.failed && <p className="mt-3 text-xs leading-relaxed text-[#c5b7d6]">최근 30일 · 직접 공연과 신청 기록{snapshot.rows.length > STATS_LIMIT && " · 최신 500건 한정"} · 신청은 승인·재생·완료만 집계해요. 6시간 내 완료곡은 뒤에 보여줘요.</p>}
   </div>;
 }

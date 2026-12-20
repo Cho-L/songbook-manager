@@ -8,6 +8,15 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 19,
+    date: "2026-12-20",
+    title: "여러 기기에서 직접 부른 곡을 모아 보세요",
+    changes: [
+      { title: "계정 저장은 선택 사항", description: "신청곡 대기열에서 ‘공연·신청곡 통계’를 열고 계정 저장을 켜세요. 사용할 기기마다 켜면 새 기록을 함께 볼 수 있어요. 기존 기기 기록은 확인 후 옮겨요." },
+      { title: "직접 선곡 추이", description: "계정 저장을 켜면 최근 90일간 직접 부른 횟수와 곡 수, 공연한 날을 30일씩 비교할 수 있어요." },
+    ],
+  },
+  {
     version: 18,
     date: "2026-12-20",
     title: "직접 부른 곡도 공연 결산에 담아 보세요",

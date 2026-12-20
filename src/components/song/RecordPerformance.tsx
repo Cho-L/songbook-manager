@@ -6,7 +6,7 @@ export function RecordPerformance({ bookId, onComplete }: { bookId: string; onCo
   const [enabled, setEnabled] = useState(() => autoRecordEnabled(bookId));
   return <details className="my-1 text-xs">
     <summary className="cursor-pointer py-1">공연 기록 · 자동 기록 {enabled ? "켜짐" : "꺼짐"}</summary>
-    <p className="my-1 leading-relaxed">MR을 70% 이상 재생하고 끝나면 이 브라우저에 기록해요. 공연·신청곡 통계에서 확인하거나 삭제할 수 있어요.</p>
+    <p className="my-1 leading-relaxed">MR을 70% 이상 재생하고 끝나면 설정한 저장 위치에 기록해요. 공연·신청곡 통계에서 확인하거나 삭제할 수 있어요.</p>
     <div className="flex flex-wrap items-center gap-3">
       <label className="flex items-center gap-1"><input type="checkbox" checked={enabled} onChange={e => {
         try { setAutoRecord(bookId,e.target.checked); setEnabled(e.target.checked); }
