@@ -1,3 +1,4 @@
+import { cleanQueueDesign, type QueueDesign } from "./queueDesign";
 import type { Song } from "../types/song";
 
 export const channels = [
@@ -9,6 +10,7 @@ export const channels = [
 export type Channel = typeof channels[number]["key"];
 export type Photo = "avatar" | "banner";
 export interface BookBrand {
+  queue?: QueueDesign;
   avatar?: string;
   banner?: string;
   links: Partial<Record<Channel, string>>;
@@ -51,6 +53,7 @@ export function cleanBrand(raw: unknown): BookBrand {
     }
   }
   const brand: BookBrand = { links, picks };
+  if (b.queue && typeof b.queue === "object") brand.queue = cleanQueueDesign(b.queue);
   for (const key of ["avatar", "banner"] as const) {
     const value = b[key];
     if (typeof value === "string" && value.length <= limits[key] && /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(value)) {

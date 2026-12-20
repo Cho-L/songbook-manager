@@ -1,3 +1,4 @@
+import { QueueDesigner } from "../components/QueueDesigner";
 import { StageStudio } from "../components/StageStudio";
 import { BrandEditor, FeaturedSongs } from "../components/BookBrand";
 import { channels, channelUrl, cleanBrand } from "../utils/bookBrand";
@@ -151,6 +152,7 @@ export function BookDesignPage({ songs }: { songs: Song[] }) {
       <p className="studio-note">저장하면 방문자에게도 적용돼요. 노래 부르기 개인 설정은 그대로 유지돼요.</p>
       <div className="design-grid">
         <fieldset disabled={saving || uploading} className="min-w-0 space-y-4">
+          <QueueDesigner design={design} change={change}/>
           <BrandEditor brand={design.brand} songs={songs} change={brand => change({brand})} busy={uploading} onBusy={setUploading}/>
           <section className="stage-collection">
             {design.brand.banner && <p className="studio-note">직접 올린 배너가 표지에 표시돼요. 테마 그림을 보려면 배너를 삭제하세요.</p>}
