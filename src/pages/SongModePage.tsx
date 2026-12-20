@@ -1,3 +1,5 @@
+import { RecordPerformance } from "../components/song/RecordPerformance";
+import { usePerformanceRecorder } from "../hooks/useDirectPlays";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { notify } from "../components/ui/feedback";
 import { bookListTarget } from "../utils/bookListNavigation";
@@ -145,11 +147,17 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
   const playerContainerId = song ? `songmode-yt-player-${song.id}` : "songmode-yt-player";
   // 영상이 있는 곡은 항상 IFrame Player API를 쓴다 — 재생 가능 여부(onError)를
   // 감지하려면 정적 iframe이 아니라 이 방식이어야 한다. 가사 싱크/연속재생 여부와 무관.
+  const directBook = ownerId && currentUser?.id === ownerId && song?.ownerId === ownerId &&
+    !rehearsal && !searchParams.has("request") ? ownerId : undefined;
+  const recorder = usePerformanceRecorder(directBook, song?.id, playerContainerId);
   const player = useYouTubePlayer(
     playerContainerId,
     song?.youtubeVideoId,
     Boolean(song?.youtubeVideoId),
-    goToNextInPlaylist
+    covered => {
+      recorder.ended(covered);
+      goToNextInPlaylist();
+    }
   );
   const { currentTime, duration, playbackError, phase, seekCount, getNow, getRate } = player;
   // 곡별 가사 싱크 보정(이 브라우저에 저장). 자동 찾은 가사는 기존 "싱크 보정(warp)"이 이미 시간표에 반영돼 있으니 중복 적용하지 않는다.
@@ -323,6 +331,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
       </div>
 
       <header className="stage-heading">
+        {directBook && <RecordPerformance key={playerContainerId} bookId={directBook} onComplete={recorder.mark} />}
         {rehearsal && <p className={`mb-2 text-sm font-medium ${tones.strong}`}>리허설 · OBS 송출 꺼짐</p>}
         <div className="flex items-start justify-between gap-3 mb-1">
           <h1 className={`text-[26px] font-semibold font-serif min-w-0 [overflow-wrap:anywhere] ${tones.strong}`}>

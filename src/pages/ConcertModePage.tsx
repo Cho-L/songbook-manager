@@ -1,3 +1,5 @@
+import { RecordPerformance } from "../components/song/RecordPerformance";
+import { usePerformanceRecorder } from "../hooks/useDirectPlays";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight, RotateCcw, Maximize, Lock, LockOpen, ScanText, ListMusic, SkipForward, Minus, Plus } from "lucide-react";
@@ -226,11 +228,17 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
     ? `concertmode-yt-player-${song.id}-${restartKey}${requested ? `-${requested.request.id}` : ""}`
     : "concertmode-yt-player";
   // 기존 SongMode와 동일한 IFrame Player 훅 재사용. onEnded로 다음 곡 자동 진행(연속 공연).
+  const directBook = ownerId && currentUser?.id === ownerId && song?.ownerId === ownerId &&
+    !rehearsal && !requested && !interrupted ? ownerId : undefined;
+  const recorder = usePerformanceRecorder(directBook, song?.id, playerContainerId);
   const player = useYouTubePlayer(
     playerContainerId,
     song?.youtubeVideoId,
     Boolean(song?.youtubeVideoId),
-    onPlayerEnded
+    covered => {
+      recorder.ended(covered);
+      onPlayerEnded();
+    }
   );
   const { currentTime, duration, playbackError, phase, seekCount, getNow, getRate } = player;
   // SongMode 에서 맞춰 둔 곡별 가사 싱크 보정값을 그대로 쓴다 (공연 화면에는 조절 버튼이 없다)
@@ -446,6 +454,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
       </div>
 
       <header className="stage-heading">
+        {directBook && <RecordPerformance key={playerContainerId} bookId={directBook} onComplete={recorder.mark} />}
           <h1 className="text-2xl lg:text-3xl font-semibold font-serif break-words">
             {song.title}
           </h1>

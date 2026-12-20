@@ -1,3 +1,4 @@
+import type { DirectPlay } from "./directPerformances";
 import { songHistory } from "./historyPicks";
 import type { SongRequest } from "./songRequest";
 import type { checkSong } from "./playlistPrep";
@@ -7,8 +8,15 @@ type Request = Pick<SongRequest, "id" | "bookId" | "songId" | "status" | "title"
 type Prep = Pick<ReturnType<typeof checkSong>, "issues" | "song">;
 
 export function performanceGuide(rows: Request[], bookId: string, now: number, tempo: Tempo,
-  getPrep: (id: string) => Prep | undefined) {
+  getPrep: (id: string) => Prep | undefined, direct: DirectPlay[] = []) {
   const own = rows.filter(row => row.bookId === bookId);
+  for (const { songId, time } of direct) {
+    const song = getPrep(songId)?.song;
+    if (!song || song.ownerId !== bookId || !Number.isFinite(time) || time > now || now - time >= 30*86400000) continue;
+    const at = new Date(time).toISOString();
+    own.push({id: "direct-" + time, songId, bookId, status: "done", source: "admin",
+      requestedAt: at, doneAt: at, title: song.title, artist: song.artist, position: 0});
+  }
   const byHistory = tempo === "popular" || tempo === "familiar";
   const history = byHistory ? songHistory(own, now).counts : undefined;
   const recent = own.flatMap(row => {

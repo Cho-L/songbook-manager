@@ -263,7 +263,7 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
           <div className="flex flex-wrap gap-2">
             <button className={smallBtn} style={box} aria-expanded={panel === "stats"} aria-controls="request-stats"
               onClick={() => setPanel(panel === "stats" ? null : "stats")}>
-              <ChartNoAxesColumn size={16}/> 신청곡 통계
+              <ChartNoAxesColumn size={16}/> 공연·신청곡 통계
             </button>
             <button className={smallBtn} style={box} aria-expanded={panel === "settings"} aria-controls="request-settings"
               onClick={() => setPanel(panel === "settings" ? null : "settings")}>
@@ -279,7 +279,7 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
           </div>
         </header>
 
-        {panel === "stats" && ownerId && <RequestInsights key={ownerId} repo={repo} bookId={ownerId} labels={sources} />}
+        {panel === "stats" && ownerId && <RequestInsights songs={songs} key={ownerId} repo={repo} bookId={ownerId} labels={sources} />}
         <section className="desk-stage mb-4 overflow-hidden rounded-2xl border" aria-label="방송 현황" data-testid="broadcast-summary">
           <div className="grid grid-cols-1 sm:grid-cols-2">
             <div className="flex min-w-0 items-center gap-5 p-5 sm:p-6" data-testid="sum-current">

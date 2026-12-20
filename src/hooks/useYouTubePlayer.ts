@@ -1,3 +1,4 @@
+import { playbackCoverage } from "../utils/directPerformances";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 // YouTube IFrame Player API의 최소 타입만 선언 (공식 @types 패키지를 새로 추가하지 않기 위함)
@@ -120,7 +121,7 @@ export function useYouTubePlayer(
   containerId: string,
   videoId: string | undefined,
   enabled: boolean,
-  onEnded?: () => void
+  onEnded?: (covered: boolean) => void
 ): YouTubePlayerState {
   const playerRef = useRef<YTPlayer | null>(null);
   const [readyFor, setReadyFor] = useState("");
@@ -139,6 +140,7 @@ export function useYouTubePlayer(
     if (!enabled || !videoId) return;
     let cancelled = false;
     let failed = false;
+    const coverage = playbackCoverage();
     setReadyFor("");
     setFailedPlayer(null);
     // 곡(영상)이 바뀌면 이전 곡의 재생 시간을 버린다 — 안 그러면 새 곡 가사가 이전 곡 시간 기준으로 계산된다.
@@ -222,6 +224,7 @@ export function useYouTubePlayer(
               if (last) {
                 const rate = playerRef.current?.getPlaybackRate?.() ?? 1;
                 const expected = last.playing ? last.t + ((nowWall - last.wall) / 1000) * rate : last.t;
+                if (last.playing) coverage.add(last.t, t, (nowWall - last.wall) / 1000 * rate);
                 const limit = last.playing ? SEEK_JUMP_SEC : SEEK_JUMP_IDLE_SEC;
                 if (Math.abs(t - expected) > limit) setSeekCount((c) => c + 1);
               }
@@ -230,7 +233,7 @@ export function useYouTubePlayer(
             };
             read(); // 상태가 바뀐 순간(재생 시작·일시정지·탐색 직후)에도 한 번 반영
             if (e.data === YT_STATE_ENDED) {
-              onEndedRef.current?.();
+              onEndedRef.current?.(coverage.finish(d ?? 0));
             }
             intervalRef.current = window.setInterval(read, playing ? POLL_PLAYING_MS : POLL_IDLE_MS);
           },

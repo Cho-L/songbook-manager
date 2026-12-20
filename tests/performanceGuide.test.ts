@@ -72,3 +72,12 @@ test("queue history ranks prepared approved tracks, respects owner and recent re
   assert.equal(guide([...pending, {...old,doneAt:at(2)}],"popular").pick?.id,"a");
   assert.equal(guide([...pending, row("b",3,"pending")],"popular").pick?.id,"a");
 });
+
+test("direct completions influence queue picks and setlist only in the matching book", () => {
+  const rows = [row("a",1),row("b",2)];
+  const recent = [{ songId:"a",time: now - 5000 },{songId:"foreign",time:now}];
+  const result = performanceGuide(rows,"own",now,"queue",getPrep,recent);
+  assert.equal(result.pick?.id,"b");
+  assert.deepEqual(result.setlist,["1. a · singer"]);
+  assert.equal(rows.length,2);
+});

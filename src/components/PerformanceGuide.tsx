@@ -1,3 +1,4 @@
+import { useDirectPlays } from "../hooks/useDirectPlays";
 import { useState } from "react";
 import { ArrowDown, Copy, ListMusic } from "lucide-react";
 import { performanceGuide, type Tempo } from "../utils/performanceGuide";
@@ -12,9 +13,10 @@ export function PerformanceGuide({ rows, bookId, now, getPrep }: {
   getPrep: Parameters<typeof performanceGuide>[4];
 }) {
   const [tempo, setTempo] = useState<Tempo>("queue");
-  const { pick, setlist, waiting } = performanceGuide(rows, bookId, now, tempo, getPrep);
+  const direct = useDirectPlays(bookId);
+  const { pick, setlist, waiting } = performanceGuide(rows, bookId, now, tempo, getPrep, direct);
   if (!waiting && !setlist.length) return null;
-  const scope = "최근 6시간 · 완료 처리 기준" + (rows.length >= 500 ? " · 불러온 500건 한정" : "");
+  const scope = "최근 6시간 · 신청 완료와 이 브라우저의 직접 공연" + (rows.length >= 500 ? " · 불러온 500건 한정" : "");
   async function copy() {
     try {
       await navigator.clipboard.writeText(["신청곡 세트리스트", scope, ...setlist].join("\n"));
@@ -38,7 +40,7 @@ export function PerformanceGuide({ rows, bookId, now, getPrep }: {
           <h3 className="mt-2 break-words text-xl font-bold" data-testid="guide-pick">{pick.title}</h3>
           <p className="break-words text-sm text-[var(--book-chrome-muted)]">{pick.artist}</p>
           {(tempo === "popular" || tempo === "familiar") && <p className="mt-2 text-sm">
-            최근 30일 신청 기준 · {tempo === "popular" ? "승인된 시청자 신청" : "신청곡 완료"} {pick.score}건
+            최근 30일 기준 · {tempo === "popular" ? "승인된 시청자 신청" : "공연 완료"} {pick.score}건
             {!pick.score && " · 기록이 없어 대기 순서로 골랐어요."}
           </p>}
           {pick.hinted && <p className="mt-2 text-sm">BPM이 없어 장르와 태그를 참고했어요.</p>}
