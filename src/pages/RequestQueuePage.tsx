@@ -7,7 +7,7 @@ import { SoopRequests } from "../components/SoopRequests";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import "./RequestQueuePage.css";
-import { LayoutList, List, Type, ChartNoAxesColumn, AudioLines, ListMusic, Settings2, Monitor, Inbox, ArrowDown, ArrowUp, Check, ChevronLeft, Copy, Play, RefreshCw, SkipForward, X } from "lucide-react";
+import { Disc3, LayoutList, List, Type, ChartNoAxesColumn, AudioLines, ListMusic, Settings2, Monitor, Inbox, ArrowDown, ArrowUp, Check, ChevronLeft, Copy, Play, RefreshCw, SkipForward, X } from "lucide-react";
 import { confirmAsync, notify } from "../components/ui/feedback";
 import { useBookDesign } from "../hooks/useBookDesign";
 import { getBookAppearance } from "../utils/bookAppearance";
@@ -282,6 +282,7 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
             </span>
           </div>
           <div className="flex flex-wrap gap-2">
+            <Link className={smallBtn} style={box} to={`/books/${ownerId}/request-wheel`} target="_blank" rel="noopener noreferrer" aria-label="신청곡 룰렛 새 탭에서 열기"><Disc3 size={16}/> 신청곡 룰렛 ↗</Link>
             <button className={smallBtn} style={box} aria-expanded={panel === "stats"} aria-controls="request-stats"
               onClick={() => setPanel(panel === "stats" ? null : "stats")}>
               <ChartNoAxesColumn size={16}/> 공연·신청곡 통계

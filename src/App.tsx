@@ -1,3 +1,4 @@
+import { RequestWheelPage } from "./pages/RequestWheelPage";
 import { SoopPrivacyPage } from "./pages/SoopPrivacyPage";
 import { Route, Routes, useParams } from "react-router-dom";
 import { useSongs } from "./hooks/useSongs";
@@ -151,6 +152,7 @@ function AppShell() {
 function App() {
   return (
     <Routes>
+      <Route path="/books/:ownerId/request-wheel" element={<RequireOwner ownerOnly><RequestWheelPage/></RequireOwner>}/>
       <Route path="/overlay" element={<OverlayPage />} />
       <Route path="/overlay/queue" element={<QueueOverlayPage />} />
       <Route path="/overlay/song" element={<OverlayPage kind="song" />} />
