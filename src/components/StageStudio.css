@@ -1,0 +1,44 @@
+.design-studio .stage-launch {
+  background:linear-gradient(90deg,#201830fa,#231538a6),url(/stage/tokyo.svg) center 52%/cover;
+  width:100%; padding:1.1rem; margin-top:1rem; color:white; border:1px solid #cda2ef80;
+}
+.stage-lab {
+  width:min(62rem,96vw); max-height:94dvh; margin:auto; padding:clamp(.8rem,2vw,1.6rem);
+  background:#14141f; color:#faf8ff; border:1px solid #ffffff30; border-radius:1.35rem;
+  overscroll-behavior:contain; font-size:.9rem;
+}
+.stage-lab::backdrop { background:#050410cf; }
+.stage-lab :is(header,footer,.stage-tools) { display:flex; align-items:center; gap:.55rem; flex-wrap:wrap; }
+.stage-lab header { justify-content:space-between; }
+.stage-lab h2 { font-size:1.22rem; font-weight:750; }
+.stage-lab button { background:#292939; border-radius:.7rem; padding:.64rem .84rem; border:1px solid transparent; font-weight:600; }
+.stage-lab button:hover { border-color:#c7b5ff; }
+.stage-lab button[aria-pressed=true] { background:#473064; border-color:#d6b9ff; }
+.stage-swatches { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:.55rem; margin:1rem 0; }
+.stage-swatches button { padding:.28rem .28rem .5rem; font-size:.84rem; }
+.stage-swatches img { width:100%; height:4rem; object-fit:cover; object-position:68%; border-radius:.45rem; margin-bottom:.4rem; }
+.stage-tools span,.stage-lab p { color:#c0c1d6; font-size:.84rem; line-height:1.6; }
+.stage-tools span { margin-left:auto; }
+.stage-scene {
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.7rem;
+  position:relative; isolation:isolate; border-radius:1rem; overflow:hidden; margin:.75rem 0;
+  background:#0d0d17 68% center/cover; min-height:clamp(18rem,40vh,25rem);
+  text-shadow:0 2px 6px #070816; text-align:center;
+}
+.stage-scene canvas { width:min(100%,max(18rem,40vh),25rem); height:auto; }
+.stage-scene strong { font-size:clamp(1.45rem,3vw,2.4rem); font-weight:800; }
+.stage-track,.stage-verse { width:min(94%,35rem); border-radius:1rem; padding:1rem; }
+.stage-track { display:flex; justify-content:space-between; }
+.stage-verse { font-size:clamp(1.1rem,2vw,1.55rem); margin:.7rem 0; line-height:1.55; }
+.stage-verse b { display:block; }
+.stage-lab footer { margin:1rem 0 .5rem; }
+.stage-lab label { margin-right:auto; }
+.stage-lab input { accent-color:#cd9afa; }
+.stage-lab .stage-apply { background:#e3cbff; color:#231834; }
+@media (max-width:720px) {
+  .stage-swatches { grid-template-columns:repeat(3,minmax(0,1fr)); gap:.35rem; }
+  .stage-swatches img { height:2.5rem; }
+  .stage-lab button { font-size:.8rem; padding:.45rem .3rem; }
+  .stage-lab label { width:100%; }
+  .stage-lab footer button { flex:auto; }
+}

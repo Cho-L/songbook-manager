@@ -1,6 +1,6 @@
 import qrcode from "qrcode-generator";
 import type { PublicCard } from "./bookShare";
-import type { StageBackdrop } from "../types/bookDesign";
+import { STUDIO_THEMES, type StageBackdrop } from "../types/bookDesign";
 import { shorten } from "./requestRecap";
 
 // Keep the four-module quiet zone and integer pixels even after compositing.
@@ -51,7 +51,7 @@ export async function makeCard(data: PublicCard, url: string, request: boolean, 
   const h = canvas.height = tall ? 1350 : 1080;
   const ctx = canvas.getContext("2d")!;
   const sky = tall ? 494 : 366;
-  const accent = { orbit:"#b2cbff", neon:"#ff9fdf", sakura:"#ffc1d7", lagoon:"#87ecdd", vinyl:"#ffd494", banner:"#cbc2ff" }[theme];
+  const accent = STUDIO_THEMES.find(t => t.look.backdrop === theme)?.look.accentColor ?? ({ orbit:"#b2cbff", neon:"#ff9fdf", sakura:"#ffc1d7", lagoon:"#87ecdd", vinyl:"#ffd494", banner:"#cbc2ff" } as Record<string, string>)[theme];
   const ink = "#101323";
   const line = (text: string, x: number, y: number, size: number, width: number, color = "white", weight = 700) => {
     ctx.font = weight + " " + size + 'px "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';

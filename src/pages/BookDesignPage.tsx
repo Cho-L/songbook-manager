@@ -1,3 +1,4 @@
+import { StageStudio } from "../components/StageStudio";
 import { BrandEditor, FeaturedSongs } from "../components/BookBrand";
 import { channels, channelUrl, cleanBrand } from "../utils/bookBrand";
 import { Header } from "../components/layout/Header";
@@ -146,6 +147,7 @@ export function BookDesignPage({ songs }: { songs: Song[] }) {
         {saveError && <p role="alert" className="basis-full text-red-300">저장하지 못했어요. 변경 내용은 남아 있어요. {saveError}</p>}
       </div>
       <h1>노래책 꾸미기</h1>
+      <fieldset disabled={saving || uploading}><StageStudio design={design} change={change}/></fieldset>
       <p className="studio-note">저장하면 방문자에게도 적용돼요. 노래 부르기 개인 설정은 그대로 유지돼요.</p>
       <div className="design-grid">
         <fieldset disabled={saving || uploading} className="min-w-0 space-y-4">

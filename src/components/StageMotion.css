@@ -3,12 +3,12 @@
   pointer-events:none; mask-image:linear-gradient(black 62%,transparent); contain:strict;
 }
 .stage-motion i { position:absolute; display:block; width:var(--dot); height:var(--dot); border-radius:50%; animation:stage-glow ease-in-out infinite; }
-.motion-orbit i { background:#fff5d4; box-shadow:0 0 12px #8eeaff; clip-path:polygon(50% 0,60% 39%,100% 50%,60% 61%,50% 100%,40% 61%,0 50%,40% 39%); }
-.motion-sakura i { border-radius:80% 0 80% 35%; background:#df6392; height:calc(var(--dot)*1.6); top:-2rem !important; animation-name:stage-petal; animation-timing-function:linear; }
-.motion-neon i { height:2px; width:calc(var(--dot)*9); background:linear-gradient(90deg,transparent,#fe8bf7); animation-name:stage-beam; }
-.motion-neon i:nth-child(odd) { background:linear-gradient(90deg,transparent,#8ef5ff); }
+.motion-livehouse i, .motion-retro i, .motion-orbit i { background:#fff5d4; box-shadow:0 0 12px #8eeaff; clip-path:polygon(50% 0,60% 39%,100% 50%,60% 61%,50% 100%,40% 61%,0 50%,40% 39%); }
+.motion-bloom i, .motion-sakura i { border-radius:80% 0 80% 35%; background:#df6392; height:calc(var(--dot)*1.6); top:-2rem !important; animation-name:stage-petal; animation-timing-function:linear; }
+.motion-tokyo i, .motion-neon i { height:2px; width:calc(var(--dot)*9); background:linear-gradient(90deg,transparent,#fe8bf7); animation-name:stage-beam; }
+.motion-tokyo i:nth-child(odd), .motion-neon i:nth-child(odd) { background:linear-gradient(90deg,transparent,#8ef5ff); }
 .motion-lagoon i { background:#fff9; border:1px solid #0f988a; animation-name:stage-rise; }
-.motion-vinyl i { background:#ffce77; box-shadow:0 0 1rem #ff9e3a; animation-name:stage-dust; }
+.motion-jazz i, .motion-noir i, .motion-vinyl i { background:#ffce77; box-shadow:0 0 1rem #ff9e3a; animation-name:stage-dust; }
 @keyframes stage-petal {
   0% { transform:translate3d(0,0,0) rotate(0deg); opacity:0; }
   25% { transform:translate3d(2rem,7rem,0) rotate(100deg); opacity:.42; }
