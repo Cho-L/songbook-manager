@@ -67,7 +67,7 @@ export function RequestInsights({ repo, bookId, labels, songs }: Props) {
           </div>
         </div>}
         <p>신청일 기준으로 취소·거절도 포함해요. 지운 기록과 보관 기간이 지난 SOOP 기록은 집계에서 빠질 수 있어요.</p>
-        {stats.total > 0 && recap && <RequestRecap data={recap}/>}
+        {stats.total > 0 && recap && <RequestRecap bookId={bookId} data={recap}/>}
       </>}
   </section>;
 }

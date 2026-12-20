@@ -67,6 +67,6 @@ export function PerformanceReport({songs, bookId, snapshot}: {
         </div>)}
       </div>
     </details>}
-    {card.total > 0 && snapshot !== "error" && !archive.loading && !archive.failed && <RequestRecap data={card}/>}
+    {card.total > 0 && snapshot !== "error" && !archive.loading && !archive.failed && <RequestRecap bookId={bookId} data={card}/>}
   </section></>;
 }

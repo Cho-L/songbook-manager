@@ -1,7 +1,10 @@
+import { brandKit } from "../src/utils/brandKit.ts";
+import { DEFAULT_BOOK_DESIGN, STAGE_THEMES } from "../src/types/bookDesign.ts";
+import { hasLowTextContrast } from "../src/utils/color.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { defaultStudioConfig } from "../src/utils/overlayStudio.ts";
-import { keepBroadcastOptions, looks, parseSet, setKey, storedSet, styleSet } from "../src/utils/obsSets.ts";
+import { brandSet, keepBroadcastOptions, looks, parseSet, setKey, storedSet, styleSet } from "../src/utils/obsSets.ts";
 import { encodeTracks, presetTracks } from "../src/utils/lyricTracks.ts";
 
 function baseline() {
@@ -49,4 +52,41 @@ test("저장 형식은 노래책마다 분리되고 누락된 종류와 임의 �
   const result = parseSet(input)!;
   assert.equal(result.queue.box.w, 3840);
   assert.ok(!JSON.stringify(storedSet(result)).includes("fake-key"));
+});
+
+test("노래책 디자인은 프리뷰에서만 변경하고 방송 옵션을 보존한다", () => {
+  const base = baseline();
+  base.lyrics.overlay.lyricsTracks = encodeTracks(presetTracks("triple"));
+  base.lyrics.overlay.animation = false;
+  base.queue.queue.req = false;
+  base.song.overlay.showRequester = false;
+  base.song.box.w = 1300;
+  const before = JSON.stringify(base);
+  for (const { look } of STAGE_THEMES) {
+    const kit = brandKit({...DEFAULT_BOOK_DESIGN,...look});
+    const next = keepBroadcastOptions(brandSet(base,kit),base);
+    assert.equal(next.queue.queue.req,false);
+    assert.equal(next.song.overlay.showRequester,false);
+    assert.equal(next.song.box.w,1300);
+    assert.equal(next.lyrics.overlay.lyricsTracks,base.lyrics.overlay.lyricsTracks);
+    assert.equal(next.lyrics.overlay.animation,false);
+    assert.equal(next.lyrics.overlay.fontFamily,kit.font);
+    assert.equal(next.song.overlay.accent,kit.accent.slice(1));
+    assert.equal(next.queue.queue.ac,kit.accent);
+    assert.equal(next.song.overlay.opacity,100);
+    assert.equal(hasLowTextContrast(kit.cardAccent,"#101320"),false);
+    assert.equal(hasLowTextContrast(kit.text,kit.bg),false);
+    assert.equal(hasLowTextContrast(kit.accent,kit.bg),false);
+  }
+  assert.equal(JSON.stringify(base),before);
+});
+
+test("잘못된 로고와 낮은 대비를 걸러내고 카드 제목을 제한한다", () => {
+  const kit = brandKit({...DEFAULT_BOOK_DESIGN,backgroundColor:"#ffffff",textColor:"#eeeeee",
+    title:"별".repeat(40),accentColor:"#ffffff",brand:{picks:[],links:{},avatar:"https://example.org/test"}});
+  assert.equal(kit.text,"#000000");
+  assert.equal(kit.accent,"#000000");
+  assert.equal(kit.title.length,30);
+  assert.equal(kit.theme,undefined);
+  assert.equal(kit.avatar,undefined);
 });
