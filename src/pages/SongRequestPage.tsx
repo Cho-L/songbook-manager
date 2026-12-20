@@ -1,7 +1,8 @@
+import { ViewerQueue } from "../components/ViewerQueue";
 import { songQueueStatus } from "../utils/bookQueue";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { AudioLines, Check, ChevronLeft, Clock3, ListMusic, RefreshCw, Send, X } from "lucide-react";
+import { Check, ChevronLeft, Send, X } from "lucide-react";
 import type { Song } from "../types/song";
 import { useBookDesign } from "../hooks/useBookDesign";
 import { getBookAppearance } from "../utils/bookAppearance";
@@ -43,7 +44,7 @@ export function SongRequestPage({ songs, loading, error }: Props) {
     ? bookSongs.find((song) => song.id === requestedSongId)
     : undefined;
   const showSearch = !selectedSong && (requestedSongId === null || !loading);
-  const { design } = useBookDesign(ownerId);
+  const { design } = useBookDesign(ownerId, true);
   const client = useMemo(() => getPublicRequestClient(), []);
   const [name, setName] = useState(() => {
     try {
@@ -147,8 +148,6 @@ export function SongRequestPage({ songs, loading, error }: Props) {
   const closed = queue !== null && !queue.accepting;
   const available = availableOnly ? matched.filter((s) => !statusOf(s) && !sentIds.has(s.id)) : matched;
   const results = selectedSong ? [selectedSong] : available.slice(0, shown);
-  const current = queue?.queue.find((q) => q.status === "playing");
-  const waiting = queue?.queue.filter((q) => q.status === "approved") ?? [];
   const bookTitle = design.title || (ownerName ? ownerName + "의 노래책" : "노래책");
   const backSearch = query.trim() ? "?" + new URLSearchParams({ q: query }) : "";
 
@@ -315,40 +314,7 @@ export function SongRequestPage({ songs, loading, error }: Props) {
             )}
           </section>
 
-          <aside className="viewer-side viewer-panel" aria-labelledby="queue-h">
-            <div className="viewer-now">
-              <div className="mb-4 flex items-center justify-between gap-3">
-                <h2 className="flex items-center gap-2 text-sm font-semibold"><AudioLines size={17} />현재 곡</h2>
-                <button onClick={() => void loadQueue()} className="p-1.5" aria-label="대기열 새로고침"><RefreshCw size={15} /></button>
-              </div>
-              <div className="flex min-w-0 items-center gap-4">
-                <div className="viewer-record" aria-hidden />
-                <div className="min-w-0">
-                  <p className="break-words text-xl font-bold">{current?.title ?? (queue ? "재생 중인 곡이 없어요" : queueError ? "조회 실패" : "확인 중…")}</p>
-                  {current && <p className="viewer-muted mt-1 break-words text-sm">{current.artist}</p>}
-                </div>
-              </div>
-            </div>
-            {queueError && <p role="alert" className="px-5 pt-4 text-sm">대기열 갱신에 실패했어요. {queue && "마지막 목록을 표시합니다."} 새로고침해 주세요.</p>}
-            <div className="flex flex-wrap items-center justify-between gap-2 px-5 pb-3 pt-5">
-              <h2 id="queue-h" className="flex items-center gap-2 font-semibold"><ListMusic size={18} />재생 대기 {waiting.length}곡</h2>
-              {queue && <span className="viewer-muted inline-flex items-center gap-1 text-xs"><Clock3 size={13} />확인 대기 {queue.pendingCount}곡</span>}
-            </div>
-            {queue && !waiting.length && !queueError && (
-              <p className="viewer-muted px-5 pb-5 text-sm" data-testid="queue-empty">다음 곡이 아직 없어요.</p>
-            )}
-            <ol data-testid="public-queue" className="viewer-waiting">
-              {waiting.map((q, index) => (
-                <li key={q.songId ?? index}>
-                  <span className="viewer-number">{String(index + 1).padStart(2, "0")}</span>
-                  <div className="min-w-0">
-                    <strong className="block break-words text-sm">{q.title}</strong>
-                    <span className="viewer-muted block break-words text-xs">{q.artist}</span>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </aside>
+          <ViewerQueue design={design} queue={queue} error={queueError} refresh={() => void loadQueue()}/>
         </div>
       </div>
     </main>

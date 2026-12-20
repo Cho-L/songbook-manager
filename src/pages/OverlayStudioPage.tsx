@@ -1,3 +1,4 @@
+import { QueueQuickControls } from "../components/overlay/QueueQuickControls";
 import { ShowSets } from "../components/overlay/ShowSets";
 import "./OverlayStudioPage.css";
 import { CaptionQuickControls } from "../components/overlay/CaptionQuickControls";
@@ -367,7 +368,10 @@ export function OverlayStudioPage() {
 
           <fieldset className="obs-fields" disabled={loadState === "loading" || saving}>
           {kind === "queue" ? (
-            <QueueControls s={draft.queue} onChange={patchQueue} field={field} />
+            <>
+              <QueueQuickControls settings={draft.queue} box={draft.box} change={patchQueue} />
+              <QueueControls s={draft.queue} onChange={patchQueue} field={field} />
+            </>
           ) : (
             <OverlayControls kind={kind} s={ov} onChange={patchOverlay} onPreset={(p) => setDraft((d) => (d.kind === "queue" ? d : { ...d, overlay: constrainOverlay(d.kind, { ...d.overlay, ...presetDefaults(p), preset: p }) }))} field={field} />
           )}

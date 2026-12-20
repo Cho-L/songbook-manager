@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
+import { useBookDesign } from "../hooks/useBookDesign";
+import { brandKit } from "../utils/brandKit";
 import { Download, ImagePlus } from "lucide-react";
 import { STAGE_THEMES, type StageBackdrop } from "../types/bookDesign";
 import { drawRecap, type RecapData } from "../utils/requestRecap";
 import "./RequestRecap.css";
 
-export function RequestRecap({data}: {data: RecapData}) {
+export function RequestRecap({data,bookId}: {data: RecapData; bookId: string}) {
   const label = (data.days === 1 ? "오늘" : "최근 " + data.days + "일") + (data.kind ? " 공연 결산" : " 신청곡 결산");
   const [open, setOpen] = useState(false);
   const [theme, setTheme] = useState<StageBackdrop>("orbit");
@@ -12,7 +14,35 @@ export function RequestRecap({data}: {data: RecapData}) {
   const [channel, setChannel] = useState("");
   const [logo, setLogo] = useState<File | null>(null);
   const [error, setError] = useState("");
-  const input = useMemo(() => ({data,theme,vertical,channel,logo}), [data,theme,vertical,channel,logo]);
+  const {design, loading, error: designError} = useBookDesign(open ? bookId : undefined, true);
+  const [accent, setAccent] = useState<string>();
+  const [before, setBefore] = useState<{theme: StageBackdrop; channel: string; logo: File | null}>();
+  function toggleBrand() {
+    if (before) {
+      setTheme(before.theme);
+      setChannel(before.channel);
+      setLogo(before.logo);
+      setAccent(undefined);
+      setBefore(undefined);
+      setError("");
+      return;
+    }
+    const kit = brandKit(design);
+    let avatar: File | null = null;
+    if (kit.avatar) {
+      try {
+        const bytes = Uint8Array.from(atob(kit.avatar.split(",")[1]), c => c.charCodeAt(0));
+        avatar = new File([bytes], "profile.jpg", {type:"image/jpeg"});
+      } catch { /* Ignore malformed saved photos and retain the local logo. */ }
+    }
+    setBefore({theme,channel,logo});
+    setAccent(kit.cardAccent);
+    if (kit.theme) setTheme(kit.theme);
+    if (kit.title) setChannel(kit.title);
+    if (avatar) setLogo(avatar);
+    setError("");
+  }
+  const input = useMemo(() => ({data,theme,vertical,channel,logo,accent}), [data,theme,vertical,channel,logo,accent]);
   const [result, setResult] = useState<{input: typeof input; url: string}>();
   const ready = result?.input === input ? result : undefined;
 
@@ -22,7 +52,7 @@ export function RequestRecap({data}: {data: RecapData}) {
     const timer = setTimeout(async () => {
       try {
         const canvas = document.createElement("canvas");
-        await drawRecap(canvas,input.data,input.theme,input.vertical,input.channel,input.logo);
+        await drawRecap(canvas,input.data,input.theme,input.vertical,input.channel,input.logo,input.accent);
         if (active) setResult({input, url: canvas.toDataURL("image/png")});
       } catch {
         if (active) setResult({input,url:""});
@@ -39,9 +69,16 @@ export function RequestRecap({data}: {data: RecapData}) {
       <div>
         <h3>{label}</h3>
         <p>표시할 이름과 로고는 선택 사항이에요. 이미지는 이 기기에서 만들고 직접 저장할 수 있어요.</p>
+        <div className="recap-ratio">
+          <button disabled={!before && (loading || !!designError)} aria-pressed={!!before} onClick={toggleBrand}>
+            {before ? "가져오기 전으로 되돌리기" : "내 노래책 디자인 가져오기"}
+          </button>
+        </div>
+        <p>{designError ? "노래책 디자인을 읽지 못했어요. 아래에서 직접 꾸밀 수 있어요." :
+          "저장된 제목·프로필 사진·무대 테마와 강조색을 가져와요. 없는 항목은 현재 설정을 유지해요."}</p>
         <div className="recap-themes" role="group" aria-label="카드 배경">
           {STAGE_THEMES.map(({look,label}) => <button key={look.backdrop} aria-pressed={theme === look.backdrop}
-            onClick={() => setTheme(look.backdrop)}><img alt="" src={`/stage/${look.backdrop}.svg`}/>{label}</button>)}
+            onClick={() => { setTheme(look.backdrop); setAccent(undefined); }}><img alt="" src={`/stage/${look.backdrop}.svg`}/>{label}</button>)}
         </div>
         <div className="recap-ratio" role="group" aria-label="이미지 비율">
           <button aria-pressed={!vertical} onClick={()=>setVertical(false)}>정사각형 1:1</button>

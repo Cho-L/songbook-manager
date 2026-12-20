@@ -88,3 +88,25 @@ export function writeSets(book: string, list: NamedSet[]) {
   });
   localStorage.setItem(setKey(book), JSON.stringify(items));
 }
+
+// Copy only visual fields. Keep the user's lyric tracks, source size and motion.
+export function brandSet(base: ShowSet, kit: import("./brandKit").BrandKit): ShowSet {
+  const overlay = (kind: "song" | "lyrics") => {
+    const current = base[kind];
+    return sanitizeStudioConfig(kind, {
+      box: { ...current.box, borderColor: kit.accent },
+      overlay: {
+        ...current.overlay, useBookAccent: false, accent: kit.accent.slice(1),
+        bgColor: kit.bg.slice(1), textColor: kit.text.slice(1), subColor: kit.text.slice(1),
+        background: "translucent", opacity: 100, fontFamily: kit.font ?? current.overlay.fontFamily,
+      },
+    });
+  };
+  return {
+    song: overlay("song"), lyrics: overlay("lyrics"),
+    queue: sanitizeStudioConfig("queue", {
+      box: { ...base.queue.box, borderColor: kit.accent },
+      queue: { ...base.queue.queue, ac: kit.accent, bgc: kit.bg, tc: kit.text, bg: 100 },
+    }),
+  };
+}

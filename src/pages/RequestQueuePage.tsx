@@ -7,7 +7,7 @@ import { SoopRequests } from "../components/SoopRequests";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import "./RequestQueuePage.css";
-import { ChartNoAxesColumn, AudioLines, ListMusic, Settings2, Monitor, Inbox, ArrowDown, ArrowUp, Check, ChevronLeft, Copy, Play, RefreshCw, SkipForward, X } from "lucide-react";
+import { LayoutList, List, Type, ChartNoAxesColumn, AudioLines, ListMusic, Settings2, Monitor, Inbox, ArrowDown, ArrowUp, Check, ChevronLeft, Copy, Play, RefreshCw, SkipForward, X } from "lucide-react";
 import { confirmAsync, notify } from "../components/ui/feedback";
 import { useBookDesign } from "../hooks/useBookDesign";
 import { getBookAppearance } from "../utils/bookAppearance";
@@ -29,6 +29,20 @@ function cachedPrep(song: Song) {
   const prep = checkSong(song);
   prepCache.set(song, prep);
   return prep;
+}
+
+const deskViews = [
+  { id: "cards", label: "카드형", Icon: LayoutList },
+  { id: "compact", label: "간결하게", Icon: List },
+  { id: "large", label: "큰 글씨", Icon: Type },
+] as const;
+type DeskView = typeof deskViews[number]["id"];
+
+function readDeskView(key: string): DeskView {
+  try {
+    const value = localStorage.getItem(key);
+    return deskViews.find(view => view.id === value)?.id ?? "cards";
+  } catch { return "cards"; }
 }
 
 const POLL_MS = 5000;
@@ -57,6 +71,13 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
   }, [loading, reloadSongs]);
   const { ownerId } = useParams();
   const navigate = useNavigate();
+  const deskViewKey = "songbook:queue-view:v1:" + ownerId;
+  const [deskView, setDeskView] = useState(() => readDeskView(deskViewKey));
+  function selectView(view: DeskView) {
+    setDeskView(view);
+    try { localStorage.setItem(deskViewKey, view); }
+    catch { notify("브라우저에 저장할 수 없어 지금 화면에만 적용했어요.", "error"); }
+  }
   const { design } = useBookDesign(ownerId);
   const repo = useMemo(() => getAdminRequestRepository(), []);
   const [panel, setPanel] = useState<"settings" | "obs" | "stats" | null>(null);
@@ -240,7 +261,7 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
   };
 
   return (
-    <main className="book-focus broadcast-desk min-h-screen px-4 pb-16 pt-6 sm:px-7" style={bookStyle} data-testid="request-queue-page">
+    <main className="book-focus broadcast-desk min-h-screen px-4 pb-16 pt-6 sm:px-7" style={bookStyle} data-testid="request-queue-page" data-desk-view={deskView}>
       <div className="mx-auto max-w-6xl">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 text-xs" style={muted}>
           <Link to={`/books/${ownerId}`}  className="inline-flex items-center gap-1">
@@ -392,6 +413,19 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
           </div>
         </section>
 
+        <div className="desk-view-bar">
+          <div>
+            <h2>관리 목록 보기</h2>
+            <p style={muted}>이 브라우저의 내 관리 화면에만 적용돼요.</p>
+          </div>
+          <div className="desk-view-switch" role="group" aria-label="관리 목록 보기">
+            {deskViews.map(({ id, label, Icon }) => (
+              <button key={id} type="button" aria-pressed={deskView === id} onClick={() => selectView(id)}>
+                <Icon size={15} aria-hidden="true"/>{label}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="desk-columns mb-5 grid items-start gap-5">
           <div className="grid min-w-0 gap-4">
             {ownerId && okAt && !error && !loading && !songError && (
@@ -455,7 +489,7 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
               {queue.map((r) => {
                 const i = approvedIds.indexOf(r.id);
                 return (
-                  <Row key={r.id} r={r} prep={preparation(r)}>
+                  <Row key={r.id} r={r} prep={preparation(r)} rank={i >= 0 ? i + 1 : undefined}>
                     {r.status === "playing" ? (
                       <>
                         <span className="text-[12px] font-semibold" style={{ color: "var(--book-chrome-text)" }}>▶ 재생 중</span>
@@ -515,11 +549,17 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
   );
 }
 
-function Row({ r, children, prep }: { r: SongRequest; prep?: React.ReactNode; children: React.ReactNode }) {
+function Row({ r, children, prep, rank }: { r: SongRequest; rank?: number; prep?: React.ReactNode; children: React.ReactNode }) {
   return (
     <li id={"queue-item-" + r.id} tabIndex={-1} className="desk-row" data-testid="request-row" data-status={r.status}>
-      <div className="min-w-0 flex-1 basis-36">
-        <div className="truncate text-[15px] font-semibold" title={r.title}>{r.title}</div>
+      <div className="desk-meta min-w-0 flex-1 basis-36">
+        <div className="flex min-w-0 items-center gap-2">
+          {rank !== undefined && <span className="desk-rank" data-next={rank === 1}>
+            <span className="sr-only">대기 순번 </span>{String(rank).padStart(2,"0")}
+          </span>}
+          {r.status === "playing" && <AudioLines aria-hidden="true" className="shrink-0" size={18}/>}
+          <div className="desk-title truncate text-[15px] font-semibold" title={r.title}>{r.title}</div>
+        </div>
         <div className="mt-1 truncate text-xs text-[var(--book-chrome-muted)]" title={r.artist + " · " + r.requesterName}>
           {r.artist} · {sources[r.source]} · {r.requesterName}
         </div>

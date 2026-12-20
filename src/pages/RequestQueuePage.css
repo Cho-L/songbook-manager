@@ -103,3 +103,43 @@
   outline: 2px solid var(--book-chrome-text);
   outline-offset: 2px;
 }
+
+.desk-view-bar {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
+  gap:.7rem; margin-bottom:1rem; padding-bottom:1rem; border-bottom:1px solid var(--desk-line);
+}
+.desk-view-bar h2 { font-size:.94rem; font-weight:700; }
+.desk-view-bar p { font-size:.78rem; margin-top:.18rem; }
+.desk-view-switch {
+  display:flex; gap:.2rem; padding:.24rem; background:var(--desk-panel);
+  border:1px solid var(--desk-line); border-radius:.95rem;
+}
+.desk-view-switch button {
+  display:inline-flex; align-items:center; justify-content:center; gap:.32rem; min-height:2.35rem;
+  font-size:.8rem; padding:.35rem clamp(.45rem,1.4vw,1rem); border-radius:.7rem; font-weight:600;
+}
+.desk-view-switch button[aria-pressed=true], .desk-rank[data-next=true] {
+  background:var(--book-accent); color:var(--book-accent-foreground);
+}
+.desk-rank {
+  flex:none; font-variant-numeric:tabular-nums; border-radius:.4rem;
+  padding:.14rem .4rem; font-size:.78rem; font-weight:700; background:var(--desk-panel);
+}
+.desk-row[data-status="playing"] {
+  background:linear-gradient(110deg,color-mix(in srgb,var(--book-accent) 10%,transparent),transparent), var(--desk-panel);
+}
+.broadcast-desk[data-desk-view="compact"] :is(ul,ol):has(> .desk-row) { gap:0; }
+.broadcast-desk[data-desk-view="compact"] .desk-row {
+  gap:.35rem .6rem; border-radius:0; padding:.55rem .45rem; border-width:0 0 1px;
+}
+.broadcast-desk[data-desk-view="compact"] .desk-row:not([data-status="playing"]) { background:transparent; }
+.broadcast-desk[data-desk-view="compact"] .desk-meta > div { margin-top:0; }
+.broadcast-desk[data-desk-view="large"] .desk-title {
+  font-size:1.2rem; white-space:normal; overflow-wrap:anywhere; line-height:1.4;
+}
+.broadcast-desk[data-desk-view="large"] .desk-meta { flex-basis:100%; }
+.broadcast-desk[data-desk-view="large"] .desk-meta > div { white-space:normal; overflow-wrap:anywhere; font-size:.93rem; }
+.broadcast-desk[data-desk-view="large"] .desk-row :is(button,a) { font-size:.9rem; min-height:2.65rem; }
+@media (max-width:380px) {
+  .desk-view-switch button svg { display:none; }
+}
