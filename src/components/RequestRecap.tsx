@@ -5,6 +5,7 @@ import { drawRecap, type RecapData } from "../utils/requestRecap";
 import "./RequestRecap.css";
 
 export function RequestRecap({data}: {data: RecapData}) {
+  const label = (data.days === 1 ? "오늘" : "최근 " + data.days + "일") + (data.kind ? " 공연 결산" : " 신청곡 결산");
   const [open, setOpen] = useState(false);
   const [theme, setTheme] = useState<StageBackdrop>("orbit");
   const [vertical, setVertical] = useState(false);
@@ -32,11 +33,11 @@ export function RequestRecap({data}: {data: RecapData}) {
 
   return <div className="recap">
     <button className="recap-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
-      <ImagePlus size={16}/> {open ? "결산 카드 닫기" : "결산 카드 만들기"}
+      <ImagePlus size={16}/> {open ? "결산 카드 닫기" : data.kind ? "공연 결산 카드 만들기" : "결산 카드 만들기"}
     </button>
     {open && <div className="recap-editor">
       <div>
-        <h3>최근 {data.days}일 신청곡 결산</h3>
+        <h3>{label}</h3>
         <p>표시할 이름과 로고는 선택 사항이에요. 이미지는 이 기기에서 만들고 직접 저장할 수 있어요.</p>
         <div className="recap-themes" role="group" aria-label="카드 배경">
           {STAGE_THEMES.map(({look,label}) => <button key={look.backdrop} aria-pressed={theme === look.backdrop}
@@ -59,12 +60,12 @@ export function RequestRecap({data}: {data: RecapData}) {
           }}/></span></label>
         {(logo || error) && <button className="underline" onClick={()=>{setLogo(null);setError("");}}>로고 빼기</button>}
         <p>공유 전 곡명과 이름을 확인하세요. 신청자의 닉네임과 채팅은 넣지 않아요.</p>
-        {ready?.url && !error && <a className="recap-save" download={`songbook-${data.days}d-${theme}.png`} href={ready.url}>
+        {ready?.url && !error && <a className="recap-save" download={`songbook-${data.kind ? "stage-" : ""}${data.days}d-${theme}.png`} href={ready.url}>
           <Download size={17}/> PNG 저장 · 1080 × {vertical ? 1350 : 1080}</a>}
       </div>
       <div className="recap-preview">
         {error || ready?.url === "" ? <p role="alert">{error || "카드를 만들 수 없어요. 로고를 빼거나 다른 배경으로 다시 시도해 주세요."}</p> :
-          ready ? <img src={ready.url} alt={`최근 ${data.days}일 신청곡 결산 미리보기`}/> : <p role="status">미리보기 준비 중…</p>}
+          ready ? <img src={ready.url} alt={`${label} 미리보기`}/> : <p role="status">미리보기 준비 중…</p>}
       </div>
     </div>}
   </div>;

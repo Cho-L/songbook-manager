@@ -1,3 +1,5 @@
+import { PerformanceReport } from "./PerformanceReport";
+import type { Song } from "../types/song";
 import { RequestRecap } from "./RequestRecap";
 import { recapData } from "../utils/requestRecap";
 import { useEffect, useMemo, useState } from "react";
@@ -8,12 +10,13 @@ import { requestStats, STATS_LIMIT, type StatRow } from "../utils/requestStats";
 import "./RequestInsights.css";
 
 interface Props {
+  songs: Song[];
   repo: AdminRequestRepository;
   bookId: string;
   labels: Record<RequestSource, string>;
 }
 
-export function RequestInsights({ repo, bookId, labels }: Props) {
+export function RequestInsights({ repo, bookId, labels, songs }: Props) {
   const [days, setDays] = useState<7 | 30>(7);
   const [day, setDay] = useState<number>();
   const [revision, refresh] = useState(0);
@@ -32,6 +35,7 @@ export function RequestInsights({ repo, bookId, labels }: Props) {
   const recap = useMemo(() => ready && stats && recapData(stats,ready.time,ready.rows.length > STATS_LIMIT), [ready,stats]);
   const peak = stats ? Math.max(1, ...stats.daily.map(d => d.count)) : 1;
   return <section id="request-stats" className="insights" aria-label="신청곡 통계">
+    {snapshot && <PerformanceReport songs={songs} bookId={bookId} snapshot={snapshot}/>}
     <div className="insight-bar">
       <h2>신청곡 통계</h2>
       {([7,30] as const).map(n => <button key={n} aria-pressed={n === days} onClick={() => { setDays(n); setDay(undefined); }}>최근 {n}일</button>)}

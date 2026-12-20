@@ -8,6 +8,24 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 19,
+    date: "2026-12-20",
+    title: "여러 기기에서 직접 부른 곡을 모아 보세요",
+    changes: [
+      { title: "계정 저장은 선택 사항", description: "신청곡 대기열에서 ‘공연·신청곡 통계’를 열고 계정 저장을 켜세요. 사용할 기기마다 켜면 새 기록을 함께 볼 수 있어요. 기존 기기 기록은 확인 후 옮겨요." },
+      { title: "직접 선곡 추이", description: "계정 저장을 켜면 최근 90일간 직접 부른 횟수와 곡 수, 공연한 날을 30일씩 비교할 수 있어요." },
+    ],
+  },
+  {
+    version: 18,
+    date: "2026-12-20",
+    title: "직접 부른 곡도 공연 결산에 담아 보세요",
+    changes: [
+      { title: "신청 없이 부른 곡도 기록", description: "내 노래책에서 MR을 70% 이상 재생하고 끝나면 이 브라우저에 기록해요. 곡 제목 위 ‘공연 기록’에서 자동 기록을 끄거나 직접 완료할 수 있어요. 리허설은 제외돼요." },
+      { title: "공연 결산 카드", description: "신청곡 대기열의 ‘공연·신청곡 통계’에서 오늘, 7일, 30일 공연을 확인하고 결산 이미지를 저장하세요. 직접 선곡 기록은 최대 1,000건까지 반영되며 개별 삭제할 수 있어요." },
+    ],
+  },
+  {
     version: 17,
     date: "2026-12-20",
     title: "오늘 뭐 부르지? 내 노래책에서 추천받아요",
