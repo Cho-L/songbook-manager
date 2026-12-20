@@ -9,14 +9,18 @@ export function periodStart(now: number, days: number) {
 
 // Offline retries and simultaneous devices can differ slightly in completion time.
 // Prefer the server timestamp so that deleting a merged entry addresses the correct row.
-export function mergePlays(local: DirectPlay[], cloud: DirectPlay[]) {
+export function localOnly(local: DirectPlay[], cloud: DirectPlay[]) {
   const times = new Map<string, number[]>();
   for (const p of cloud) {
     const list = times.get(p.songId) ?? [];
     list.push(p.time);
     times.set(p.songId,list);
   }
-  return [...cloud,...local.filter(p => !times.get(p.songId)?.some(t => Math.abs(t-p.time)<60000))]
+  return local.filter(p => !times.get(p.songId)?.some(t => Math.abs(t-p.time)<60000));
+}
+
+export function mergePlays(local: DirectPlay[], cloud: DirectPlay[]) {
+  return [...cloud,...localOnly(local,cloud)]
     .sort((a,b) => a.time - b.time);
 }
 
@@ -32,4 +36,11 @@ export function performanceTrend(plays: DirectPlay[], now: number) {
     group.days.add(day);
   }
   return groups.map(g => ({count:g.count, unique:g.songs.size, days:g.days.size}));
+}
+
+// A zero before the first observed completion cannot establish a baseline.
+export function trendDelta(plays: DirectPlay[], now: number, truncated: boolean) {
+  if (truncated || !plays.some(p => p.time < periodStart(now,59))) return null;
+  const groups = performanceTrend(plays, now);
+  return groups[2].count - groups[1].count;
 }

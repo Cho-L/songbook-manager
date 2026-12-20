@@ -25,9 +25,9 @@ export function PerformanceReport({songs, bookId, snapshot}: {
   const list = plays.filter(p => p.time >= start).reverse();
   async function remove(play: DirectPlay) {
     const synced = archive.cloud.includes(play);
-    if (!await confirmAsync({confirmLabel:"삭제",title:"이 공연 기록을 삭제할까요?",message:synced ? "계정에서 이 기록을 삭제해요. 다른 기기에도 반영돼요." : "이 브라우저의 기록 한 건만 지워요. 노래책과 신청 내역은 유지돼요."})) return;
+    if (!await confirmAsync({confirmLabel:"삭제",title:"이 공연 기록을 삭제할까요?",message:synced ? "계정과 이 브라우저에 중복 저장된 같은 기록을 삭제해요. 다른 기기에만 있는 미전송 기록은 남아요." : "이 브라우저의 기록 한 건만 지워요. 노래책과 신청 내역은 유지돼요."})) return;
     try {
-      if (synced) await deleteCloud(bookId,play);
+      if (synced) await deleteCloud(bookId,archive.cloud,play);
       else removePlay(bookId,play);
     }
     catch { notify("기록을 삭제하지 못했어요.", "error"); }
@@ -41,15 +41,16 @@ export function PerformanceReport({songs, bookId, snapshot}: {
     {snapshot === "error" && <p role="alert">신청 기록을 불러오지 못해 직접 공연만 보여줘요.</p>}
     <div className="insight-grid">
       <dl>
-        <div><dt>전체 공연</dt><dd>{card.total}</dd></div>
+        <div><dt>완료 기록</dt><dd>{card.total}</dd></div>
         <div><dt>직접 선곡</dt><dd>{card.done}</dd></div>
         <div><dt>신청 완료</dt><dd>{snapshot === "error" ? "–" : requested}</dd></div>
-        <div><dt>부른 곡</dt><dd>{card.unique}</dd></div>
+        <div><dt>곡 수</dt><dd>{card.unique}</dd></div>
       </dl>
       {card.total > 0 ? <ol aria-label="많이 부른 곡">{card.top.map((s,i) =>
         <li key={i}><b>{i+1}</b><div>{s.title}<small>{s.artist}</small></div><strong>{s.count}회</strong></li>)}</ol> :
         <p>노래 부르기나 공연 모드에서 곡을 완료하면 여기에 표시돼요.</p>}
     </div>
+    <p>자동 기록은 MR을 70% 이상 재생한 뒤 영상이 끝난 경우예요. 실제로 노래했는지는 확인하지 않아요.</p>
     <PerformanceArchive bookId={bookId} archive={archive} titles={titles} now={now}/>
     {list.length > 0 && <details className="mt-3 text-sm">
       <summary className="cursor-pointer">직접 선곡 기록 관리 · {list.length}건</summary>

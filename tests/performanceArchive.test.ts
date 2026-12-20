@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dayMs, mergePlays, performanceTrend, periodStart } from "../src/utils/performanceArchive";
+import { dayMs, mergePlays, performanceTrend, periodStart, localOnly, trendDelta } from "../src/utils/performanceArchive";
 
 test("server copy wins for a duplicate, without hiding a different song or an encore", () => {
   const cloud = [{songId:"a", time:120000}];
@@ -22,4 +22,26 @@ test("Korean midnight boundaries: nonoverlapping 30-day windows, distinct songs 
   assert.deepEqual(performanceTrend(rows,now),[
     { count:2,unique:1,days:2 },{ count:2,unique:1,days:2 },{ count:3,unique:2,days:2 },
   ]);
+});
+
+test("deleting one or all cloud records never revives a hidden retry or drops a local encore", () => {
+  const first = {songId:"a",time:100000};
+  const second = {songId:"b",time:150000};
+  const encore = {songId:"a",time:160000};
+  const local = [{...first,time:100010},{...second,time:150010},encore];
+  assert.deepEqual(mergePlays(localOnly(local,[first]),[second]),[second,encore]);
+  assert.deepEqual(localOnly(local,[first,second]),[encore]);
+  assert.equal(local.length,3);
+});
+
+test("growth is hidden until the baseline reaches 60 calendar days and the query is not capped", () => {
+  const now = Date.parse("2026-12-21T12:00:00Z");
+  const play = (time:number) => ({songId:"a",time});
+  const today = [play(now),play(now-70000)];
+  assert.equal(trendDelta([],now,false),null);
+  assert.equal(trendDelta(today,now,false),null);
+  assert.equal(trendDelta([...today,play(periodStart(now,59))],now,false),null);
+  const full = [...today,play(periodStart(now,60))];
+  assert.equal(trendDelta(full,now,false),1);
+  assert.equal(trendDelta(full,now,true),null);
 });

@@ -3,7 +3,7 @@ import type { useArchive } from "../hooks/useDirectPlays";
 import { changeSync, deleteCloud, uploadPlays } from "../services/performanceArchive";
 import { isSupabaseConfigured } from "../services/supabaseClient";
 import { historyChanged } from "../utils/directPerformances";
-import { archiveLimit, performanceTrend } from "../utils/performanceArchive";
+import { archiveLimit, localOnly, performanceTrend, trendDelta } from "../utils/performanceArchive";
 import { confirmAsync, notify } from "./ui/feedback";
 
 export function PerformanceArchive({bookId, archive, titles, now}: {
@@ -12,10 +12,11 @@ export function PerformanceArchive({bookId, archive, titles, now}: {
   const [busy,setBusy] = useState(false);
   if (!isSupabaseConfigured) return null;
   const { enabled, failed, loading, local, cloud, plays } = archive;
-  const eligible = local.filter(play => titles.has(play.songId));
-  const groups = performanceTrend(plays.filter(p=>titles.has(p.songId)),now);
+  const eligible = localOnly(local, cloud).filter(play => titles.has(play.songId));
+  const recorded = plays.filter(p=>titles.has(p.songId));
+  const groups = performanceTrend(recorded,now);
   const max = Math.max(1,...groups.map(g=>g.count));
-  const delta = groups[2].count - groups[1].count;
+  const delta = trendDelta(recorded, now, cloud.length >= archiveLimit);
   async function action(kind:"toggle"|"transfer"|"clear") {
     if (busy) return;
     const question = kind === "transfer" ? {
@@ -24,7 +25,7 @@ export function PerformanceArchive({bookId, archive, titles, now}: {
       confirmLabel:"계정으로 옮기기",
     } : kind === "clear" ? {
       title:"계정의 직접 공연 기록을 모두 지울까요?",
-      message:"90일보다 오래된 기록도 모든 기기에서 삭제돼요. 기기에만 남은 기록과 시청자 신청은 유지돼요. 되돌릴 수 없어요.",
+      message:"90일보다 오래된 기록도 모든 기기에서 삭제돼요. 이 브라우저의 중복 사본도 지워요. 기기에만 남은 기록과 시청자 신청은 유지돼요. 되돌릴 수 없어요.",
       confirmLabel:"계정 기록 전체 삭제",
     } : {
       title:"이 브라우저에서 계정 저장을 켤까요?",
@@ -36,7 +37,7 @@ export function PerformanceArchive({bookId, archive, titles, now}: {
     try {
       if (kind === "toggle") changeSync(bookId,!enabled);
       if (kind === "transfer") await uploadPlays(bookId,eligible);
-      if (kind === "clear") await deleteCloud(bookId);
+      if (kind === "clear") await deleteCloud(bookId,cloud);
     } catch { notify("계정 저장을 처리하지 못했어요. 기기 기록을 유지해요.", "error"); }
     finally { setBusy(false); }
   }
@@ -58,7 +59,9 @@ export function PerformanceArchive({bookId, archive, titles, now}: {
             <strong>{g.count}회</strong><small className="block">{g.days}일 · {g.unique}곡</small>
           </div>)}
         </div>
-        <p>이전 30일 대비 {delta ? Math.abs(delta) + "회 " + (delta > 0 ? "증가" : "감소") : "변화 없음"} · 한국 시간 기준으로 남아 있는 기록만 비교해요.</p>
+        {delta === null ? <p>{cloud.length >= archiveLimit ? "조회 한도에 도달해 기간 비교를 생략했어요." :
+          "기록이 60일간 쌓이면 이전 30일과 비교해 드려요."}</p> :
+          <p>이전 30일 대비 {delta ? Math.abs(delta) + "회 " + (delta > 0 ? "증가" : "감소") : "변화 없음"} · 한국 시간 기준으로 남아 있는 기록만 비교해요.</p>}
         <p>기기와 계정의 직접 선곡만 합산해요. 저장을 끄더라도 계정 기록은 삭제할 때까지 남아요.</p>
         <div className="mt-3 flex flex-wrap gap-4 text-xs">
           {!!eligible.length && <button className="underline" disabled={busy} onClick={()=>void action("transfer")}>기기 기록 {eligible.length}건 계정으로 옮기기</button>}

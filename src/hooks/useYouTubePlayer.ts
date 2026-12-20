@@ -219,7 +219,7 @@ export function useYouTubePlayer(
             const read = () => {
               const t = playerRef.current?.getCurrentTime();
               if (typeof t !== "number") return;
-              const nowWall = Date.now();
+              const nowWall = performance.now();
               const last = lastReadRef.current;
               if (last) {
                 const rate = playerRef.current?.getPlaybackRate?.() ?? 1;

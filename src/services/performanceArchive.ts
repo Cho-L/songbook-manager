@@ -1,6 +1,6 @@
 import { supabase } from "./supabaseClient";
 import { directKey, historyChanged, readPlays, type DirectPlay } from "../utils/directPerformances";
-import { archiveLimit, periodStart } from "../utils/performanceArchive";
+import { archiveLimit, localOnly, periodStart } from "../utils/performanceArchive";
 
 export const pref = (id:string) => "songbook:cloud-performances:v1:" + id;
 export function syncEnabled(id:string) {
@@ -43,11 +43,22 @@ export async function uploadPlays(id:string, plays:DirectPlay[]) {
   window.dispatchEvent(new Event(historyChanged));
 }
 
-export async function deleteCloud(id:string, play?:DirectPlay) {
+export async function deleteCloud(id:string, visible: DirectPlay[], play?:DirectPlay) {
   if (!supabase || !syncEnabled(id)) throw new Error();
+  // Only clean copies present when deletion started. A later recording must survive.
+  const before = readPlays(id);
+  const unique = new Set(localOnly(before,play ? [play] : visible));
+  const copies = new Set(before.filter(p => !unique.has(p)).map(p => p.songId+":"+p.time));
   let query = supabase.from("direct_performances").delete().eq("owner_id",id);
   if (play) query = query.eq("song_id",play.songId).eq("played_ms",play.time);
   const {error} = await query.abortSignal(AbortSignal.timeout(15000));
   if (error) throw new Error();
-  window.dispatchEvent(new Event(historyChanged));
+  try {
+    if (copies.size) {
+      const keep = readPlays(id).filter(p=>!copies.has(p.songId+":"+p.time));
+      localStorage.setItem(directKey(id),JSON.stringify(keep));
+    }
+  } finally {
+    window.dispatchEvent(new Event(historyChanged));
+  }
 }

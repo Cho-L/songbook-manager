@@ -88,13 +88,13 @@ export async function drawRecap(canvas: HTMLCanvasElement, data: RecapData, them
   text(data.period,65,sky-53,35,550,"#eef1ff");
   const band = vertical ? 182 : 152;
   box(60,sky,960,band,32,"#ffffff10");
-  (performance ? ["전체 공연","부른 곡","직접 선곡"] : ["총 신청","신청된 곡","완료"]).forEach((label,i) => {
+  (performance ? ["완료 기록","곡 수","직접 선곡"] : ["총 신청","신청된 곡","완료"]).forEach((label,i) => {
     const x = 100 + i*318;
     text(label,x,sky+band/2-21,29,500,"#c3c8d8");
     text([data.total,data.unique,data.done][i] + (i===1 ? "곡" : performance ? "회" : "건"),x,sky+band/2+51,58,800,color);
   });
   const start = sky+band+(vertical?87:73);
-  text(performance ? "많이 부른 곡" : "많이 신청한 곡",64,start,39,750);
+  text(performance ? "완료 기록이 많은 곡" : "많이 신청한 곡",64,start,39,750);
   const step = vertical ? 139 : 115;
   data.top.forEach(({title,artist,count},i) => {
     const y = start + 35 + i*step;
