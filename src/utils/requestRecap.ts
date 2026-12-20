@@ -28,7 +28,7 @@ export function shorten(text: string, fits: (s: string) => boolean) {
 }
 
 export async function drawRecap(canvas: HTMLCanvasElement, data: RecapData, theme: StageBackdrop,
-  vertical: boolean, channel: string, logo: File | null) {
+  vertical: boolean, channel: string, logo: File | null, cardAccent?: string) {
   const art = new Image();
   art.src = "/stage/" + theme + ".svg";
   const mark = new Image();
@@ -45,7 +45,7 @@ export async function drawRecap(canvas: HTMLCanvasElement, data: RecapData, them
   const w = canvas.width = 1080;
   const h = canvas.height = vertical ? 1350 : 1080;
   const ink = "#101320";
-  const color = STUDIO_THEMES.find(t => t.look.backdrop === theme)?.look.accentColor ?? ({neon:"#ff94dd",sakura:"#ffbdca",orbit:"#b5c8ff",lagoon:"#72efda",vinyl:"#ffc27b"} as Record<string, string>)[theme];
+  const color = cardAccent ?? STUDIO_THEMES.find(t => t.look.backdrop === theme)?.look.accentColor ?? ({neon:"#ff94dd",sakura:"#ffbdca",orbit:"#b5c8ff",lagoon:"#72efda",vinyl:"#ffc27b"} as Record<string, string>)[theme];
   const text = (value: string, x: number, y: number, size: number, weight = 600, fill = "#fff", width = 948, right = false) => {
     ctx.font = weight + " " + size + 'px "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
     ctx.fillStyle = fill;

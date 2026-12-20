@@ -3,7 +3,9 @@ import { ArrowRight, Check, Layers, RotateCcw, X } from "lucide-react";
 import { cleanProfileName, PROFILE_NAME_MAX } from "../../types/overlay";
 import { KIND_LABEL, OVERLAY_KINDS, recommendedSize, type OverlayKind, type StudioConfig } from "../../utils/overlayStudio";
 import { loadShowSet, saveShowSet, type SaveResult } from "../../services/overlayConfigRepository";
-import { keepBroadcastOptions, looks, parseSet, readSets, setKey, storedSet, styleSet, writeSets, type NamedSet, type ShowSet } from "../../utils/obsSets";
+import { useBookDesign } from "../../hooks/useBookDesign";
+import { brandKit } from "../../utils/brandKit";
+import { brandSet, keepBroadcastOptions, looks, parseSet, readSets, setKey, storedSet, styleSet, writeSets, type NamedSet, type ShowSet } from "../../utils/obsSets";
 import "./ShowSets.css";
 
 interface Props {
@@ -33,6 +35,8 @@ function Monitor({ config, children }: { config: StudioConfig; children: ReactNo
 }
 
 function Library({ book, kind, applied, preview, close }: Props & { close: () => void }) {
+  const { design, loading, error } = useBookDesign(book);
+  const kit = !loading && !error ? brandKit(design) : null;
   const dialog = useRef<HTMLDialogElement>(null);
   const [base, setBase] = useState<ShowSet>();
   const [previous, setPrevious] = useState<ShowSet | null>(null);
@@ -61,6 +65,7 @@ function Library({ book, kind, applied, preview, close }: Props & { close: () =>
 
   const choices = base ? [
     { id: "current", name: "현재 설정", configs: base },
+    ...(kit ? [{ id: "book", name: "내 노래책 디자인", configs: brandSet(base,kit) }] : []),
     ...looks.map(look => ({ id: look.image, name: look.name, configs: styleSet(base, look) })),
     ...presets.map(p => ({ ...p, id: "my-" + p.name })),
     ...(previous ? [{ id: "previous", name: "적용 전 설정", configs: previous }] : []),
@@ -131,6 +136,14 @@ function Library({ book, kind, applied, preview, close }: Props & { close: () =>
     </div>
     {next && choice ? <fieldset disabled={busy} className="show-layout">
       <div>
+        <div className="show-looks">
+          <button className="col-span-full" disabled={!kit} aria-pressed={selection === "book"} onClick={() => choose("book")}
+            style={kit ? {backgroundColor:kit.bg,color:kit.text,borderColor:kit.accent} : undefined}>
+            <span>내 노래책 디자인</span>
+            {kit && <span style={{color:kit.accent}}>{selection === "book" ? "✓ 선택됨" : "● 미리보기"}</span>}
+          </button>
+        </div>
+        <p>{error ? "노래책 디자인을 읽지 못했어요." : "노래책 색상과 현재 곡·가사 글꼴을 가져와요. 가독성을 위해 색상을 보정하고 배경을 불투명하게 바꿔요."}</p>
         <h3>추천 디자인</h3>
         <div className="show-looks">
           {looks.map(look => <button key={look.image} aria-pressed={selection === look.image}
