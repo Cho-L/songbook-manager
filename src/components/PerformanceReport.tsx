@@ -1,3 +1,4 @@
+import { WeeklyReport } from "./WeeklyReport";
 import { useMemo, useState } from "react";
 import type { Song } from "../types/song";
 import type { StatRow } from "../utils/requestStats";
@@ -17,10 +18,11 @@ export function PerformanceReport({songs, bookId, snapshot}: {
   const {plays} = archive;
   const [opened] = useState(Date.now);
   const now = Math.max(snapshot === "error" ? opened : snapshot.time, plays.at(-1)?.time ?? 0);
+  const direct = useMemo(() => directRows(plays,songs,bookId), [plays,songs,bookId]);
   const {card, requested, start} = useMemo(() => performanceReport(
-    snapshot === "error" ? [] : snapshot.rows, directRows(plays,songs,bookId),
+    snapshot === "error" ? [] : snapshot.rows, direct,
     now,days
-  ),[snapshot,now,plays,songs,bookId,days]);
+  ),[snapshot,now,direct,days]);
   const titles = new Map(songs.filter(s => s.ownerId === bookId).map(s => [s.id,s.title]));
   const list = plays.filter(p => p.time >= start).reverse();
   async function remove(play: DirectPlay) {
@@ -32,7 +34,9 @@ export function PerformanceReport({songs, bookId, snapshot}: {
     }
     catch { notify("기록을 삭제하지 못했어요.", "error"); }
   }
-  return <section className="mb-6 border-b border-[var(--desk-line)] pb-5" aria-label="내 공연 기록">
+  return <>
+    {snapshot !== "error" && !archive.loading && <WeeklyReport rows={snapshot.rows} direct={direct} now={now} partial={archive.failed}/>}
+    <section className="mb-6 border-b border-[var(--desk-line)] pb-5" aria-label="내 공연 기록">
     <div className="insight-bar">
       <h2>내 공연 기록</h2>
       {([1,7,30] as const).map(n => <button key={n} aria-pressed={days === n} onClick={() => setDays(n)}>{n === 1 ? "오늘" : n + "일"}</button>)}
@@ -64,5 +68,5 @@ export function PerformanceReport({songs, bookId, snapshot}: {
       </div>
     </details>}
     {card.total > 0 && snapshot !== "error" && !archive.loading && !archive.failed && <RequestRecap data={card}/>}
-  </section>;
+  </section></>;
 }
