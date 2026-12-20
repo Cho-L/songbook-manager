@@ -271,7 +271,7 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
 
       {ownsBook && <ConcertRecoveryPanel key={ownerId} bookId={ownerId} songs={bookSongs} playlists={playlists} />}
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
         <section className={`${panel} p-4 sm:p-5`} aria-labelledby="prep-preview">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <h2 id="prep-preview" className="text-lg font-semibold">가사 오버레이 미리보기</h2>
