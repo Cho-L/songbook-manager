@@ -88,12 +88,22 @@ export const KARAOKE_BOOK_LOOK = {
   font: "clean",
 } satisfies Partial<BookDesign>;
 
+export const STUDIO_THEMES = [
+  { label: "네온 도쿄", look: { backdrop: "tokyo", font: "clean", backgroundColor: "#160e34", surfaceColor: "#c397ff", accentColor: "#ff94da", textColor: "#fffaf7" } },
+  { label: "라이브 하우스", look: { backdrop: "livehouse", font: "clean", backgroundColor: "#061c32", surfaceColor: "#a2dffc", accentColor: "#79ecff", textColor: "#fffaf7" } },
+  { label: "미드나잇 재즈", look: { backdrop: "jazz", font: "serif", backgroundColor: "#21151c", surfaceColor: "#f8a981", accentColor: "#ffce8a", textColor: "#fffaf7" } },
+  { label: "사쿠라 드림", look: { backdrop: "bloom", font: "serif", backgroundColor: "#361c32", surfaceColor: "#ffc1d8", accentColor: "#ffc6da", textColor: "#fffaf7" } },
+  { label: "레트로 노래방", look: { backdrop: "retro", font: "clean", backgroundColor: "#210f42", surfaceColor: "#ff97fc", accentColor: "#ffe185", textColor: "#fffaf7" } },
+  { label: "블랙 럭셔리", look: { backdrop: "noir", font: "serif", backgroundColor: "#15120e", surfaceColor: "#ffdfb2", accentColor: "#f9d48d", textColor: "#fffaf7" } },
+] as const;
+
 export const STAGE_THEMES = [
   { label: "네온 시티", look: { backdrop: "neon", font: "clean", backgroundColor: "#140f29", surfaceColor: "#cfbaff", accentColor: "#ff85cf", textColor: "#fff5fe" } },
   { label: "벚꽃 편지", look: { backdrop: "sakura", font: "serif", backgroundColor: "#fff4f1", surfaceColor: "#ad4d76", accentColor: "#a32b58", textColor: "#401c31" } },
   { label: "달의 궤도", look: { backdrop: "orbit", font: "serif", backgroundColor: "#0c1634", surfaceColor: "#90bcfe", accentColor: "#a4d9ff", textColor: "#f5f7ff" } },
   { label: "민트 파도", look: { backdrop: "lagoon", font: "clean", backgroundColor: "#eafaf5", surfaceColor: "#06716a", accentColor: "#00655d", textColor: "#123c3c" } },
   { label: "심야 레코드", look: { backdrop: "vinyl", font: "serif", backgroundColor: "#251419", surfaceColor: "#ffab73", accentColor: "#ffc482", textColor: "#fff3da" } },
+  ...STUDIO_THEMES,
 ] as const;
 
 export type StageBackdrop = typeof STAGE_THEMES[number]["look"]["backdrop"];

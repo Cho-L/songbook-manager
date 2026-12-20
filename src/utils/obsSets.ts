@@ -1,3 +1,4 @@
+import { STUDIO_THEMES } from "../types/bookDesign";
 import { cleanProfileName } from "../types/overlay";
 import { OVERLAY_KINDS, sanitizeStudioConfig, toStoredConfig, type OverlayKind, type StudioConfig } from "./overlayStudio";
 
@@ -7,6 +8,12 @@ export const looks = [
   { name: "네온 라이브", image: "neon", accent: "ff99dc", bg: "201335", sub: "eed7ff", font: "sans", weight: 800 },
   { name: "심야 라디오", image: "vinyl", accent: "ffcc86", bg: "291c1c", sub: "fce6ce", font: "serif", weight: 600 },
   { name: "달빛 발라드", image: "orbit", accent: "a2dafe", bg: "111b38", sub: "d6dfff", font: "sans", weight: 600 },
+  ...STUDIO_THEMES.map(({ label, look }) => ({
+    name: label, image: look.backdrop, accent: look.accentColor.slice(1),
+    bg: look.backgroundColor.slice(1), sub: look.surfaceColor.slice(1),
+    font: look.font === "serif" ? "serif" as const : "sans" as const,
+    weight: look.font === "serif" ? 600 : 800,
+  })),
 ] as const;
 
 export function styleSet(base: ShowSet, look: typeof looks[number]): ShowSet {

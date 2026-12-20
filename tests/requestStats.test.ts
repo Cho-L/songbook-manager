@@ -27,8 +27,8 @@ test("separate same-title songs, include all statuses but count only completed r
   assert.deepEqual(requestStats([],7,now).top,[]);
 });
 
-test("five local stage illustrations with readable palettes, preserving custom fields", () => {
-  assert.equal(new Set(STAGE_THEMES.map(t=>t.look.backdrop)).size,5);
+test("eleven local stage illustrations with readable palettes, preserving custom fields", () => {
+  assert.equal(new Set(STAGE_THEMES.map(t=>t.look.backdrop)).size,11);
   for (const {look} of STAGE_THEMES) {
     const book = {...DEFAULT_BOOK_DESIGN,title:"노래",songDisplay:"card" as const,...look};
     assert.equal(book.title,"노래");
