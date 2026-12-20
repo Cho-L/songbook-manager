@@ -22,7 +22,7 @@ const MAX_BODY_BYTES = 2048;
 const RPC_TIMEOUT_MS = 8000;
 
 /** Content-Length 대신 실제 바이트를 센다. 최대 2KB만 보관하고 초과하면 남은 스트림을 취소한다. */
-async function readSubmitBody(request: Request): Promise<{ text: string } | { code: "too_large" | "bad_request" }> {
+export async function readSubmitBody(request: Request): Promise<{ text: string } | { code: "too_large" | "bad_request" }> {
   if (!request.body) return { text: "" };
   const reader = request.body.getReader();
   const bytes = new Uint8Array(MAX_BODY_BYTES);

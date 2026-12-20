@@ -1,4 +1,5 @@
 import { SoopPrivacyPage } from "./pages/SoopPrivacyPage";
+import { PollOverlay } from "./components/LivePoll";
 import { Route, Routes, useParams } from "react-router-dom";
 import { useSongs } from "./hooks/useSongs";
 import { SongbookSelectPage } from "./pages/SongbookSelectPage";
@@ -153,6 +154,7 @@ function App() {
     <Routes>
       <Route path="/overlay" element={<OverlayPage />} />
       <Route path="/overlay/queue" element={<QueueOverlayPage />} />
+      <Route path="/overlay/poll/:ownerId" element={<PollOverlay />} />
       <Route path="/overlay/song" element={<OverlayPage kind="song" />} />
       <Route path="/overlay/lyrics" element={<OverlayPage kind="lyrics" />} />
       <Route path="*" element={<AppShell />} />

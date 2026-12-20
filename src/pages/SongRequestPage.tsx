@@ -1,4 +1,5 @@
 import { ViewerQueue } from "../components/ViewerQueue";
+import { LivePoll } from "../components/LivePoll";
 import { songQueueStatus } from "../utils/bookQueue";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
@@ -218,6 +219,7 @@ export function SongRequestPage({ songs, loading, error }: Props) {
               : "로그인 없이 신청할 수 있어요. 방송인이 승인하면 대기열에 올라가요."}
           </p>
         </header>
+        {ownerId && <LivePoll key={ownerId} mode="viewer" book={ownerId}/>}
         <div className="viewer-grid">
           <section className="viewer-catalog min-w-0" aria-label="신청곡 선택">
             <div className="viewer-panel mb-5 p-4 sm:p-5">

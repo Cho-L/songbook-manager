@@ -1,4 +1,5 @@
 import { PerformanceGuide } from "../components/PerformanceGuide";
+import { LivePoll } from "../components/LivePoll";
 import type { Song } from "../types/song";
 import { checkSong } from "../utils/playlistPrep";
 import { LyricsReceiverStatus } from "../components/overlay/LyricsReceiverStatus";
@@ -80,7 +81,7 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
   }
   const { design } = useBookDesign(ownerId);
   const repo = useMemo(() => getAdminRequestRepository(), []);
-  const [panel, setPanel] = useState<"settings" | "obs" | "stats" | null>(null);
+  const [panel, setPanel] = useState<"settings" | "obs" | "stats" | "poll" | null>(null);
   const [filter, setFilter] = useState<RequestSource | "all">("all");
   const loadId = useRef<symbol | null>(null);
   const [rows, setRows] = useState<SongRequest[]>([]);
@@ -286,6 +287,7 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
               onClick={() => setPanel(panel === "stats" ? null : "stats")}>
               <ChartNoAxesColumn size={16}/> 공연·신청곡 통계
             </button>
+            <button className={smallBtn} style={box} aria-expanded={panel==="poll"} onClick={()=>setPanel(panel==="poll"?null:"poll")}>실시간 투표</button>
             <button className={smallBtn} style={box} aria-expanded={panel === "settings"} aria-controls="request-settings"
               onClick={() => setPanel(panel === "settings" ? null : "settings")}>
               <Settings2 size={15} /> 접수 설정{dirty ? " · 미저장" : ""}
@@ -300,6 +302,7 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
           </div>
         </header>
 
+        {panel==="poll" && ownerId && <LivePoll key={ownerId} mode="owner" book={ownerId} queue={queue}/> }
         {panel === "stats" && ownerId && <RequestInsights songs={songs} key={ownerId} repo={repo} bookId={ownerId} labels={sources} />}
         <section className="desk-stage mb-4 overflow-hidden rounded-2xl border" aria-label="방송 현황" data-testid="broadcast-summary">
           <div className="grid grid-cols-1 sm:grid-cols-2">

@@ -31,6 +31,7 @@ jobs:
           node tests/sql/overlay-configs.test.mjs
           node tests/sql/stage-backdrops.test.mjs
           node tests/sql/direct-performances.test.mjs
+          node tests/sql/live-polls.test.mjs
       - name: Worker-to-PGlite API simulation
         run: npx --no-install tsx tests/sql/song-requests-api.test.mjs
       # These tests use in-memory local PGlite only.
