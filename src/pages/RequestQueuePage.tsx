@@ -1,4 +1,6 @@
 import { PerformanceGuide } from "../components/PerformanceGuide";
+import { ReservationBar } from "../components/NextRequest";
+import { useNextRequest } from "../hooks/useNextRequest";
 import { LivePoll } from "../components/LivePoll";
 import type { Song } from "../types/song";
 import { checkSong } from "../utils/playlistPrep";
@@ -199,6 +201,10 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
     }
   }
 
+  const nextAction = useNextRequest(ownerId ?? "", reload);
+  const chatIssues = [["치지직", chzzk], ["SOOP", soop]]
+    .filter(([, state]) => ["확인 필요", "재연결 필요", "연결 확인 중"].includes(state))
+    .map(([name, state]) => name + " " + state);
   const pending = rows.filter((r) => r.status === "pending");
   const queue = rows
     .filter((r) => r.status === "approved" || r.status === "playing")
@@ -321,6 +327,13 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
           ))}
         </nav>
 
+        {chatIssues.length > 0 && panel !== "settings" && (
+          <div className="next-receipt" role="status">
+            <span>{chatIssues.join(" · ")} — 일부 신청과 투표가 누락될 수 있어요.</span>
+            <button type="button" onClick={() => openPanel("settings")}>연결 확인하기</button>
+          </div>
+        )}
+        <ReservationBar action={nextAction} ids={approvedIds} />
         {wheelOpened && ownerId && <div hidden={panel !== "wheel"}>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-bold text-lg">신청곡 룰렛</h2>
@@ -328,9 +341,10 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
               새 탭에서 별도 추첨 ↗
             </Link>
           </div>
-          <Wheel key={ownerId} book={ownerId} embedded />
+          <Wheel key={ownerId} book={ownerId} embedded nextAction={nextAction} />
         </div>}
-        {panel==="poll" && ownerId && <LivePoll key={`poll-${ownerId}`} mode="owner" book={ownerId} queue={queue}/> }
+        {panel==="poll" && ownerId && <LivePoll key={`poll-${ownerId}`} mode="owner" book={ownerId} queue={queue}
+          nextAction={nextAction} chatActive={!!settings?.accepting && !error && (chzzk === "접수 중" || soop === "접수 중")} /> }
         {panel === "stats" && ownerId && <RequestInsights songs={songs} key={`stats-${ownerId}`} repo={repo} bookId={ownerId} labels={sources} />}
         {error && (
           <div role="alert" className="rounded-xl border px-4 py-3 text-[13px] mb-4" style={box} data-testid="request-error">

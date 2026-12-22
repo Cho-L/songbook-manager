@@ -33,6 +33,7 @@ export interface SoopState {
   channelId?: string;
   busy?: boolean;
   enabled?: boolean;
+  checking?: boolean;
   notice?: string;
 }
 
@@ -108,13 +109,13 @@ export function startSoop(book: string, clientId: string, update: (state: SoopSt
       if (!current(id)) return;
       lastConfirmed = sent;
       if (expired()) return;
-      if (retrying) show({ ...state, notice: "SOOP 연결을 다시 확인했어요." });
+      if (retrying) show({ ...state, checking:false, notice: "SOOP 연결을 다시 확인했어요." });
       retrying = false;
     } catch (error) {
       if (!current(id)) return;
       if (!transient(error) || retrying) return fail();
       retrying = true;
-      show({ ...state, notice: "SOOP 연결을 다시 확인하고 있어요. 일부 신청이 누락될 수 있어요." });
+      show({ ...state, checking:true, notice: "SOOP 연결을 다시 확인하고 있어요. 일부 신청이 누락될 수 있어요." });
     } finally {
       if (heartbeatId === id) heartbeatId = "";
     }
