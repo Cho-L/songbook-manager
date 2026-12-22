@@ -24,3 +24,17 @@ dialog.chapter-window {
   font: .9rem/1.9 ui-monospace,monospace; color:#f5f3ff; }
 .chapter-window small { display:block; margin-top:1rem; padding-top:.8rem; border-top:1px solid #49435e; color:#bdb7d3; }
 .chapter-window [role=status]:not(:empty) { margin-top:.65rem; color:#a7ffdd; }
+dialog.chapter-window[data-report=true] { width:min(56rem,94vw); }
+.broadcast-report {
+  --book-background:#211530; --book-chrome-text:#e1ceff;
+  --desk-panel:#13121e; --desk-line:#5b526e;
+}
+.broadcast-report dl { display:flex; flex-wrap:wrap; gap:.6rem; margin-bottom:1.2rem; }
+.broadcast-report dl div { flex:1 1 7rem; padding:.8rem 1rem; background:linear-gradient(125deg,#3b3158,#29263f); border:1px solid #5b526e; border-radius:.95rem; }
+.broadcast-report dt { color:#d7cfeb; font-size:.82rem; }
+.broadcast-report dd { font-size:1.3rem; font-weight:750; }
+.broadcast-report li { display:flex; justify-content:space-between; gap:.65rem; padding:.6rem 0; border-bottom:1px solid var(--desk-line); }
+.broadcast-report li b { flex:none; color:#a7ffdd; }
+.broadcast-report summary { margin-top:1rem; cursor:pointer; color:#e1ceff; }
+.broadcast-report .recap-toggle, .broadcast-report .recap-save { color:#211530; background:#d5c1ff; }
+.broadcast-report .recap-editor p { font-size:.84rem; }
