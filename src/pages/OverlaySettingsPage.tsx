@@ -654,11 +654,15 @@ export function OverlaySettingsPage() {
           OBS 브라우저 소스로 노래 제목과 가사를 방송 화면 위에 띄워요
         </p>
         <div className="mt-4 flex flex-wrap items-center gap-3">
+          <Link to={`/books/${ownerId}/overlay-studio?sets=1`} target="_blank" rel="noopener noreferrer"
+            className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-current px-4 text-sm font-semibold">
+            방송 프리셋 열기 <ExternalLink size={15} aria-hidden/>
+          </Link>
           <Link to={`/books/${ownerId}/overlay-studio?kind=lyrics`} target="_blank" rel="noopener noreferrer"
             className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-amber-300/40 bg-amber-300/10 px-4 text-sm font-semibold text-amber-200">
             가사 스튜디오 열기 <ExternalLink size={15} aria-hidden/>
           </Link>
-          <span className="text-xs" style={muted}>새 탭에서 가사 전용 소스를 꾸며요. 이 화면과 설정 및 OBS 주소가 달라요.</span>
+          <span className="text-xs" style={muted}>새 탭에서 스튜디오 전용 소스를 꾸며요. 이 화면과 설정 및 OBS 주소가 달라요.</span>
         </div>
       </div>
 

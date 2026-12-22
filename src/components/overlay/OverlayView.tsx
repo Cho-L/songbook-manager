@@ -1,3 +1,4 @@
+import { finishStyle, type Finish } from "../../utils/studioFinish";
 import { CaptionBlock } from "./CaptionBlock";
 import { decodeTracks } from "../../utils/lyricTracks";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -13,6 +14,7 @@ import type { OverlayAlign, OverlayPosition, OverlayPreset, OverlaySettings } fr
 export type OverlayStatus = "waiting" | "lost";
 
 interface OverlayViewProps {
+  finish?: Finish;
   /** 지금 방송할 상태. 없으면 status에 따라 대기/끊김 문구를 보여준다 */
   state: LiveState | null;
   status: OverlayStatus;
@@ -183,7 +185,13 @@ function Place({
   return <div style={style}>{children}</div>;
 }
 
-function panelStyle(s: OverlaySettings): React.CSSProperties {
+function panelStyle(s: OverlaySettings, finish?: Finish): React.CSSProperties {
+  const panel = panelBackground(s);
+  if (!finish || s.background==="transparent" || (!s.opacity && s.background!=="solid")) return panel;
+  return { ...panel, ...finishStyle(finish,"#"+s.accent) };
+}
+
+function panelBackground(s: OverlaySettings): React.CSSProperties {
   const a = s.opacity / 100;
   switch (s.background) {
     case "transparent":
@@ -528,6 +536,7 @@ function requesterLabel(name: string | undefined): string {
 const PLAYBACK_LABEL = { playing: "▶ 재생 중", paused: "⏸ 일시정지", waiting: "⏳ 대기" } as const;
 
 function Banner({
+  finish,
   state,
   settings,
   pal,
@@ -536,6 +545,7 @@ function Banner({
   pos,
   align,
 }: {
+  finish?: Finish;
   state: LiveState;
   settings: OverlaySettings;
   pal: Palette;
@@ -572,7 +582,7 @@ function Banner({
   const nextRequester = requesterLabel(nextItem?.requester);
   const showLyrics = settings.showLyrics && state.synced && state.lines.length > 0;
   const showNext = settings.showNext && Boolean(nextItem);
-  const panel = panelStyle(settings);
+  const panel = panelStyle(settings,finish);
   const coverEm = (bs.h * 0.62) / font;
   const colStyle: React.CSSProperties = { display: "flex", flexDirection: "column", justifyContent: "center", alignItems, textAlign: align, minWidth: 0, gap: "0.15em", height: "100%" };
   const label = (t: string, color = pal.accent): React.ReactNode => (
@@ -647,7 +657,7 @@ function Banner({
 
 // ---------------------------------------------------------------- 본체
 
-export function OverlayView({ state, status, settings, width, height = 0, minPx = 14 }: OverlayViewProps) {
+export function OverlayView({ finish, state, status, settings, width, height = 0, minPx = 14 }: OverlayViewProps) {
   const { shown, phase } = useSongSwap(state, settings.animation);
   const pal = makePalette(settings);
   // Vertical 프리셋은 세로 화면에서만 글자를 키운다 (가로 화면에서는 세로가 모자라 넘치기 때문)
@@ -674,7 +684,7 @@ export function OverlayView({ state, status, settings, width, height = 0, minPx 
     transition: phase === "out" ? `opacity ${OUT_MS}ms ease-in` : undefined,
   };
   const swapClass = phase === "in" ? "overlay-fade-in" : undefined;
-  const panel = panelStyle(settings);
+  const panel = panelStyle(settings,finish);
   const native = NATIVE[settings.preset];
   const pos = settings.position === "auto" ? native.pos : settings.position;
   const align: Exclude<OverlayAlign, "auto"> = settings.align === "auto" ? native.align : settings.align;
@@ -813,7 +823,7 @@ export function OverlayView({ state, status, settings, width, height = 0, minPx 
   let body: React.ReactNode;
   switch (settings.preset) {
     case "banner":
-      body = <Banner state={state2} settings={settings} pal={pal} width={width} height={height} pos={pos} align={align} />;
+      body = <Banner finish={finish} state={state2} settings={settings} pal={pal} width={width} height={height} pos={pos} align={align} />;
       break;
     case "mini": {
       const text = [settings.showTitle ? song.title : "", settings.showArtist ? song.artist : ""].filter(Boolean).join(" · ");

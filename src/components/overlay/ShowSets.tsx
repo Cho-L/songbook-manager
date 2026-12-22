@@ -1,3 +1,4 @@
+import { finishStyle } from "../../utils/studioFinish";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, Check, Layers, RotateCcw, X } from "lucide-react";
 import { cleanProfileName, PROFILE_NAME_MAX } from "../../types/overlay";
@@ -5,7 +6,7 @@ import { KIND_LABEL, OVERLAY_KINDS, recommendedSize, type OverlayKind, type Stud
 import { loadShowSet, saveShowSet, type SaveResult } from "../../services/overlayConfigRepository";
 import { useBookDesign } from "../../hooks/useBookDesign";
 import { brandKit } from "../../utils/brandKit";
-import { brandSet, keepBroadcastOptions, looks, parseSet, readSets, setKey, storedSet, styleSet, writeSets, type NamedSet, type ShowSet } from "../../utils/obsSets";
+import { brandSet, keepBroadcastOptions, looks, scenes, parseSet, readSets, setKey, storedSet, styleSet, writeSets, type NamedSet, type ShowSet } from "../../utils/obsSets";
 import "./ShowSets.css";
 
 interface Props {
@@ -46,6 +47,7 @@ function Library({ book, kind, applied, preview, close }: Props & { close: () =>
   const [name, setName] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [compare,setCompare] = useState(false);
   const [remove, setRemove] = useState(false);
   const undoKey = setKey(book) + ":previous";
 
@@ -66,7 +68,7 @@ function Library({ book, kind, applied, preview, close }: Props & { close: () =>
   const choices = base ? [
     { id: "current", name: "현재 설정", configs: base },
     ...(kit ? [{ id: "book", name: "내 노래책 디자인", configs: brandSet(base,kit) }] : []),
-    ...looks.map(look => ({ id: look.image, name: look.name, configs: styleSet(base, look) })),
+    ...[...scenes,...looks].map(look => ({ id: look.image, name: look.name, configs: styleSet(base, look) })),
     ...presets.map(p => ({ ...p, id: "my-" + p.name })),
     ...(previous ? [{ id: "previous", name: "적용 전 설정", configs: previous }] : []),
   ] : [];
@@ -75,13 +77,14 @@ function Library({ book, kind, applied, preview, close }: Props & { close: () =>
   const changed = base && next && JSON.stringify(storedSet(next)) !== JSON.stringify(storedSet(base));
 
   function choose(id: string) {
+    setCompare(false);
     select(id);
     setRemove(false);
     setMessage("");
   }
 
   function editLibrary(deleting: boolean) {
-    if (!next || !choice) return;
+    if (!next || !choice || compare) return;
     const label = cleanProfileName(name);
     try {
       const list = readSets(book);
@@ -136,6 +139,16 @@ function Library({ book, kind, applied, preview, close }: Props & { close: () =>
     </div>
     {next && choice ? <fieldset disabled={busy} className="show-layout">
       <div>
+        <h3>방송별 디자인</h3>
+        <div className="scene-list">
+          {scenes.map(scene=><button key={scene.image} type="button" aria-pressed={selection===scene.image}
+            onClick={()=>choose(scene.image)} style={{backgroundColor:"#"+scene.bg,...finishStyle(scene.image,"#"+scene.accent)}}>
+            <span><strong style={{color:"#"+scene.accent,fontFamily:scene.font==="serif" ? "serif" : "inherit"}}>{scene.name}</strong>
+              <small>{scene.hint}</small></span>
+            {selection===scene.image && <Check size={18}/>}
+          </button>)}
+        </div>
+        <details className="show-more"><summary>노래책 색상 및 기존 디자인</summary>
         <div className="show-looks">
           <button className="col-span-full" disabled={!kit} aria-pressed={selection === "book"} onClick={() => choose("book")}
             style={kit ? {backgroundColor:kit.bg,color:kit.text,borderColor:kit.accent} : undefined}>
@@ -151,6 +164,7 @@ function Library({ book, kind, applied, preview, close }: Props & { close: () =>
             <span>{look.name}</span>{selection === look.image && <Check size={18}/>}
           </button>)}
         </div>
+        </details>
         <h3>내 프리셋 · 이 브라우저</h3>
         <div className="show-library">
           <button aria-pressed={selection === "current"} onClick={() => choose("current")}>현재 설정</button>
@@ -158,29 +172,35 @@ function Library({ book, kind, applied, preview, close }: Props & { close: () =>
           {presets.map(p => <button key={p.name} aria-pressed={selection === "my-" + p.name}
             onClick={() => choose("my-" + p.name)}>{p.name}</button>)}
         </div>
-        {selection.startsWith("my-") && <div className="show-delete">
+        {!compare && selection.startsWith("my-") && <div className="show-delete">
           {remove ? <><button onClick={() => editLibrary(true)}>보관함에서 삭제 확정</button><button onClick={() => setRemove(false)}>취소</button></>
             : <button onClick={() => setRemove(true)}>선택한 프리셋 삭제</button>}
         </div>}
         <form onSubmit={e => { e.preventDefault(); if (name.trim()) editLibrary(false); }}>
           <input aria-label="프리셋 이름" placeholder="예: 금요일 신청곡 방송" value={name} maxLength={PROFILE_NAME_MAX} onChange={e => setName(e.target.value)}/>
-          <button disabled={!name.trim()}>보관</button>
+          <button disabled={compare || !name.trim()}>보관</button>
         </form>
         <p>선택한 세 화면을 이 노래책 전용으로 보관해요. 브라우저 데이터를 지우면 보관함도 지워져요.</p>
       </div>
       <div className="show-right">
-        <h3>{choice.name} · 미리보기</h3>
+        <div className="show-compare">
+          <h3>{compare ? "현재 설정" : choice.name} · 미리보기</h3>
+          {changed && <button type="button" aria-pressed={compare} onClick={()=>setCompare(!compare)}>
+            {compare ? "선택한 디자인 보기" : "현재 설정과 비교"}
+          </button>}
+        </div>
         <div className="show-tabs">
           {OVERLAY_KINDS.map(k => <button key={k} onClick={() => setTab(k)} aria-pressed={tab === k}>
-            {KIND_LABEL[k]}<small>{recommendedSize(next[k])}</small>
+            {KIND_LABEL[k]}<small>{recommendedSize(compare && base ? base[k] : next[k])}</small>
           </button>)}
         </div>
-        <Monitor config={next[tab]}>{preview(next[tab])}</Monitor>
-        <p>예시 배경은 송출되지 않아요. 신청자 이름 표시 여부와 대기·종료 문구는 기존 설정을 유지해요.</p>
+        {compare && base ? <Monitor config={base[tab]}>{preview(base[tab])}</Monitor> :
+          <Monitor config={next[tab]}>{preview(next[tab])}</Monitor>}
+        <p>곡명·가사·대기열 패널만 송출돼요. 뒤의 노래방 사진은 예시예요. 신청자 이름 표시 여부와 대기·종료 문구는 기존 설정을 유지해요.</p>
         {base && OVERLAY_KINDS.some(k => recommendedSize(base[k]) !== recommendedSize(next[k])) &&
           <p className="show-size-warning">저장된 크기가 달라요. 적용 후 OBS 소스 크기를 위의 숫자에 맞춰 주세요.</p>}
         <p>연결형 주소 3개에 반영돼요. 독립형 주소와 OBS 소스 크기는 바뀌지 않아요.</p>
-        <button className="show-apply" disabled={!changed} onClick={apply}>
+        <button className="show-apply" disabled={!changed || compare} onClick={apply}>
           {busy ? "저장 중…" : selection === "previous" ? "세 화면 되돌리기" : "세 화면에 적용"}
         </button>
       </div>
