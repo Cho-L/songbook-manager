@@ -103,18 +103,20 @@ export function ChzzkRequests({ onStatus, bookId, accepting, settingsDirty }: { 
       if (document.visibilityState === "visible") void run("status");
     };
     document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("online", refresh);
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible" && connected.current && !pending.current) void run("status");
     }, 15000);
     return () => {
       document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("online", refresh);
       pending.current = null;
       window.clearTimeout(initial);
       window.clearInterval(timer);
     };
   }, [run]);
 
-  const summary = error || callbackError ? "확인 필요" : !status ? "" : busy ? "처리 중" :
+  const summary = callbackError && status && !status.connected ? "재연결 필요" : error || callbackError ? "확인 필요" : !status ? "" : busy ? "처리 중" :
     !status.connected ? "미연결" : accepting && status.accepting ? "접수 중" : "연결 · 꺼짐";
   useEffect(() => { onStatus(summary); }, [onStatus, summary]);
 
@@ -138,7 +140,7 @@ export function ChzzkRequests({ onStatus, bookId, accepting, settingsDirty }: { 
             <button className="px-2 underline" disabled={busy} onClick={() => void run("disconnect", status.connectionId)}>연결 해제</button>
           </div>
         ) : status && (
-          <button className={button} disabled={busy || settingsDirty} onClick={() => void run("start")}>치지직 연결</button>
+          <button className={button} disabled={busy || settingsDirty} onClick={() => void run("start")}>{callbackError ? "치지직 다시 연결" : "치지직 연결"}</button>
         )}
       </div>
       <div aria-live="polite" className="mt-2">

@@ -17,13 +17,13 @@ export function SoopRequests({ onStatus, bookId, accepting, onQueued }: { onStat
     };
   }, [bookId]);
 
-  const summary = !clientId ? "" : state.busy ? "처리 중" : !state.channelId ?
+  const summary = !clientId ? "" : state.checking ? "연결 확인 중" : state.busy ? "처리 중" : !state.channelId ?
     (state.notice ? "재연결 필요" : "미연결") : accepting && state.enabled ? "접수 중" : "연결 · 꺼짐";
   useEffect(() => { onStatus(summary); }, [onStatus, summary]);
   if (!clientId) return null;
   const button = "rounded-lg border border-current px-3 min-h-10 font-medium disabled:opacity-50";
   const live = state.channelId && accepting && state.enabled;
-  const label = state.busy ? (state.channelId ? "처리 중" : "연결 중")
+  const label = state.checking ? "연결 확인 중" : state.busy ? (state.channelId ? "처리 중" : "연결 중")
     : !state.channelId ? (state.notice ? "재연결 필요" : "미연결")
     : !accepting ? "전체 접수 꺼짐" : live ? "채팅 접수 중" : "연결됨 · 접수 꺼짐";
   return (

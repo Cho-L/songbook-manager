@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
+import type { NextAction } from "../hooks/useNextRequest";
 import { BarChart3 } from "lucide-react";
 import { supabase } from "../services/supabaseClient";
 import { isUuid, type SongRequest } from "../utils/songRequest";
@@ -29,7 +30,9 @@ async function request(book:string, signal:AbortSignal, ballot?:{id:string;choic
   return data;
 }
 
-export function LivePoll({book,mode,queue=[]}:{book:string;mode:Mode;queue?:SongRequest[]}) {
+export function LivePoll({book,mode,queue=[],nextAction,chatActive=false}:{
+  book:string; mode:Mode; queue?:SongRequest[]; nextAction?:NextAction; chatActive?:boolean;
+}) {
   const [poll,setPoll] = useState<Poll|null>();
   const [failed,setFailed] = useState(false);
   const [busy,setBusy] = useState(false);
@@ -136,6 +139,13 @@ export function LivePoll({book,mode,queue=[]}:{book:string;mode:Mode;queue?:Song
           <div key={i} data-win={win}>{content}</div>;
       })}
     </div>}
+    {mode==="viewer" && poll && !poll.closed && !failed && time>0 && (
+      <details className="poll-help">
+        <summary>방송 채팅으로 투표하려면?</summary>
+        <p>방송인이 채팅 접수를 켠 채널에서 <b>!투표 1</b>처럼 원하는 곡 번호를 보내세요. 채팅 접수 여부를 모르면 이 화면에서 곡을 눌러 주세요.</p>
+        <p>웹과 각 플랫폼은 별도로 집계해요. 채팅은 계정당 첫 유효표만 반영하고 회차별 중복 확인 코드는 마감 처리 시 삭제해요.</p>
+      </details>
+    )}
     {mode==="viewer" && poll && !poll.closed && <p>{voted===poll.id ? "참여 완료" : "원하는 곡을 누르면 바로 투표해요. 브라우저당 한 표예요. 중복·도배 방지를 위해 브라우저와 접속 IP에서 만든 회차별 코드를 마감 처리까지 사용해요."}</p>}
     {!overlay && failed && <p role="alert">최신 집계를 확인하지 못했어요. <button onClick={()=>void sync()}>다시 확인</button></p>}
     {owner && <>
@@ -151,11 +161,32 @@ export function LivePoll({book,mode,queue=[]}:{book:string;mode:Mode;queue?:Song
           {[30,60,120,300].map(t=><option key={t} value={t}>{t<60?"30초":t/60+"분"}</option>)}</select>
           <button disabled={choices.length<2} onClick={()=>void sync("start",undefined,choices,duration)}>투표 시작 · {choices.length}곡</button></div>
       </fieldset>}
+      {poll && !poll.closed && chatActive && time>0 && !failed && (
+        <button type="button" onClick={async () => {
+          try {
+            const options = poll.options.map((song,i)=>`${i+1}번 ${song.title}`).join(" / ");
+            await navigator.clipboard.writeText(`다음 곡 투표! ${options} · 채팅에 !투표 1처럼 번호를 보내주세요. 계정당 한 표!`);
+            setNotice("투표 안내를 복사했어요. 접수 중인 채널에 붙여 넣으세요.");
+          } catch { setNotice("복사하지 못했어요. 채팅에 !투표 번호를 안내해 주세요."); }
+        }}>채팅 투표 안내 복사</button>
+      )}
+      {poll?.closed && !failed && nextAction && top>0 && <>
+        {tie && <p>공동 1위 중 다음에 부를 곡을 선택하세요.</p>}
+        <div className="poll-actions">
+          {poll.options.map((option,i)=>option.votes===top && (
+            <button key={i} type="button" className="next-pick" disabled={busy || nextAction.saving}
+              onClick={()=>void nextAction.reserve({poll:poll.id,choice:i+1,title:option.title,
+                ids:queue.filter(r=>r.bookId===book && r.status==="approved").map(r=>r.id)})}>
+              {i+1}번 {option.title} · 다음 곡으로 예약
+            </button>
+          ))}
+        </div>
+      </>}
       {poll && <div className="poll-actions">
-        <button disabled={busy || failed} onClick={()=>void sync(poll.closed?"clear":"close",poll.id)}>
+        <button disabled={busy || failed || nextAction?.saving} onClick={()=>void sync(poll.closed?"clear":"close",poll.id)}>
           {poll.closed?"결과 내리고 새 투표 준비":"지금 마감"}</button>
       </div>}
-      <p>시청자는 신청 페이지에서 참여해요. 후보가 대기열을 벗어나면 자동 마감돼요. 재생 순서는 바뀌지 않아요. 마감한 결과는 직접 내릴 때까지 공개돼요.</p>
+      <p>시청자는 신청 페이지에서 참여해요. 후보가 대기열을 벗어나면 자동 마감돼요. 마감 후 예약하면 선정곡이 재생 대기 맨 앞으로 이동해요. 마감한 결과는 직접 내릴 때까지 공개돼요.</p>
       <label>OBS 브라우저 소스 주소 · 720 × 600
         <input readOnly value={obsUrl} onFocus={e=>e.target.select()}/></label>
       <button onClick={async()=>{try {await navigator.clipboard.writeText(obsUrl); setNotice("OBS 주소를 복사했어요.");}

@@ -1,4 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { ReservationBar } from "../components/NextRequest";
+import { useNextRequest, type NextAction } from "../hooks/useNextRequest";
+import { supabase } from "../services/supabaseClient";
+import { wheelRequest } from "../utils/nextRequest";
 import { useParams } from "react-router-dom";
 import { Disc3, RefreshCw, Sparkles } from "lucide-react";
 import { getPublicRequestClient } from "../services/songRequestRepository";
@@ -31,7 +35,10 @@ function Disc({ songs, selected, reduced }: {songs:WheelSong[]; selected:number 
   </div>;
 }
 
-export function Wheel({ book, embedded = false }: { book:string; embedded?:boolean }) {
+export function Wheel({ book, embedded = false, nextAction }: { book:string; embedded?:boolean; nextAction?:NextAction }) {
+  const standalone = useNextRequest(book);
+  const actionState = nextAction ?? standalone;
+  const [snapshot, setSnapshot] = useState<{ id:string; song_id:string|null }[]>([]);
   const Container = embedded ? "section" : "main";
   const [songs,setSongs] = useState<WheelSong[]>([]);
   const [drawn,setDrawn] = useState<WheelSong[]>([]);
@@ -74,6 +81,16 @@ export function Wheel({ book, embedded = false }: { book:string; embedded?:boole
         setPhase("ready");
         return;
       }
+      // Resolve only the owner's waiting IDs, never requesters. A failed lookup must not prevent the draw.
+      setSnapshot([]);
+      if (supabase) {
+        const { data } = await supabase.from("song_requests").select("id,song_id")
+          .eq("book_id",book).eq("status","approved")
+          .order("position").order("requested_at").order("id")
+          .abortSignal(AbortSignal.any([controller.signal, AbortSignal.timeout(4000)]));
+        if (controller.signal.aborted) return;
+        if (data) setSnapshot(data);
+      }
       const index = drawIndex(fresh.length);
       const instant = window.matchMedia("(prefers-reduced-motion: reduce)").matches || fresh.length === 1;
       setReduced(instant);
@@ -89,10 +106,12 @@ export function Wheel({ book, embedded = false }: { book:string; embedded?:boole
   }
 
   const winner = phase === "winner" && selected !== null ? songs[selected] : null;
-  const busy = phase === "loading" || phase === "spinning";
+  const request = winner && wheelRequest(snapshot, winner.key);
+  const busy = phase === "loading" || phase === "spinning" || actionState.saving;
   return <Container className="wheel-stage" aria-label="신청곡 룰렛">
     <div className="wheel-wrap">
       {!embedded && <header><h1><Disc3/> 신청곡 룰렛</h1><span>SONGBOOK　/　ON STAGE</span></header>}
+      {!embedded && <ReservationBar action={actionState} />}
       <div className="wheel-grid">
         <Disc songs={songs} selected={selected} reduced={reduced}/>
         <section className="wheel-panel">
@@ -108,6 +127,12 @@ export function Wheel({ book, embedded = false }: { book:string; embedded?:boole
             {songs.map((song,i) => <li key={song.key}><b>{String(i+1).padStart(2,"0")}</b>
               <div>{song.title}<span>{song.artist}</span></div></li>)}
           </ol>}
+          {winner && supabase && (request ? (
+            <button type="button" className="next-pick" disabled={busy || actionState.receipt?.order[0] === request}
+              onClick={() => void actionState.reserve({ request, ids:snapshot.map(r=>r.id), title:winner.title })}>
+              다음 곡으로 예약
+            </button>
+          ) : <p>대기 중인 신청을 하나로 확인할 수 없어요. 대기열을 확인해 주세요.</p>)}
           <div className="wheel-actions">
             {phase !== "error" && songs.length > 0 && <button disabled={busy}
               onClick={() => void check(winner ? "refresh" : "spin")}><Sparkles size={18}/>
@@ -115,7 +140,7 @@ export function Wheel({ book, embedded = false }: { book:string; embedded?:boole
             {!winner && <button disabled={busy} onClick={()=>void check("refresh")}><RefreshCw size={16}/>목록 갱신</button>}
             {drawn.length > 0 && <button disabled={busy} onClick={()=>void check("reset")}>당첨 제외 초기화</button>}
           </div>
-          <p>재생 대기곡마다 한 칸씩 배정해요. 당첨곡은 이 탭에서만 제외되며 새로고침하면 초기화돼요. 재생과 순서는 그대로예요.</p>
+          <p>재생 대기곡마다 한 칸씩 배정해요. 당첨곡은 이 탭에서만 제외되며 새로고침하면 초기화돼요. 예약하면 재생 대기 맨 앞으로 이동해요. 현재 곡은 계속 재생돼요.</p>
         </section>
       </div>
       {drawn.length > 0 && <footer><b>당첨 기록 · {drawn.length}곡</b>{drawn.map(s=><span key={s.key}>{s.title} · {s.artist}</span>)}</footer>}

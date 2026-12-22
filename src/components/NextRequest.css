@@ -1,0 +1,14 @@
+.next-receipt {
+  display:flex; gap:.5rem 1rem; flex-wrap:wrap; align-items:center;
+  border:1px solid #88754d; color:#fff6df; background:#30273c;
+  border-radius:1rem; padding:.8rem 1rem; margin-bottom:1rem;
+  font-size:.92rem; overflow-wrap:anywhere;
+}
+.next-receipt button, .wheel-panel button.next-pick, .poll-card button.next-pick {
+  min-height:2.6rem; padding:.5rem .9rem; border-radius:.7rem;
+  background:#ffda87; color:#23162c; font-size:.9rem; font-weight:700;
+  overflow-wrap:anywhere; text-align:left;
+}
+.next-receipt button { margin-left:auto; background:#ffffff14; color:inherit; }
+.next-pick:disabled { opacity:.6; }
+.wheel-panel button.next-pick { margin-top:1rem; width:100%; text-align:center; }

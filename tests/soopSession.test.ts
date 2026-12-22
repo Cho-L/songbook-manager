@@ -103,10 +103,12 @@ test("SOOP retries transient heartbeat failure, coalesces resume and closes on s
   await flush();
   assert.equal(f.calls.filter(action => action === "heartbeat").length, 1);
   assert.equal(f.state().enabled, true);
+  assert.equal(f.state().checking, true);
   f.replies.delete("heartbeat");
   f.resume();
   await flush();
   assert.match(f.state().notice!, /확인했어요/);
+  assert.equal(f.state().checking, false);
   f.replies.set("heartbeat", async () => Response.json({}, { status: 409 }));
   f.resume();
   await flush();

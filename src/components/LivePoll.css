@@ -30,3 +30,6 @@
 .poll-obs .poll-options :is(span,small) { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .poll-obs header b,.poll-obs h2 { font-size:1em; }
 @media(prefers-reduced-motion:no-preference) { .poll-options i { transition:width .45s ease; } }
+.poll-help { margin-top:1rem; border-top:1px solid #ffffff30; padding-top:.85rem; }
+.poll-help summary { cursor:pointer; font-weight:650; font-size:.92rem; color:#ffdf9d; }
+.poll-help b { color:#ffdf9d; white-space:nowrap; }
