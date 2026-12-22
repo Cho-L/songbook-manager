@@ -34,12 +34,13 @@ export function SoopRequests({ bookId, accepting, onQueued }: { bookId: string; 
       </div>
       {state.channelId && <p className="break-all">연결 채널 · {state.channelId}</p>}
       <p><strong>!신청 곡제목</strong>으로 한 곡이 정해지면 승인 없이 재생 대기열에 들어가요. 재생은 직접 시작해요.</p>
+      <p>투표 중에는 <strong>!투표 1</strong>처럼 후보 번호를 보내세요. 관리 탭을 열어 두세요.</p>
       <p style={{ color: "var(--book-chrome-muted)" }}>접수 중에는 이 탭을 열어 두세요. 이 페이지를 벗어나거나 새로고침하면 다시 연결해야 해요.{" "}
         <a className="underline" href="/privacy/soop" target="_blank" rel="noreferrer">SOOP 개인정보 처리 안내</a>
       </p>
       <div aria-live="polite" className="space-y-1 empty:hidden">
         {state.channelId && !accepting && <p>접수 설정에서 ‘시청자 신청곡 받기’를 켜고 저장해 주세요.{state.enabled && " SOOP 접수도 다시 시작돼요."}</p>}
-        {state.notice && <p>{state.channelId && "최근 신청 · "}{state.notice}</p>}
+        {state.notice && <p>{state.channelId && "최근 채팅 · "}{state.notice}</p>}
       </div>
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
         {state.channelId && <button className={button} disabled={state.busy || (!accepting && !state.enabled)}

@@ -1,3 +1,4 @@
+import { parseChatVote } from "../utils/chatVote";
 // Run only inside the dedicated SOOP frame. One frame owns one SDK session.
 interface SoopSdk {
   init?(): void;
@@ -78,8 +79,9 @@ export async function connectSoopChat(
         || typeof userNickname !== "string" || !userNickname.trim()
         || typeof message !== "string" || (userStatus as { isGuest?: boolean })?.isGuest) return;
       const command = message.normalize("NFKC").trim();
-      if (command.length > 300 || !/^!신청\s+\S/u.test(command)) return;
-      onRequest({ senderId: userId.trim(), nickname: userNickname.trim(), message: command, receivedAt: Date.now() });
+      const vote = parseChatVote(command);
+      if (command.length > 300 || (!vote && !/^!신청\s+\S/u.test(command))) return;
+      onRequest({ senderId: userId.trim(), nickname: vote ? "투표" : userNickname.trim(), message: command, receivedAt: Date.now() });
     });
     sdk.setAuth(accessToken);
     if (closed) throw new Error();

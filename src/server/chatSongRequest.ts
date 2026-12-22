@@ -1,3 +1,4 @@
+import { parseChatVote } from "../utils/chatVote";
 import type { Song } from "../types/song";
 import { findChatRequestSongs } from "../utils/search";
 import { cleanRequesterName, isUuid, makeRequesterKey, type RequestSource } from "../utils/songRequest";
@@ -21,7 +22,7 @@ interface ChatEvent {
 }
 
 type IntakeResult =
-  | { kind: "ignored" | "unlinked" | "not-found" }
+  | { kind: "voted" | "ignored" | "unlinked" | "not-found" }
   | { kind: "ambiguous"; matches: number }
   | { kind: "pending" | "approved"; id: string }
   | { kind: "rejected"; code: string };
@@ -50,17 +51,33 @@ export function createChatSongRequestIntake(
 
   return async (event: ChatEvent): Promise<IntakeResult> => {
     const message = event.message.normalize("NFKC").trim();
-    if (!requestCommand.test(message)) return { kind: "ignored" };
+    const choice = parseChatVote(message);
+    if (!choice && !requestCommand.test(message)) return { kind: "ignored" };
     const bookId = bookByChannel.get(channelKey(event.platform, event.channelId));
     if (!bookId) return { kind: "unlinked" };
     const name = cleanRequesterName(event.nickname);
-    if (!name || !event.senderId.trim()) return { kind: "rejected", code: "bad_request" };
+    if ((!choice && !name) || !event.senderId.trim()) return { kind: "rejected", code: "bad_request" };
     const salt = env.REQUEST_HASH_SALT || env.SUPABASE_SERVICE_ROLE_KEY;
     if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY || !salt) {
       return { kind: "rejected", code: "not_configured" };
     }
 
     try {
+      if (choice) {
+        if (!Number.isSafeInteger(event.messageTime) || event.messageTime <= 0) {
+          return { kind: "rejected", code: "bad_request" };
+        }
+        const identity = JSON.stringify([event.platform, event.senderId.trim()]);
+        const result = await rpc(env, fetchImpl, "chat_poll_vote", {
+          p_book: bookId, p_message_time: event.messageTime, p_choice: choice,
+          p_key: await makeRequesterKey(identity, "chat-vote:" + bookId, salt),
+        });
+        if (result === "accepted") return { kind: "voted" };
+        if (result === "duplicate") return { kind: "rejected", code: "duplicate_vote" };
+        if (result === "invalid") return { kind: "rejected", code: "invalid_option" };
+        if (result === "closed" || result === "missing") return { kind: "rejected", code: "vote_closed" };
+        return { kind: "rejected", code: "server_error" };
+      }
       const songs = (await listSongs(bookId)).filter((song) => song.ownerId === bookId);
       const matches = findChatRequestSongs(songs, message) ?? [];
       if (!matches.length) return { kind: "not-found" };

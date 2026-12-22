@@ -4,6 +4,7 @@ import type { Song } from "../types/song";
 import { checkSong } from "../utils/playlistPrep";
 import { LyricsReceiverStatus } from "../components/overlay/LyricsReceiverStatus";
 import { RequestInsights } from "../components/RequestInsights";
+import { ChzzkRequests } from "../components/ChzzkRequests";
 import { SoopRequests } from "../components/SoopRequests";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -336,6 +337,7 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
           </div>
         )}
 
+        {ownerId && <ChzzkRequests key={"chzzk-"+ownerId} bookId={ownerId} accepting={!!settings?.accepting && !error} settingsDirty={!!dirty} />}
         {ownerId && <SoopRequests key={ownerId} onQueued={() => { if (!busyRef.current && !loadId.current) void reload(); }} bookId={ownerId} accepting={!!settings?.accepting && !error} />}
         <section id="request-settings" hidden={panel !== "settings"} className="rounded-xl border p-4 mb-6" style={box} aria-labelledby="req-set">
           <h2 id="req-set" className="text-[14px] font-semibold mb-3">접수 설정</h2>

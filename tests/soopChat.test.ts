@@ -120,3 +120,15 @@ test("a SOOP self QUIT ends the session even if chat closed is delayed", async (
   assert.equal(requests.length, 1);
   assert.deepEqual(counts(), { closed: 1, disconnected: 1 });
 });
+
+test("SOOP forwards only valid vote commands without the viewer nickname", async () => {
+  const { sdk, connect, requests } = fixture();
+  const session = await connect();
+  for (const message of ["!투표 0", "!투표 6", "!투표 1 추가", "!투표 12", " ！투표　２ "]) {
+    sdk.message("MESSAGE", { ...request, message });
+  }
+  session.close();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].message, "!투표 2");
+  assert.equal(requests[0].nickname, "투표");
+});
