@@ -1,3 +1,4 @@
+import { isFinish, type Finish } from "./studioFinish";
 import { DEFAULT_OVERLAY_SETTINGS, presetDefaults, sanitizeOverlaySettings, serializeOverlaySettings, type OverlayPreset, type OverlaySettings } from "../types/overlay";
 import { DEFAULT_QUEUE_OVERLAY, buildQueueOverlayUrl, type QueueOverlaySettings } from "./queueOverlay";
 
@@ -24,6 +25,7 @@ export const KIND_PRESETS: Record<"song" | "lyrics", OverlayPreset[]> = {
 
 /** 박스 꾸밈. 실제 OBS 화면(브라우저 소스 크기) 전체에 적용되며, w/h 는 권장 OBS 소스 크기 + 미리보기 비율이다. */
 export interface StudioBox {
+  finish?: Finish;
   w: number;
   h: number;
   /** 모서리 반경 px 0~80 */
@@ -60,6 +62,7 @@ export function sanitizeBox(raw: unknown, kind: OverlayKind): StudioBox {
   const d = defaultBox(kind);
   const o = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
   return {
+    ...(isFinish(o.finish) ? { finish:o.finish } : {}),
     w: int(o.w, d.w, BOX_LIMITS.w),
     h: int(o.h, d.h, BOX_LIMITS.h),
     radius: int(o.radius, d.radius, BOX_LIMITS.radius),

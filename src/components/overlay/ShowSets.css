@@ -45,3 +45,15 @@
   .show-top { position:sticky; z-index:2; top:-1rem; background:#111421; padding-block:.45rem; }
 }
 .show-dialog .show-size-warning { color:#ffda97; font-weight:650; }
+.scene-list { display:grid; gap:.65rem; }
+.scene-list button,.show-compare { display:flex; align-items:center; justify-content:space-between; text-align:left; gap:.5rem; }
+.scene-list button { padding:.8rem 1.1rem; min-height:4.7rem; }
+.scene-list button[aria-pressed=true] { outline:2px solid #ffda9c; outline-offset:2px; }
+.scene-list strong { font-size:1.08rem; }
+.scene-list small { display:block; margin-top:.15rem; color:#e0e1ee; font-weight:450; }
+.show-more { margin:1rem 0; border-block:1px solid #ffffff20; }
+.show-more summary { padding-block:.85rem; cursor:pointer; color:#d9ddf0; }
+.show-compare { min-height:2.75rem; margin-bottom:.75rem; }
+.show-compare button { flex:none; font-size:.8rem; }
+.show-compare h3 { margin:0; }
+@media(min-width:761px) { .show-right { position:sticky; top:0; align-self:start; } }

@@ -16,20 +16,27 @@ export const looks = [
   })),
 ] as const;
 
-export function styleSet(base: ShowSet, look: typeof looks[number]): ShowSet {
+export const scenes = [
+  { name:"라이브 콘서트", image:"prism", hint:"보랏빛 조명과 굵은 고딕", accent:"ff9de2", bg:"180f30", sub:"eee5ff", font:"sans", weight:800 },
+  { name:"어쿠스틱 발라드", image:"brass", hint:"은은한 금빛 라인과 명조", accent:"ffda92", bg:"211813", sub:"fff0d8", font:"serif", weight:600 },
+  { name:"시청자 신청곡", image:"pulse", hint:"민트 포인트와 도트 패턴", accent:"69ffda", bg:"08262c", sub:"dafff7", font:"sans", weight:800 },
+] as const;
+
+export function styleSet(base: ShowSet, look: typeof looks[number] | typeof scenes[number]): ShowSet {
+  const finish = "hint" in look ? look.image : undefined;
   const { accent, bg, sub, font, weight } = look;
   const restyle = (kind: "song" | "lyrics") => sanitizeStudioConfig(kind, {
-    box: { ...base[kind].box, borderColor: "#" + accent },
+    box: { ...base[kind].box, finish, borderColor: "#" + accent },
     overlay: {
       ...base[kind].overlay, accent, useBookAccent: false, textColor: "ffffff", subColor: sub,
       bgColor: bg, background: "translucent", opacity: 86, fontFamily: font, fontWeight: weight,
-      lyricAccent: true, animation: true, animStyle: weight === 800 ? "slide" : "fade",
+      lyricAccent: true, animation: finish ? base[kind].overlay.animation : true, animStyle: weight === 800 ? "slide" : "fade",
     },
   });
   return {
     song: restyle("song"), lyrics: restyle("lyrics"),
     queue: sanitizeStudioConfig("queue", {
-      box: { ...base.queue.box, radius: 18, borderColor: "#" + accent, borderW: 2 },
+      box: { ...base.queue.box, finish, radius: finish==="brass" ? 8 : 18, borderColor: "#" + accent, borderW: finish ? base.queue.box.borderW : 2 },
       queue: { ...base.queue.queue, ac: "#" + accent, bgc: "#" + bg, tc: "#ffffff", bg: 90, fw: weight },
     }),
   };

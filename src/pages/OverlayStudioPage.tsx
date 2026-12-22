@@ -1,3 +1,4 @@
+import { finishes, isFinish } from "../utils/studioFinish";
 import { QueueQuickControls } from "../components/overlay/QueueQuickControls";
 import { ShowSets } from "../components/overlay/ShowSets";
 import "./OverlayStudioPage.css";
@@ -98,7 +99,7 @@ function StudioSample({ draft, longSample = false }: { draft: StudioConfig; long
   ) : (
     <div style={{ position: "absolute", inset: 0, boxSizing: "border-box", overflow: "hidden", padding: draft.box.padding, borderRadius: draft.box.radius, border: draft.box.borderW > 0 ? `${draft.box.borderW}px solid ${draft.box.borderColor}` : "none" }}>
       <div style={{ position: "relative", width: "100%", height: "100%" }}>
-        <OverlayView state={draft.kind === "lyrics" && longSample ? LONG_LYRICS : SAMPLE_LIVE} status="waiting" settings={{ ...draft.overlay, animation: false }} width={draft.box.w - 2 * inset} height={draft.box.h - 2 * inset} />
+        <OverlayView finish={draft.box.finish} state={draft.kind === "lyrics" && longSample ? LONG_LYRICS : SAMPLE_LIVE} status="waiting" settings={{ ...draft.overlay, animation: false }} width={draft.box.w - 2 * inset} height={draft.box.h - 2 * inset} />
       </div>
     </div>
   );
@@ -333,8 +334,8 @@ export function OverlayStudioPage() {
               <a href={studioUrl} target="_blank" rel="noreferrer" className={smallBtn} style={box}><ExternalLink className="h-3.5 w-3.5" /> 열기</a>
             </div>
             <details>
-              <summary className="cursor-pointer text-[12px] min-h-[32px] flex items-center" style={muted}>독립형 주소 (설정이 주소 안에 모두 들어 있어요)</summary>
-              <p className="text-[11px] my-1.5" style={muted}>서버 저장 없이도 어느 브라우저에서나 같은 모습이에요. 설정을 바꾸면 주소를 다시 복사해야 해요. {kind !== "queue" ? "테두리/반경/여백은 담기지 않아요." : ""}</p>
+              <summary className="cursor-pointer text-[12px] min-h-[32px] flex items-center" style={muted}>독립형 주소 (기본 디자인 고정)</summary>
+              <p className="text-[11px] my-1.5" style={muted}>패널 장식은 연결형 주소에서만 보여요. 설정을 바꾸면 주소를 다시 복사해야 해요. {kind !== "queue" ? "테두리/반경/여백은 담기지 않아요." : ""}</p>
               <div className="flex gap-2">
                 <input readOnly aria-label="독립형 주소" data-testid="studio-portable-url" value={portableUrl} onFocus={(e) => e.currentTarget.select()} className={`${inputCls} flex-1`} style={field} />
                 <button type="button" className={smallBtn} style={box} onClick={() => void copy(portableUrl, "portable")}>{copied === "portable" ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} 복사</button>
@@ -381,6 +382,13 @@ export function OverlayStudioPage() {
             <div className="grid grid-cols-2 gap-2.5">
               <Row label={`너비 px (${BOX_LIMITS.w[0]}~${BOX_LIMITS.w[1]})`}><input type="number" data-testid="box-w" className={inputCls} style={field} value={draft.box.w} onChange={(e) => patchBox({ w: Number(e.target.value) })} /></Row>
               <Row label={`높이 px (${BOX_LIMITS.h[0]}~${BOX_LIMITS.h[1]})`}><input type="number" data-testid="box-h" className={inputCls} style={field} value={draft.box.h} onChange={(e) => patchBox({ h: Number(e.target.value) })} /></Row>
+              <Row label="패널 장식" hint="배경이 투명하면 장식도 숨겨져요. 연결형 주소 전용이에요.">
+                <select className={inputCls} style={field} value={draft.box.finish ?? ""}
+                  onChange={e => patchBox({finish:isFinish(e.target.value) ? e.target.value : undefined})}>
+                  <option value="">없음</option>
+                  {Object.entries(finishes).map(([id,label])=><option key={id} value={id}>{label}</option>)}
+                </select>
+              </Row>
               <Row label="모서리 반경 px"><input type="number" data-testid="box-radius" className={inputCls} style={field} value={draft.box.radius} onChange={(e) => patchBox({ radius: Number(e.target.value) })} /></Row>
               <Row label="안쪽 여백 px"><input type="number" data-testid="box-padding" className={inputCls} style={field} value={draft.box.padding} onChange={(e) => patchBox({ padding: Number(e.target.value) })} /></Row>
               <Row label="테두리 두께 px"><input type="number" data-testid="box-border" className={inputCls} style={field} value={draft.box.borderW} onChange={(e) => patchBox({ borderW: Number(e.target.value) })} /></Row>

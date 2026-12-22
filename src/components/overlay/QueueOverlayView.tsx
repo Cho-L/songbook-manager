@@ -1,3 +1,4 @@
+import { finishStyle } from "../../utils/studioFinish";
 import type { CSSProperties } from "react";
 import type { PublicQueue } from "../../utils/songRequest";
 import { toQueueView, type QueueOverlaySettings } from "../../utils/queueOverlay";
@@ -52,7 +53,7 @@ export function QueueOverlayView({ queue, settings: s, box, stale }: Props) {
 
   const renderItem = (key: string, index: number | string, it: { title: string; artist: string; requesterName?: string }, playing = false) => (
     <div key={key} style={row} data-testid={playing ? "qo-playing" : "qo-item"}>
-      <span style={{ color: s.ac, fontWeight: 800, minWidth: playing ? undefined : "1.2em", flex: "0 0 auto" }}>{index}</span>
+      <span style={{ color: s.ac, fontWeight: 800, minWidth: playing ? undefined : "1.2em", flex: "0 0 auto" }}>{box?.finish && typeof index==="number" ? String(index).padStart(2,"0") : index}</span>
       {s.st && <span style={{ ...clamp2, fontWeight: playing ? 800 : s.fw, flex: "1 1 auto", textAlign: s.align }}>{it.title}</span>}
       {s.sa && <span style={meta}>{it.artist}</span>}
       {s.req && it.requesterName && <span style={{ ...meta, fontSize: "0.7em", whiteSpace: "nowrap", flex: "0 0 auto", overflow: "visible" }}>🙋 {it.requesterName}</span>}
@@ -61,8 +62,8 @@ export function QueueOverlayView({ queue, settings: s, box, stale }: Props) {
 
   return (
     <div style={{ position: "relative", width: "100%", height: "100%", color: s.tc, fontSize: s.fs, fontFamily: "system-ui, 'Noto Sans KR', sans-serif", textAlign: s.align }} data-testid="queue-overlay">
-      <div style={{ ...frame, background: rgba(s.bgc, s.bg / 100), textShadow, position: "relative" }}>
-        {s.head && <div style={{ fontSize: "0.7em", opacity: 0.85, color: s.ac, fontWeight: 700 }}>🎤 신청곡 대기열</div>}
+      <div style={{ ...frame, backgroundColor: rgba(s.bgc, s.bg / 100), ...(s.bg ? finishStyle(box?.finish,s.ac) : {}), textShadow, position: "relative" }}>
+        {s.head && <div style={{ fontSize: "0.7em", opacity: 0.85, color: s.ac, fontWeight: 700 }}>{box?.finish ? "●　신청곡 대기열" : "🎤 신청곡 대기열"}</div>}
         {s.sc && view.playing && renderItem("playing", "▶", view.playing, true)}
         {s.sn && view.upcoming.map((it, i) => renderItem(it.songId ?? String(i), i === 0 && !view.playing ? "다음" : i + 1, it))}
         {queue && !hasAny && <div style={{ opacity: 0.75, fontSize: "0.8em" }} data-testid="qo-empty">대기 중인 신청곡이 없어요</div>}

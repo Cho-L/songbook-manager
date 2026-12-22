@@ -72,7 +72,7 @@ function PrepPreview({ song, config }: { song?: Song; config: StudioConfig }) {
               transformOrigin: "top left", border: borderW ? `${borderW}px solid ${borderColor}` : undefined,
             }}>
               <div className="relative h-full w-full">
-                <OverlayView state={live} status="waiting" settings={{ ...config.overlay, animation: false }}
+                <OverlayView finish={config.box.finish} state={live} status="waiting" settings={{ ...config.overlay, animation: false }}
                   width={Math.max(1, w - 2 * inset)} height={Math.max(1, h - 2 * inset)} />
               </div>
             </div>

@@ -157,7 +157,7 @@ export function OverlayPage({ kind }: { kind?: "song" | "lyrics" } = {}) {
   const active = useClockedLive(activeRaw, recvAtRef);
 
   const inset = box ? box.padding + box.borderW : 0;
-  const view = <OverlayView state={active} status={everConnected ? "lost" : "waiting"} settings={settings} width={Math.max(1, size.w - 2 * inset)} height={Math.max(1, size.h - 2 * inset)} />;
+  const view = <OverlayView finish={box?.finish} state={active} status={everConnected ? "lost" : "waiting"} settings={settings} width={Math.max(1, size.w - 2 * inset)} height={Math.max(1, size.h - 2 * inset)} />;
   return (
     <div style={{ position: "fixed", inset: 0, background: "transparent" }}>
       {box ? (
