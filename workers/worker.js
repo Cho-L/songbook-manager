@@ -17,6 +17,7 @@ import { handleLivePoll } from "../src/server/livePollHandler";
 import { handleOverlayConfig } from "../src/server/overlayConfigHandler";
 
 import { handleSoopRoute } from "../src/server/soopCallback";
+export { ChzzkBridge } from "../src/server/chzzkBridge";
 export { SoopBridge } from "../src/server/soopBridge";
 
 export default {
@@ -25,6 +26,13 @@ export default {
 
     const soop = handleSoopRoute(request, env);
     if (soop) return soop;
+    if (url.pathname.startsWith("/api/chzzk/")) {
+      if (!env.CHZZK_BRIDGE || url.origin !== env.CHZZK_SITE_ORIGIN) {
+        return new Response(null, { status: 503, headers: { "Cache-Control": "no-store" } });
+      }
+      const id = env.CHZZK_BRIDGE.idFromName("active-broadcasts");
+      return env.CHZZK_BRIDGE.get(id).fetch(request);
+    }
 
     if (url.pathname === "/api/live-poll") return handleLivePoll(request, env);
     if (url.pathname === "/api/song-metadata") return handleSongMetadata(request, env);

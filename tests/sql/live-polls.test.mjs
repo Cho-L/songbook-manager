@@ -65,5 +65,37 @@ await db.exec("update live_polls set ends_at=now()-interval '1 second'");
 await db.exec(cleanup);
 assert.equal((await db.query("select * from live_ballots")).rows.length,0);
 assert.equal((await view()).poll.options[0].votes,1);
+const chatSql = readFileSync(new URL("../../supabase/migrations/20261223_chat_polls.sql",import.meta.url),"utf8");
+await db.exec(`create table song_request_settings(book_id uuid primary key, accepting boolean, accepting_since timestamptz);
+insert into song_request_settings values ('${a}',true,now()), ('${b}',true,now())`);
+await db.exec(chatSql);
+await db.exec(chatSql);
+await manage(a,"start",active.id);
+const chat = async (book=a, choice=1, time=Date.now()+10) =>
+  (await db.query("select chat_poll_vote($1,$2,$3,$4) as result",[book,time,choice,"c".repeat(64)])).rows[0].result;
+for (const role of ["anon","authenticated"]) {
+  await db.exec("set role "+role);
+  await assert.rejects(chat(),/permission denied/);
+}
+await db.exec("set role service_role");
+assert.equal(await chat(b),"closed");
+assert.equal(await chat(a,1,Date.now()-1000),"closed");
+assert.equal(await chat(a,5),"invalid");
+assert.equal(await chat(),"accepted");
+assert.equal(await chat(a,2),"duplicate");
+const first = (await view()).poll;
+assert.deepEqual(first.options.map(o=>o.votes),[1,0]);
+await db.exec("reset role");
+await manage(a,"close",first.id);
+assert.equal(await chat(),"closed");
+const prior = Date.now();
+await new Promise(resolve=>setTimeout(resolve,15));
+await manage(a,"start",first.id);
+assert.equal(await chat(a,2,prior),"closed");
+await db.exec("update song_request_settings set accepting=false");
+assert.equal(await chat(),"closed");
+await db.exec("update song_request_settings set accepting=true, accepting_since=now()");
+assert.equal(await chat(a,2),"accepted");
+assert.equal((await view()).poll.options[1].votes,1);
 await db.close();
 console.log("PASS live polls");

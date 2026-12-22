@@ -27,3 +27,11 @@ class_name = "SoopBridge"
 [[migrations]]
 tag = "soop-bridge-v1"
 new_sqlite_classes = ["SoopBridge"]
+
+[[durable_objects.bindings]]
+name = "CHZZK_BRIDGE"
+class_name = "ChzzkBridge"
+
+[[migrations]]
+tag = "chzzk-bridge-v1"
+new_sqlite_classes = ["ChzzkBridge"]

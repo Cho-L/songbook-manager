@@ -130,7 +130,7 @@ export function LivePoll({book,mode,queue=[]}:{book:string;mode:Mode;queue?:Song
       {poll.options.map((o,i)=>{
         const percent = total ? Math.round(o.votes*100/total) : 0;
         const win = poll.closed && top>0 && o.votes===top;
-        const content = <><i style={{width:percent+"%"}}/><span>{win && (tie ? "공동 1위 · " : "1위 · ")}{o.title}<small>{o.artist}</small></span>
+        const content = <><i style={{width:percent+"%"}}/><span>{win && (tie ? "공동 1위 · " : "1위 · ")}{i+1}. {o.title}<small>{o.artist}</small></span>
           <strong>{percent}%<small>{o.votes}표</small></strong></>;
         return canVote ? <button type="button" disabled={busy} key={i} onClick={()=>void sync(i+1,poll.id)}>{content}</button> :
           <div key={i} data-win={win}>{content}</div>;
@@ -139,6 +139,7 @@ export function LivePoll({book,mode,queue=[]}:{book:string;mode:Mode;queue?:Song
     {mode==="viewer" && poll && !poll.closed && <p>{voted===poll.id ? "참여 완료" : "원하는 곡을 누르면 바로 투표해요. 브라우저당 한 표예요. 중복·도배 방지를 위해 브라우저와 접속 IP에서 만든 회차별 코드를 마감 처리까지 사용해요."}</p>}
     {!overlay && failed && <p role="alert">최신 집계를 확인하지 못했어요. <button onClick={()=>void sync()}>다시 확인</button></p>}
     {owner && <>
+      <p>전체 접수와 채팅 접수를 켜면 채팅에서 !투표 1처럼 번호로 참여할 수 있어요. 플랫폼 계정당 한 표이며 웹 투표와 별도로 참여할 수 있어요.</p>
       {poll===undefined && !failed && <p>투표 확인 중…</p>}
       {poll===null && <fieldset disabled={busy || failed}>
         <legend>재생 대기 중인 곡 2~5개를 선택하세요. 같은 곡은 한 번만 넣을 수 있어요.</legend>
