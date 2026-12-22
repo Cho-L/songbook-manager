@@ -304,8 +304,8 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
           </div>
         </header>
 
-        {panel==="poll" && ownerId && <LivePoll key={ownerId} mode="owner" book={ownerId} queue={queue}/> }
-        {panel === "stats" && ownerId && <RequestInsights songs={songs} key={ownerId} repo={repo} bookId={ownerId} labels={sources} />}
+        {panel==="poll" && ownerId && <LivePoll key={`poll-${ownerId}`} mode="owner" book={ownerId} queue={queue}/> }
+        {panel === "stats" && ownerId && <RequestInsights songs={songs} key={`stats-${ownerId}`} repo={repo} bookId={ownerId} labels={sources} />}
         <section className="desk-stage mb-4 overflow-hidden rounded-2xl border" aria-label="방송 현황" data-testid="broadcast-summary">
           <div className="grid grid-cols-1 sm:grid-cols-2">
             <div className="flex min-w-0 items-center gap-5 p-5 sm:p-6" data-testid="sum-current">
@@ -338,7 +338,7 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
         )}
 
         {ownerId && <ChzzkRequests key={"chzzk-"+ownerId} bookId={ownerId} accepting={!!settings?.accepting && !error} settingsDirty={!!dirty} />}
-        {ownerId && <SoopRequests key={ownerId} onQueued={() => { if (!busyRef.current && !loadId.current) void reload(); }} bookId={ownerId} accepting={!!settings?.accepting && !error} />}
+        {ownerId && <SoopRequests key={`soop-${ownerId}`} onQueued={() => { if (!busyRef.current && !loadId.current) void reload(); }} bookId={ownerId} accepting={!!settings?.accepting && !error} />}
         <section id="request-settings" hidden={panel !== "settings"} className="rounded-xl border p-4 mb-6" style={box} aria-labelledby="req-set">
           <h2 id="req-set" className="text-[14px] font-semibold mb-3">접수 설정</h2>
           <label className="flex items-center gap-2 text-[14px] min-h-[40px]">
