@@ -31,7 +31,8 @@ function Disc({ songs, selected, reduced }: {songs:WheelSong[]; selected:number 
   </div>;
 }
 
-function Wheel({ book }: { book:string }) {
+export function Wheel({ book, embedded = false }: { book:string; embedded?:boolean }) {
+  const Container = embedded ? "section" : "main";
   const [songs,setSongs] = useState<WheelSong[]>([]);
   const [drawn,setDrawn] = useState<WheelSong[]>([]);
   const [phase,setPhase] = useState<"loading"|"ready"|"spinning"|"winner"|"error">("loading");
@@ -89,9 +90,9 @@ function Wheel({ book }: { book:string }) {
 
   const winner = phase === "winner" && selected !== null ? songs[selected] : null;
   const busy = phase === "loading" || phase === "spinning";
-  return <main className="wheel-stage">
+  return <Container className="wheel-stage" aria-label="신청곡 룰렛">
     <div className="wheel-wrap">
-      <header><h1><Disc3/> 신청곡 룰렛</h1><span>SONGBOOK　/　ON STAGE</span></header>
+      {!embedded && <header><h1><Disc3/> 신청곡 룰렛</h1><span>SONGBOOK　/　ON STAGE</span></header>}
       <div className="wheel-grid">
         <Disc songs={songs} selected={selected} reduced={reduced}/>
         <section className="wheel-panel">
@@ -119,7 +120,7 @@ function Wheel({ book }: { book:string }) {
       </div>
       {drawn.length > 0 && <footer><b>당첨 기록 · {drawn.length}곡</b>{drawn.map(s=><span key={s.key}>{s.title} · {s.artist}</span>)}</footer>}
     </div>
-  </main>;
+  </Container>;
 }
 
 export function RequestWheelPage() {

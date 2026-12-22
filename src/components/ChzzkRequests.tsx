@@ -18,7 +18,7 @@ const callbackErrors: Record<string, string> = {
   taken: "이미 다른 노래책에 연결된 채널이에요. 기존 연결을 먼저 해제해 주세요.",
 };
 
-export function ChzzkRequests({ bookId, accepting, settingsDirty }: { bookId: string; accepting: boolean; settingsDirty: boolean }) {
+export function ChzzkRequests({ onStatus, bookId, accepting, settingsDirty }: { onStatus: (label: string) => void; bookId: string; accepting: boolean; settingsDirty: boolean }) {
   const [params, setParams] = useSearchParams();
   const [status, setStatus] = useState<Status | null>(null);
   const [error, setError] = useState("");
@@ -114,6 +114,10 @@ export function ChzzkRequests({ bookId, accepting, settingsDirty }: { bookId: st
     };
   }, [run]);
 
+  const summary = error || callbackError ? "확인 필요" : !status ? "" : busy ? "처리 중" :
+    !status.connected ? "미연결" : accepting && status.accepting ? "접수 중" : "연결 · 꺼짐";
+  useEffect(() => { onStatus(summary); }, [onStatus, summary]);
+
   if (!status && !error && !callbackError) return null;
   const button = "rounded-lg border border-current px-3 min-h-10 font-medium disabled:opacity-50";
   const last = status?.last;
@@ -143,7 +147,7 @@ export function ChzzkRequests({ bookId, accepting, settingsDirty }: { bookId: st
             rel="noreferrer" target="_blank">{status.channelName || status.channelId}</a>
           {" · "}{!accepting ? "전체 접수 꺼짐" : status.accepting ? "채팅 접수 중" : "채팅 접수 꺼짐"}
         </p>}
-        {status?.connected && !accepting && <p>아래에서 ‘시청자 신청곡 받기’를 켜고 저장해 주세요.</p>}
+        {status?.connected && !accepting && <p>‘시청자 신청곡 받기’를 켜고 저장해 주세요.</p>}
         {status && !status.connected && settingsDirty && <p>연결하기 전에 수정한 접수 설정을 먼저 저장해 주세요.</p>}
         {status && <p>연결은 최대 12시간 유지돼요. 방송을 마치면 연결을 해제해 주세요.</p>}
         {last && <p>최근 채팅 · {chatFeedback(last)}</p>}

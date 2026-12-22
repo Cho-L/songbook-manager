@@ -9,7 +9,8 @@ import { SoopRequests } from "../components/SoopRequests";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import "./RequestQueuePage.css";
-import { Disc3, LayoutList, List, Type, ChartNoAxesColumn, AudioLines, ListMusic, Settings2, Monitor, Inbox, ArrowDown, ArrowUp, Check, ChevronLeft, Copy, Play, RefreshCw, SkipForward, X } from "lucide-react";
+import { Wheel } from "./RequestWheelPage";
+import { Vote, Disc3, LayoutList, List, Type, ChartNoAxesColumn, AudioLines, ListMusic, Settings2, Monitor, Inbox, ArrowDown, ArrowUp, Check, ChevronLeft, Copy, Play, RefreshCw, SkipForward, X } from "lucide-react";
 import { confirmAsync, notify } from "../components/ui/feedback";
 import { useBookDesign } from "../hooks/useBookDesign";
 import { getBookAppearance } from "../utils/bookAppearance";
@@ -47,6 +48,16 @@ function readDeskView(key: string): DeskView {
   } catch { return "cards"; }
 }
 
+const panels = [
+  ["queue", "대기열", ListMusic],
+  ["wheel", "룰렛", Disc3],
+  ["stats", "통계", ChartNoAxesColumn],
+  ["poll", "실시간 투표", Vote],
+  ["settings", "접수 설정", Settings2],
+  ["obs", "OBS 설정", Monitor],
+] as const;
+type Panel = typeof panels[number][0];
+
 const POLL_MS = 5000;
 const sources: Record<RequestSource, string> = { web: "웹", chzzk: "치지직", soop: "SOOP", admin: "관리자" };
 
@@ -82,7 +93,16 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
   }
   const { design } = useBookDesign(ownerId);
   const repo = useMemo(() => getAdminRequestRepository(), []);
-  const [panel, setPanel] = useState<"settings" | "obs" | "stats" | "poll" | null>(null);
+  const [panel, setPanel] = useState<Panel>(() =>
+    new URLSearchParams(window.location.search).has("chzzk") ? "settings" : "queue");
+  const [wheelOpened, setWheelOpened] = useState(false);
+  const [chzzk, setChzzk] = useState("");
+  const [soop, setSoop] = useState("");
+  function openPanel(next: Panel) {
+    if (next === "wheel") setWheelOpened(true);
+    setPanel(next);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
   const [filter, setFilter] = useState<RequestSource | "all">("all");
   const loadId = useRef<symbol | null>(null);
   const [rows, setRows] = useState<SongRequest[]>([]);
@@ -257,7 +277,7 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1500);
     } catch {
-      setPanel("settings");
+      openPanel("settings");
       notify("접수 설정에서 시청자 신청 주소를 직접 복사해 주세요.", "error");
     }
   };
@@ -276,123 +296,115 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
             </button>
           </div>
         </div>
-        <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-bold tracking-tight">신청곡 대기열</h1>
-            <span className="desk-badge" data-open={!!settings?.accepting && !error}>
-              {error ? "접수 상태 미확인" : !settings ? "불러오는 중" : settings.accepting ? "전체 접수 중" : "전체 접수 꺼짐"}
-            </span>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Link className={smallBtn} style={box} to={`/books/${ownerId}/request-wheel`} target="_blank" rel="noopener noreferrer" aria-label="신청곡 룰렛 새 탭에서 열기"><Disc3 size={16}/> 신청곡 룰렛 ↗</Link>
-            <button className={smallBtn} style={box} aria-expanded={panel === "stats"} aria-controls="request-stats"
-              onClick={() => setPanel(panel === "stats" ? null : "stats")}>
-              <ChartNoAxesColumn size={16}/> 공연·신청곡 통계
-            </button>
-            <button className={smallBtn} style={box} aria-expanded={panel==="poll"} onClick={()=>setPanel(panel==="poll"?null:"poll")}>실시간 투표</button>
-            <button className={smallBtn} style={box} aria-expanded={panel === "settings"} aria-controls="request-settings"
-              onClick={() => setPanel(panel === "settings" ? null : "settings")}>
-              <Settings2 size={15} /> 접수 설정{dirty ? " · 미저장" : ""}
-            </button>
-            <button className={smallBtn} style={box} aria-expanded={panel === "obs"} aria-controls="obs-settings"
-              onClick={() => setPanel(panel === "obs" ? null : "obs")}>
-              <Monitor size={15} /> OBS 설정
-            </button>
-            <button className={smallBtn + " desk-primary"} onClick={copyUrl}>
-              {copied ? <Check size={15} /> : <Copy size={15} />} {copied ? "복사됨" : "신청 주소 복사"}
-            </button>
-          </div>
+        <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight">신청곡 대기열</h1>
+          <button className={smallBtn + " desk-primary"} onClick={copyUrl}>
+            {copied ? <Check size={15} /> : <Copy size={15} />} {copied ? "복사됨" : "신청 주소 복사"}
+          </button>
         </header>
+        <div className="desk-summary">
+          <button type="button" onClick={() => openPanel("settings")} title="접수 설정 열기">
+            <span className="desk-badge" data-open={!!settings?.accepting && !error}>
+              {error ? "상태 미확인" : !settings ? "확인 중" : settings.accepting ? "전체 접수 중" : "전체 접수 꺼짐"}
+            </span>
+            {chzzk && <span data-live={chzzk === "접수 중"}>치지직 <b>{chzzk}</b></span>}
+            {soop && <span data-live={soop === "접수 중"}>SOOP <b>{soop}</b></span>}
+          </button>
+        </div>
+        <nav aria-label="신청곡 관리" className="desk-tabs">
+          {panels.map(([id, label, Icon]) => (
+            <button type="button" key={id} aria-pressed={panel === id} onClick={() => openPanel(id)}>
+              <Icon aria-hidden size={17} />{label}
+              {id === "queue" && okAt && !error && <b aria-label={`재생 대기 ${approvedIds.length}곡`}>{approvedIds.length}</b>}
+              {id === "settings" && dirty && <small>미저장</small>}
+            </button>
+          ))}
+        </nav>
 
+        {wheelOpened && ownerId && <div hidden={panel !== "wheel"}>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-bold text-lg">신청곡 룰렛</h2>
+            <Link className={smallBtn} style={box} to={`/books/${ownerId}/request-wheel`} target="_blank" rel="noopener noreferrer">
+              새 탭에서 별도 추첨 ↗
+            </Link>
+          </div>
+          <Wheel key={ownerId} book={ownerId} embedded />
+        </div>}
         {panel==="poll" && ownerId && <LivePoll key={`poll-${ownerId}`} mode="owner" book={ownerId} queue={queue}/> }
         {panel === "stats" && ownerId && <RequestInsights songs={songs} key={`stats-${ownerId}`} repo={repo} bookId={ownerId} labels={sources} />}
-        <section className="desk-stage mb-4 overflow-hidden rounded-2xl border" aria-label="방송 현황" data-testid="broadcast-summary">
-          <div className="grid grid-cols-1 sm:grid-cols-2">
-            <div className="flex min-w-0 items-center gap-5 p-5 sm:p-6" data-testid="sum-current">
-              <div className="desk-disc" aria-hidden="true" />
-              <div className="min-w-0">
-                <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold"><AudioLines size={17} />현재 곡</h2>
-                <p className="truncate text-xl font-bold sm:text-2xl" title={nowPlaying?.title}>{nowPlaying?.title ?? "재생 중인 곡이 없어요"}</p>
-                <p className="mt-1 truncate text-sm" style={muted}>{nowPlaying ? `${nowPlaying.artist} · ${nowPlaying.requesterName} 님 신청` : "대기열에서 재생할 곡을 선택하세요."}</p>
-              </div>
-            </div>
-            <div className="desk-next min-w-0 self-center px-5 py-4 sm:px-8" data-testid="sum-next">
-              <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold"><ListMusic size={17} />다음 곡</h2>
-              <p className="truncate text-xl font-bold" title={nextUp?.title}>{nextUp?.title ?? "다음 곡이 없어요"}</p>
-              <p className="mt-1 truncate text-sm" style={muted}>{nextUp ? `${nextUp.artist} · ${nextUp.requesterName} 님 신청` : "재생 대기 중인 신청곡이 여기에 표시돼요."}</p>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t px-5 py-3 text-[13px]" style={{ borderColor: "var(--book-chrome-border)" }}>
-            <span data-testid="sum-pending" aria-live="polite">확인 대기 <b>{pending.length}건</b>　·　재생 대기 <b>{approvedIds.length}곡</b></span>
-            <button className="inline-flex items-center gap-2 text-xs underline-offset-4 hover:underline" data-testid="sum-obs"
-              onClick={() => setPanel("obs")} aria-controls="obs-settings">
-              <Monitor size={14} />OBS 공개 대기열 · {obsState === "synced" ? "목록 일치" : obsState === "pending" ? "반영 대기 중" : "확인 불가"}
-            </button>
-          </div>
-        </section>
-
         {error && (
           <div role="alert" className="rounded-xl border px-4 py-3 text-[13px] mb-4" style={box} data-testid="request-error">
             {error}
           </div>
         )}
 
-        {ownerId && <ChzzkRequests key={"chzzk-"+ownerId} bookId={ownerId} accepting={!!settings?.accepting && !error} settingsDirty={!!dirty} />}
-        {ownerId && <SoopRequests key={`soop-${ownerId}`} onQueued={() => { if (!busyRef.current && !loadId.current) void reload(); }} bookId={ownerId} accepting={!!settings?.accepting && !error} />}
-        <section id="request-settings" hidden={panel !== "settings"} className="rounded-xl border p-4 mb-6" style={box} aria-labelledby="req-set">
-          <h2 id="req-set" className="text-[14px] font-semibold mb-3">접수 설정</h2>
-          <label className="flex items-center gap-2 text-[14px] min-h-[40px]">
-            <input
-              type="checkbox"
-              data-testid="accepting-toggle"
-              checked={draft?.accepting ?? false}
-              disabled={!draft}
-              onChange={(e) => setDraft((d) => (d ? { ...d, accepting: e.target.checked } : d))}
-              className="h-4 w-4 accent-[var(--book-accent,#fbbf24)]"
-            />
-            시청자 신청곡 받기 (꺼져 있으면 신청할 수 없어요)
-          </label>
-          <div className="grid grid-cols-2 gap-3 mt-2">
-            <label className="text-[12px]" style={muted}>
-              대기열 최대 곡 수
-              <input type="number" min={1} max={200} data-testid="max-queue" value={draft?.maxQueue ?? 30} onChange={(e) => setDraft((d) => (d ? { ...d, maxQueue: Number(e.target.value) } : d))} className="book-input w-full mt-1 rounded-lg border px-3 py-2 text-[13px] outline-none" style={{ ...box, color: "var(--book-chrome-text)" }} />
+        <div hidden={panel !== "settings"}>
+          <section id="request-settings" className="rounded-xl border p-4 mb-6" style={box} aria-labelledby="req-set">
+            <h2 id="req-set" className="text-lg font-bold mb-2">신청 조건</h2>
+            <label className="flex items-center gap-2 text-[14px] min-h-[40px]">
+              <input
+                type="checkbox"
+                data-testid="accepting-toggle"
+                checked={draft?.accepting ?? false}
+                disabled={!draft}
+                onChange={(e) => setDraft((d) => (d ? { ...d, accepting: e.target.checked } : d))}
+                className="h-4 w-4 accent-[var(--book-accent,#fbbf24)]"
+              />
+              시청자 신청곡 받기 (꺼져 있으면 신청할 수 없어요)
             </label>
-            <label className="text-[12px]" style={muted}>
-              1인당 동시 신청 수
-              <input type="number" min={1} max={10} data-testid="per-user-max" value={draft?.perUserMax ?? 2} onChange={(e) => setDraft((d) => (d ? { ...d, perUserMax: Number(e.target.value) } : d))} className="book-input w-full mt-1 rounded-lg border px-3 py-2 text-[13px] outline-none" style={{ ...box, color: "var(--book-chrome-text)" }} />
-            </label>
+            <div className="grid grid-cols-2 gap-3 mt-2">
+              <label className="text-[12px]" style={muted}>
+                대기열 최대 곡 수
+                <input type="number" min={1} max={200} data-testid="max-queue" value={draft?.maxQueue ?? 30} onChange={(e) => setDraft((d) => (d ? { ...d, maxQueue: Number(e.target.value) } : d))} className="book-input w-full mt-1 rounded-lg border px-3 py-2 text-[13px] outline-none" style={{ ...box, color: "var(--book-chrome-text)" }} />
+              </label>
+              <label className="text-[12px]" style={muted}>
+                1인당 동시 신청 수
+                <input type="number" min={1} max={10} data-testid="per-user-max" value={draft?.perUserMax ?? 2} onChange={(e) => setDraft((d) => (d ? { ...d, perUserMax: Number(e.target.value) } : d))} className="book-input w-full mt-1 rounded-lg border px-3 py-2 text-[13px] outline-none" style={{ ...box, color: "var(--book-chrome-text)" }} />
+              </label>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 mt-3">
+              <button
+                type="button"
+                data-testid="save-settings"
+                disabled={!dirty || busy}
+                onClick={() => ownerId && draft && void act(async () => { const n = normalizeSettings(draft); await repo.saveSettings(ownerId, n); setDraft(n); }, "접수 설정을 저장했어요.")}
+                className="rounded-lg px-3 min-h-[40px] text-[13px] font-semibold disabled:opacity-40"
+                style={{ backgroundColor: "var(--book-accent,#fbbf24)", color: "var(--book-accent-foreground)" }}
+              >
+                설정 저장
+              </button>
+              {dirty && <span className="text-xs font-medium" role="status">저장하면 새 설정이 적용돼요.</span>}
+              <span className="text-[12px]" style={muted}>같은 곡 중복·도배(20초 간격, 1시간 10회)는 서버가 자동으로 막아요.</span>
+            </div>
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <input readOnly aria-label="시청자 신청 주소" data-testid="request-url" value={url} onFocus={(e) => e.currentTarget.select()} className="book-input flex-1 min-w-[12rem] rounded-lg border px-3 py-2 text-[12.5px] outline-none" style={{ ...box, color: "var(--book-chrome-text)" }} />
+              <button
+                type="button"
+                className={smallBtn}
+                style={box}
+                onClick={copyUrl}
+              >
+                {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} {copied ? "복사됨" : "주소 복사"}
+              </button>
+            </div>
+            <p className="text-[13px] mt-1.5" style={muted}>이 주소를 방송 설명란/채팅 공지에 올리세요. 시청자는 로그인 없이 신청할 수 있어요.</p>
+          </section>
+
+          {(chzzk || soop) && <h2 className="mb-3 text-lg font-bold">채팅 연결</h2>}
+          <div className="desk-chats">
+            {ownerId && <ChzzkRequests onStatus={setChzzk} key={"chzzk-"+ownerId} bookId={ownerId} accepting={!!settings?.accepting && !error} settingsDirty={!!dirty} />}
+            {ownerId && <SoopRequests onStatus={setSoop} key={`soop-${ownerId}`} onQueued={() => { if (!busyRef.current && !loadId.current) void reload(); }} bookId={ownerId} accepting={!!settings?.accepting && !error} />}
           </div>
-          <div className="flex flex-wrap items-center gap-2 mt-3">
-            <button
-              type="button"
-              data-testid="save-settings"
-              disabled={!dirty || busy}
-              onClick={() => ownerId && draft && void act(async () => { const n = normalizeSettings(draft); await repo.saveSettings(ownerId, n); setDraft(n); }, "접수 설정을 저장했어요.")}
-              className="rounded-lg px-3 min-h-[40px] text-[13px] font-semibold disabled:opacity-40"
-              style={{ backgroundColor: "var(--book-accent,#fbbf24)", color: "var(--book-accent-foreground)" }}
-            >
-              설정 저장
-            </button>
-            {dirty && <span className="text-xs font-medium" role="status">저장하면 새 설정이 적용돼요.</span>}
-            <span className="text-[12px]" style={muted}>같은 곡 중복·도배(20초 간격, 1시간 10회)는 서버가 자동으로 막아요.</span>
-          </div>
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <input readOnly aria-label="시청자 신청 주소" data-testid="request-url" value={url} onFocus={(e) => e.currentTarget.select()} className="book-input flex-1 min-w-[12rem] rounded-lg border px-3 py-2 text-[12.5px] outline-none" style={{ ...box, color: "var(--book-chrome-text)" }} />
-            <button
-              type="button"
-              className={smallBtn}
-              style={box}
-              onClick={copyUrl}
-            >
-              {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} {copied ? "복사됨" : "주소 복사"}
-            </button>
-          </div>
-          <p className="text-[11.5px] mt-1.5" style={muted}>이 주소를 방송 설명란/채팅 공지에 올리세요. 시청자는 로그인 없이 신청할 수 있어요.</p>
-        </section>
+        </div>
 
         <section id="obs-settings" hidden={panel !== "obs"} className="rounded-xl border px-4 py-3 mb-6" style={box} aria-labelledby="req-obs" data-testid="obs-queue-section">
-          <h2 id="req-obs" className="text-[13.5px] font-semibold mb-1">OBS 대기열 화면 주소</h2>
-          <p className="text-[11.5px] mb-2" style={muted}>목록 일치는 서버 공개 대기열 기준이며 OBS 실행 여부는 확인할 수 없어요. OBS → 소스 추가 → 브라우저에 붙여넣으세요. 공개 주소에는 곡과 가수만 표시돼요. 신청자 표시는 OBS 브라우저에서 노래책 소유자로 로그인한 경우에만 가능해요. 승인/완료하면 몇 초 안에 바뀌어요.</p>
+          <h2 id="req-obs" className="text-lg font-bold mb-2">OBS 대기열 화면 주소</h2>
+          <p className="text-sm mb-3">OBS에서 소스 추가 → 브라우저를 선택하고 아래 주소를 붙여 넣으세요.</p>
+          <details className="mb-4 text-[13px] leading-relaxed" style={muted}>
+            <summary className="cursor-pointer">공개 범위와 목록 갱신 안내</summary>
+            공개 주소에는 곡과 가수만 표시돼요. 신청자는 OBS 브라우저에서 소유자로 로그인한 경우에만 표시할 수 있어요.
+            변경 사항은 몇 초 뒤 반영돼요. 목록 일치는 서버 공개 대기열 기준이며 OBS 실행 여부는 확인할 수 없어요.
+          </details>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-2 text-[12px]">
             <label className="block" style={muted}>대기 곡 수
               <input type="number" min={1} max={12} data-testid="qo-n" value={qo.n} onChange={(e) => setQo((v) => ({ ...v, n: Math.min(12, Math.max(1, Number(e.target.value) || 1)) }))} className="book-input w-full mt-1 rounded-lg border px-2 py-1.5 text-[13px] outline-none" style={{ ...box, color: "var(--book-chrome-text)" }} />
@@ -417,139 +429,165 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
             <a href={obsUrl} target="_blank" rel="noreferrer" className={smallBtn} style={box} data-testid="obs-queue-open">미리보기 열기</a>
             <button type="button" className={smallBtn} style={box} data-testid="to-studio" onClick={() => navigate(`/books/${ownerId}/overlay-studio`)}>Overlay Studio 에서 꾸미기</button>
           </div>
+          {panel === "obs" && ownerId && (
+            <div className="mt-4 rounded-xl bg-[#181525] text-white"><LyricsReceiverStatus bookId={ownerId} /></div>
+          )}
         </section>
 
-        <div className="desk-view-bar">
-          <div>
-            <h2>관리 목록 보기</h2>
-            <p style={muted}>이 브라우저의 내 관리 화면에만 적용돼요.</p>
-          </div>
-          <div className="desk-view-switch" role="group" aria-label="관리 목록 보기">
-            {deskViews.map(({ id, label, Icon }) => (
-              <button key={id} type="button" aria-pressed={deskView === id} onClick={() => selectView(id)}>
-                <Icon size={15} aria-hidden="true"/>{label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="desk-columns mb-5 grid items-start gap-5">
-          <div className="grid min-w-0 gap-4">
-            {ownerId && okAt && !error && !loading && !songError && (
-              <PerformanceGuide rows={rows} bookId={ownerId} now={okAt} getPrep={getPrep} />
-            )}
-            <section className="desk-column" aria-labelledby="req-pending">
-              <h2 id="req-pending" className="flex items-center gap-2 text-lg font-bold"><Inbox size={19} />확인 대기 <span>{pending.length}</span></h2>
-              {(sourceCounts.length > 0 || filter !== "all") && (
-                <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="확인 대기 경로 필터">
-                  <button aria-pressed={filter === "all"} onClick={() => setFilter("all")}>전체 {pending.length}</button>
-                  {(Object.keys(sources) as RequestSource[]).map((source) => {
-                    const count = sourceCounts.find((entry) => entry.source === source)?.pending ?? 0;
-                    return count || filter === source ? (
-                      <button key={source} aria-pressed={filter === source} onClick={() => setFilter(source)}>
-                        {sources[source]} {count}
-                      </button>
-                    ) : null;
-                  })}
+        <div hidden={panel !== "queue"}>
+          <section className="desk-stage mb-4 overflow-hidden rounded-2xl border" aria-label="방송 현황" data-testid="broadcast-summary">
+            <div className="grid grid-cols-1 sm:grid-cols-2">
+              <div className="flex min-w-0 items-center gap-5 p-5 sm:p-6" data-testid="sum-current">
+                <div className="desk-disc" aria-hidden="true" />
+                <div className="min-w-0">
+                  <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold"><AudioLines size={17} />현재 곡</h2>
+                  <p className="truncate text-xl font-bold sm:text-2xl" title={nowPlaying?.title}>{nowPlaying?.title ?? "재생 중인 곡이 없어요"}</p>
+                  <p className="mt-1 truncate text-sm" style={muted}>{nowPlaying ? `${nowPlaying.artist} · ${nowPlaying.requesterName} 님 신청` : "대기열에서 재생할 곡을 선택하세요."}</p>
                 </div>
-              )}
-              {!visiblePending.length && <p className="desk-empty" style={muted} data-testid="pending-empty">
-                {filter !== "all" ? `${sources[filter]} 확인 대기가 없어요.` : error ? "목록을 다시 확인해 주세요." : !okAt ? "목록 확인 중" : "새 신청이 없어요."}
-                {filter !== "all" && pending.length > 0 && <button className="ml-2 underline" onClick={() => setFilter("all")}>
-                  다른 경로 {pending.length}건 보기
-                </button>}
-              </p>}
-              <ul className="flex flex-col gap-2" data-testid="pending-list">
-                {visiblePending.map((r) => (
-                  <Row key={r.id} r={r} prep={preparation(r)}>
-                    <button type="button" data-testid="approve" disabled={busy} onClick={() => setStatus(r, "approved")} className={smallBtn + " desk-primary"}><Check className="h-3.5 w-3.5" /> 승인</button>
-                    <button type="button" data-testid="reject" disabled={busy} onClick={() => setStatus(r, "rejected")} className={smallBtn} style={box}><X className="h-3.5 w-3.5" /> 거절</button>
-                  </Row>
-                ))}
-              </ul>
-            </section>
-          </div>
-
-          <section className="desk-column" aria-labelledby="req-queue">
-            <h2 id="req-queue" className="flex items-center gap-2 text-lg font-bold"><ListMusic size={20} />대기열 <span>{queue.length}</span></h2>
-            {queue.length > 0 && ownerId && (
-              <div className="mb-3 rounded-xl border p-3" style={box}>
-                <p className="text-sm font-semibold" role="status">
-                  {loading ? "곡 정보 확인 중…" : songError ? "곡 정보를 불러오지 못했어요. 새로고침해 주세요." :
-                    `대기곡 준비 완료 ${readyCount}곡 · 확인 필요 ${approvedIds.length - readyCount}곡`}
-                </p>
-                <p className="mt-1 mb-2 text-xs leading-relaxed" style={muted}>
-                  저장된 MR과 모든 가사 줄의 싱크를 확인해요. 부족한 항목은 새 탭에서 수정할 수 있어요. 영상 재생은 직접 확인해 주세요.
-                </p>
-                <div className="rounded-xl bg-[#181525] text-white"><LyricsReceiverStatus bookId={ownerId} /></div>
               </div>
-            )}
-            {sourceCounts.length > 0 && (
-              <ul aria-label="신청 경로별 현황" className="mb-3 flex min-h-8 flex-wrap items-center gap-x-4 gap-y-1 text-xs" style={muted}>
-                {sourceCounts.map(({ source, pending, approved }) => (
-                  <li key={source}>{sources[source]} · 확인 대기 {pending}건 · 재생 대기 {approved}곡</li>
-                ))}
-              </ul>
-            )}
-            {queue.length === 0 && <p className="desk-empty" style={muted}>채팅 신청곡과 승인한 웹 신청곡이 여기에 표시돼요.</p>}
-            <ol className="flex flex-col gap-2" data-testid="queue-list">
-              {queue.map((r) => {
-                const i = approvedIds.indexOf(r.id);
-                return (
-                  <Row key={r.id} r={r} prep={preparation(r)} rank={i >= 0 ? i + 1 : undefined}>
-                    {r.status === "playing" ? (
-                      <>
-                        <span className="text-[12px] font-semibold" style={{ color: "var(--book-chrome-text)" }}>▶ 재생 중</span>
-                        {r.songId && <Link className={smallBtn} style={box} to={songPath(r)}>
-                          화면 열기
-                        </Link>}
-                        <button type="button" data-testid="finish" disabled={busy} onClick={() => setStatus(r, "done")} className={smallBtn} style={box}><Check className="h-3.5 w-3.5" /> 완료</button>
-                        <button type="button" data-testid="skip" disabled={busy || !ownerId} title="대기열 맨 뒤로 보내요" onClick={() => ownerId && void act(() => repo.skip(ownerId, r.id), "맨 뒤로 보냈어요.")} className={smallBtn} style={box}><SkipForward className="h-3.5 w-3.5" /> 건너뛰기</button>
-                        <button type="button" data-testid="cancel" disabled={busy} onClick={() => setStatus(r, "canceled")} className={smallBtn} style={box}><X className="h-3.5 w-3.5" /> 취소</button>
-                      </>
-                    ) : (
-                      <>
-                        <button type="button" data-testid="move-up" aria-label="위로" disabled={busy || i <= 0} onClick={() => void act(() => repo.reorder(moveInOrder(approvedIds, r.id, -1)))} className={smallBtn} style={box}><ArrowUp className="h-3.5 w-3.5" /></button>
-                        <button type="button" data-testid="move-down" aria-label="아래로" disabled={busy || i < 0 || i >= approvedIds.length - 1} onClick={() => void act(() => repo.reorder(moveInOrder(approvedIds, r.id, 1)))} className={smallBtn} style={box}><ArrowDown className="h-3.5 w-3.5" /></button>
-                        <button type="button" data-testid="play" disabled={busy || !r.songId} title={r.songId ? "" : "노래책에서 삭제된 곡이에요"} onClick={() => void play(r)} className={smallBtn} style={box}><Play className="h-3.5 w-3.5" /> 재생</button>
-                        <button type="button" data-testid="skip" disabled={busy || !ownerId || i >= approvedIds.length - 1} title="대기열 맨 뒤로 보내요" onClick={() => ownerId && void act(() => repo.skip(ownerId, r.id), "맨 뒤로 보냈어요.")} className={smallBtn} style={box}><SkipForward className="h-3.5 w-3.5" /> 건너뛰기</button>
-                        <button type="button" data-testid="remove" disabled={busy} onClick={() => setStatus(r, "canceled")} className={smallBtn} style={box}><X className="h-3.5 w-3.5" /> 취소</button>
-                      </>
-                    )}
-                  </Row>
-                );
-              })}
-            </ol>
+              <div className="desk-next min-w-0 self-center px-5 py-4 sm:px-8" data-testid="sum-next">
+                <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold"><ListMusic size={17} />다음 곡</h2>
+                <p className="truncate text-xl font-bold" title={nextUp?.title}>{nextUp?.title ?? "다음 곡이 없어요"}</p>
+                <p className="mt-1 truncate text-sm" style={muted}>{nextUp ? `${nextUp.artist} · ${nextUp.requesterName} 님 신청` : "재생 대기 중인 신청곡이 여기에 표시돼요."}</p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t px-5 py-3 text-[13px]" style={{ borderColor: "var(--book-chrome-border)" }}>
+              <span data-testid="sum-pending" aria-live="polite">확인 대기 <b>{pending.length}건</b>　·　재생 대기 <b>{approvedIds.length}곡</b></span>
+              <button className="inline-flex items-center gap-2 text-xs underline-offset-4 hover:underline" data-testid="sum-obs"
+                onClick={() => openPanel("obs")} aria-controls="obs-settings">
+                <Monitor size={14} />OBS 공개 대기열 · {obsState === "synced" ? "목록 일치" : obsState === "pending" ? "반영 대기 중" : "확인 불가"}
+              </button>
+            </div>
           </section>
 
+          <div className="desk-columns mb-5 grid items-start gap-5" data-waiting={pending.length > 0}>
+            <div className="grid min-w-0 gap-4">
+              {ownerId && okAt && !error && !loading && !songError && (
+                <PerformanceGuide rows={rows} bookId={ownerId} now={okAt} getPrep={getPrep} />
+              )}
+              <section className="desk-column" aria-labelledby="req-pending">
+                <h2 id="req-pending" className="flex items-center gap-2 text-lg font-bold"><Inbox size={19} />확인 대기 <span>{pending.length}</span></h2>
+                {(sourceCounts.some(entry => entry.pending > 0) || filter !== "all") && (
+                  <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="확인 대기 경로 필터">
+                    <button aria-pressed={filter === "all"} onClick={() => setFilter("all")}>전체 {pending.length}</button>
+                    {(Object.keys(sources) as RequestSource[]).map((source) => {
+                      const count = sourceCounts.find((entry) => entry.source === source)?.pending ?? 0;
+                      return count || filter === source ? (
+                        <button key={source} aria-pressed={filter === source} onClick={() => setFilter(source)}>
+                          {sources[source]} {count}
+                        </button>
+                      ) : null;
+                    })}
+                  </div>
+                )}
+                {!visiblePending.length && <p className="desk-empty" style={muted} data-testid="pending-empty">
+                  {filter !== "all" ? `${sources[filter]} 확인 대기가 없어요.` : error ? "목록을 다시 확인해 주세요." : !okAt ? "목록 확인 중" : "새 신청이 없어요."}
+                  {filter !== "all" && pending.length > 0 && <button className="ml-2 underline" onClick={() => setFilter("all")}>
+                    다른 경로 {pending.length}건 보기
+                  </button>}
+                </p>}
+                <ul className="flex flex-col gap-2" data-testid="pending-list">
+                  {visiblePending.map((r) => (
+                    <Row key={r.id} r={r} prep={preparation(r)}>
+                      <button type="button" data-testid="approve" disabled={busy} onClick={() => setStatus(r, "approved")} className={smallBtn + " desk-primary"}><Check className="h-3.5 w-3.5" /> 승인</button>
+                      <button type="button" data-testid="reject" disabled={busy} onClick={() => setStatus(r, "rejected")} className={smallBtn} style={box}><X className="h-3.5 w-3.5" /> 거절</button>
+                    </Row>
+                  ))}
+                </ul>
+              </section>
+            </div>
+
+            <section className="desk-column" aria-labelledby="req-queue">
+              <div className="desk-view-bar">
+                <h2 id="req-queue" className="flex items-center gap-2 text-lg font-bold"><ListMusic size={20} />재생 목록 <span>{queue.length}</span></h2>
+                <div className="desk-view-switch" role="group" aria-label="관리 목록 보기" title="이 브라우저의 관리 화면에만 적용돼요">
+                  {deskViews.map(({ id, label, Icon }) => (
+                    <button key={id} type="button" aria-pressed={deskView === id} onClick={() => selectView(id)}>
+                      <Icon size={15} aria-hidden="true"/>{label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {queue.length > 0 && ownerId && (
+                <details className="mb-3 rounded-xl border p-3" style={box}>
+                  <summary className="cursor-pointer text-sm font-semibold">
+                    {loading ? "곡 정보 확인 중…" : songError ? "곡 정보를 불러오지 못했어요. 새로고침해 주세요." :
+                      `대기곡 준비 완료 ${readyCount}곡 · 확인 필요 ${approvedIds.length - readyCount}곡`}
+                  </summary>
+                  <p className="mt-1 mb-2 text-xs leading-relaxed" style={muted}>
+                    저장된 MR과 모든 가사 줄의 싱크를 확인해요. 부족한 항목은 새 탭에서 수정할 수 있어요. 영상 재생은 직접 확인해 주세요.
+                  </p>
+                  {sourceCounts.length > 0 && (
+                    <ul aria-label="신청 경로별 현황" className="mt-3 flex min-h-8 flex-wrap items-center gap-x-4 gap-y-1 text-xs" style={muted}>
+                      {sourceCounts.map(({ source, pending, approved }) => (
+                        <li key={source}>{sources[source]} · 확인 대기 {pending}건 · 재생 대기 {approved}곡</li>
+                      ))}
+                    </ul>
+                  )}
+                </details>
+              )}
+              {queue.length === 0 && <p className="desk-empty" style={muted}>채팅 신청곡과 승인한 웹 신청곡이 여기에 표시돼요.</p>}
+              <ol className="flex flex-col gap-2" data-testid="queue-list">
+                {queue.map((r) => {
+                  const i = approvedIds.indexOf(r.id);
+                  return (
+                    <Row key={r.id} r={r} prep={preparation(r)} rank={i >= 0 ? i + 1 : undefined}>
+                      {r.status === "playing" ? (
+                        <>
+                          <span className="text-[12px] font-semibold" style={{ color: "var(--book-chrome-text)" }}>▶ 재생 중</span>
+                          {r.songId && <Link className={smallBtn} style={box} to={songPath(r)}>
+                            화면 열기
+                          </Link>}
+                          <button type="button" data-testid="finish" disabled={busy} onClick={() => setStatus(r, "done")} className={smallBtn} style={box}><Check className="h-3.5 w-3.5" /> 완료</button>
+                          <button type="button" data-testid="skip" disabled={busy || !ownerId} title="대기열 맨 뒤로 보내요" onClick={() => ownerId && void act(() => repo.skip(ownerId, r.id), "맨 뒤로 보냈어요.")} className={smallBtn} style={box}><SkipForward className="h-3.5 w-3.5" /> 건너뛰기</button>
+                          <button type="button" data-testid="cancel" disabled={busy} onClick={() => setStatus(r, "canceled")} className={smallBtn} style={box}><X className="h-3.5 w-3.5" /> 취소</button>
+                        </>
+                      ) : (
+                        <>
+                          <button type="button" data-testid="move-up" aria-label="위로" disabled={busy || i <= 0} onClick={() => void act(() => repo.reorder(moveInOrder(approvedIds, r.id, -1)))} className={smallBtn} style={box}><ArrowUp className="h-3.5 w-3.5" /></button>
+                          <button type="button" data-testid="move-down" aria-label="아래로" disabled={busy || i < 0 || i >= approvedIds.length - 1} onClick={() => void act(() => repo.reorder(moveInOrder(approvedIds, r.id, 1)))} className={smallBtn} style={box}><ArrowDown className="h-3.5 w-3.5" /></button>
+                          <button type="button" data-testid="play" disabled={busy || !r.songId} title={r.songId ? "" : "노래책에서 삭제된 곡이에요"} onClick={() => void play(r)} className={smallBtn} style={box}><Play className="h-3.5 w-3.5" /> 재생</button>
+                          <button type="button" data-testid="skip" disabled={busy || !ownerId || i >= approvedIds.length - 1} title="대기열 맨 뒤로 보내요" onClick={() => ownerId && void act(() => repo.skip(ownerId, r.id), "맨 뒤로 보냈어요.")} className={smallBtn} style={box}><SkipForward className="h-3.5 w-3.5" /> 건너뛰기</button>
+                          <button type="button" data-testid="remove" disabled={busy} onClick={() => setStatus(r, "canceled")} className={smallBtn} style={box}><X className="h-3.5 w-3.5" /> 취소</button>
+                        </>
+                      )}
+                    </Row>
+                  );
+                })}
+              </ol>
+            </section>
+
+          </div>
+
+          <details className="rounded-xl border" style={box}>
+            <summary className="cursor-pointer select-none px-4 py-3 text-[13.5px] font-medium min-h-[44px] flex items-center">처리된 신청 ({finished.length})</summary>
+            <div className="px-4 pb-4">
+              <ul className="flex flex-col gap-2" data-testid="finished-list">
+                {finished.map((r) => (
+                  <Row key={r.id} r={r}>
+                    <span className="text-[12px]" style={muted}>{r.status === "done" ? "완료" : r.status === "canceled" ? "취소" : "거절"}</span>
+                    {(r.status === "rejected") && <button type="button" disabled={busy} onClick={() => setStatus(r, "pending", "확인 대기로 되돌렸어요.")} className={smallBtn} style={box}>되돌리기</button>}
+                  </Row>
+                ))}
+              </ul>
+              {finished.length > 0 && ownerId && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  className={`${smallBtn} mt-3`}
+                  style={box}
+                  onClick={async () => {
+                    const ok = await confirmAsync({ title: "처리된 기록을 지울까요?", message: "완료/거절된 신청 기록만 삭제돼요. 대기 중인 신청은 그대로예요.", confirmLabel: "기록 삭제", tone: "danger" });
+                    if (ok) void act(() => repo.clearFinished(ownerId), "처리된 기록을 지웠어요.");
+                  }}
+                >
+                  처리된 기록 지우기
+                </button>
+              )}
+            </div>
+          </details>
         </div>
 
-        <details className="rounded-xl border" style={box}>
-          <summary className="cursor-pointer select-none px-4 py-3 text-[13.5px] font-medium min-h-[44px] flex items-center">처리된 신청 ({finished.length})</summary>
-          <div className="px-4 pb-4">
-            <ul className="flex flex-col gap-2" data-testid="finished-list">
-              {finished.map((r) => (
-                <Row key={r.id} r={r}>
-                  <span className="text-[12px]" style={muted}>{r.status === "done" ? "완료" : r.status === "canceled" ? "취소" : "거절"}</span>
-                  {(r.status === "rejected") && <button type="button" disabled={busy} onClick={() => setStatus(r, "pending", "확인 대기로 되돌렸어요.")} className={smallBtn} style={box}>되돌리기</button>}
-                </Row>
-              ))}
-            </ul>
-            {finished.length > 0 && ownerId && (
-              <button
-                type="button"
-                disabled={busy}
-                className={`${smallBtn} mt-3`}
-                style={box}
-                onClick={async () => {
-                  const ok = await confirmAsync({ title: "처리된 기록을 지울까요?", message: "완료/거절된 신청 기록만 삭제돼요. 대기 중인 신청은 그대로예요.", confirmLabel: "기록 삭제", tone: "danger" });
-                  if (ok) void act(() => repo.clearFinished(ownerId), "처리된 기록을 지웠어요.");
-                }}
-              >
-                처리된 기록 지우기
-              </button>
-            )}
-          </div>
-        </details>
       </div>
     </main>
   );

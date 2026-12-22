@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { soopApi, startSoop, type SoopState } from "../services/soopSession";
 
-export function SoopRequests({ bookId, accepting, onQueued }: { bookId: string; accepting: boolean; onQueued: () => void }) {
+export function SoopRequests({ onStatus, bookId, accepting, onQueued }: { onStatus: (label: string) => void; bookId: string; accepting: boolean; onQueued: () => void }) {
   const [clientId, setClientId] = useState("");
   const [state, setState] = useState<SoopState>({});
   const session = useRef<ReturnType<typeof startSoop>>(undefined);
@@ -17,6 +17,9 @@ export function SoopRequests({ bookId, accepting, onQueued }: { bookId: string; 
     };
   }, [bookId]);
 
+  const summary = !clientId ? "" : state.busy ? "처리 중" : !state.channelId ?
+    (state.notice ? "재연결 필요" : "미연결") : accepting && state.enabled ? "접수 중" : "연결 · 꺼짐";
+  useEffect(() => { onStatus(summary); }, [onStatus, summary]);
   if (!clientId) return null;
   const button = "rounded-lg border border-current px-3 min-h-10 font-medium disabled:opacity-50";
   const live = state.channelId && accepting && state.enabled;
@@ -34,7 +37,7 @@ export function SoopRequests({ bookId, accepting, onQueued }: { bookId: string; 
       </div>
       {state.channelId && <p className="break-all">연결 채널 · {state.channelId}</p>}
       <p><strong>!신청 곡제목</strong>으로 한 곡이 정해지면 승인 없이 재생 대기열에 들어가요. 재생은 직접 시작해요.</p>
-      <p>투표 중에는 <strong>!투표 1</strong>처럼 후보 번호를 보내세요. 관리 탭을 열어 두세요.</p>
+      <p>투표 중에는 <strong>!투표 1</strong>처럼 후보 번호를 보내세요.</p>
       <p style={{ color: "var(--book-chrome-muted)" }}>접수 중에는 이 탭을 열어 두세요. 이 페이지를 벗어나거나 새로고침하면 다시 연결해야 해요.{" "}
         <a className="underline" href="/privacy/soop" target="_blank" rel="noreferrer">SOOP 개인정보 처리 안내</a>
       </p>
