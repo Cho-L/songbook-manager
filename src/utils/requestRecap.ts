@@ -14,7 +14,7 @@ export function recapData(stats: ReturnType<typeof requestStats>, time: number, 
   };
 }
 
-export type RecapData = ReturnType<typeof recapData> & { kind?: "performance" };
+export type RecapData = ReturnType<typeof recapData> & { kind?: "performance"|"broadcast"; metrics?:[string,string][] };
 
 export function shorten(text: string, fits: (s: string) => boolean) {
   const clean = text.replace(/\s+/g," ").trim();
@@ -84,17 +84,18 @@ export async function drawRecap(canvas: HTMLCanvasElement, data: RecapData, them
   }
   text(channel.trim() || "SONGBOOK MANAGER",local ? 160 : 64,100,32,750,"#fff",420);
   const performance = data.kind === "performance";
-  text(performance ? "공연 결산" : "신청곡 결산",60,sky-121,90,850);
+  const broadcast = data.kind==="broadcast";
+  text(broadcast ? "방송 결산" : performance ? "공연 결산" : "신청곡 결산",60,sky-121,90,850);
   text(data.period,65,sky-53,35,550,"#eef1ff");
   const band = vertical ? 182 : 152;
   box(60,sky,960,band,32,"#ffffff10");
-  (performance ? ["완료 기록","곡 수","직접 선곡"] : ["총 신청","신청된 곡","완료"]).forEach((label,i) => {
+  (data.metrics?.map(m=>m[0]) ?? (performance ? ["완료 기록","곡 수","직접 선곡"] : ["총 신청","신청된 곡","완료"])).forEach((label,i) => {
     const x = 100 + i*318;
     text(label,x,sky+band/2-21,29,500,"#c3c8d8");
-    text([data.total,data.unique,data.done][i] + (i===1 ? "곡" : performance ? "회" : "건"),x,sky+band/2+51,58,800,color);
+    text(data.metrics?.[i][1] ?? [data.total,data.unique,data.done][i] + (i===1 ? "곡" : performance ? "회" : "건"),x,sky+band/2+51,broadcast ? 46 : 58,800,color,285);
   });
   const start = sky+band+(vertical?87:73);
-  text(performance ? "완료 기록이 많은 곡" : "많이 신청한 곡",64,start,39,750);
+  text(broadcast && !data.total ? "이날의 선곡" : performance ? "완료 기록이 많은 곡" : "많이 신청한 곡",64,start,39,750);
   const step = vertical ? 139 : 115;
   data.top.forEach(({title,artist,count},i) => {
     const y = start + 35 + i*step;
@@ -102,7 +103,7 @@ export async function drawRecap(canvas: HTMLCanvasElement, data: RecapData, them
     text("0"+(i+1),64,y+step/2+13,38,800,color);
     text(title,162,y+step/2-1,36,700,"#fff",652);
     text(artist,162,y+step/2+37,27,500,"#bac1d9",652);
-    text(count+(performance ? "회" : "건"),1014,y+step/2+12,36,750,"#fff",170,true);
+    if (count) text(count+(performance ? "회" : "건"),1014,y+step/2+12,36,750,"#fff",170,true);
   });
   text(data.scope,64,h-65,24,500,"#b5bbce",690);
   text("송북매니저",1014,h-65,28,800,color,220,true);

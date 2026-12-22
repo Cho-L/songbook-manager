@@ -1,4 +1,4 @@
-export type Sheet = { start:number; lines:string[]; closed:boolean };
+export type Sheet = { start:number; lines:string[]; closed:boolean; end?:number; tracks?:{title:string;artist:string}[] };
 export const chapterKey = (book:string) => "songbook:chapters:v1:" + book;
 export const active = (sheet:Sheet, now:number) =>
   !sheet.closed && now >= sheet.start && now - sheet.start < 12 * 3600000;
@@ -17,7 +17,7 @@ export function append(sheet:Sheet, now:number, title:string, artist:string) {
   if (lines.at(-1) === line) return sheet;
   if (lines.length === 1 && line.startsWith("00:00 ")) lines.pop();
   lines.push(line);
-  return { ...sheet, lines };
+  return { ...sheet, lines, tracks:sheet.tracks && [...sheet.tracks,{title,artist}] };
 }
 
 export function chapterHint(lines:string[]) {
