@@ -1,0 +1,170 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useParams } from "react-router-dom";
+import { BarChart3 } from "lucide-react";
+import { supabase } from "../services/supabaseClient";
+import { isUuid, type SongRequest } from "../utils/songRequest";
+import "./LivePoll.css";
+
+type Poll = { id:string; closed:boolean; seconds:number; options:{title:string;artist:string;votes:number}[] };
+type Reply = {poll:Poll|null; result:string};
+type Mode = "owner"|"viewer"|"obs";
+const key = (book:string) => "songbook:live-poll:"+book;
+
+function identity(book:string, id:string) {
+  const stored = localStorage.getItem(key(book))?.split(":");
+  if (stored?.[0] === id && isUuid(stored[1])) return stored[1];
+  const token = crypto.randomUUID();
+  localStorage.setItem(key(book),id+":"+token);
+  return token;
+}
+
+async function request(book:string, signal:AbortSignal, ballot?:{id:string;choice:number;token:string}):Promise<Reply> {
+  const response = await fetch("/api/live-poll?book="+encodeURIComponent(book), {
+    signal:AbortSignal.any([signal,AbortSignal.timeout(10000)]), cache:"no-store",
+    ...(ballot && {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(ballot)}),
+  });
+  if (!response.ok) throw new Error("poll");
+  const data = await response.json();
+  if (data.poll !== null && (!isUuid(data.poll?.id) || !Array.isArray(data.poll.options))) throw new Error("poll");
+  return data;
+}
+
+export function LivePoll({book,mode,queue=[]}:{book:string;mode:Mode;queue?:SongRequest[]}) {
+  const [poll,setPoll] = useState<Poll|null>();
+  const [failed,setFailed] = useState(false);
+  const [busy,setBusy] = useState(false);
+  const [notice,setNotice] = useState("");
+  const [selected,setSelected] = useState<string[]>([]);
+  const [duration,setDuration] = useState(60);
+  const [voted,setVoted] = useState("");
+  const [time,setTime] = useState(0);
+  const active = useRef<AbortController|null>(null);
+  const lastId = useRef<string|null>(null);
+  const overlay = mode === "obs";
+  const owner = mode === "owner";
+  const obsUrl = location.origin+"/overlay/poll/"+encodeURIComponent(book);
+
+  const sync = useCallback(async (action?: "start"|"close"|"clear"|number, id?:string, candidates?:string[], seconds?:number) => {
+    if (active.current && !action) return;
+    active.current?.abort();
+    const controller = new AbortController();
+    active.current = controller;
+    const signal = controller.signal;
+    if (action) { setBusy(true); setNotice(""); }
+    try {
+      let ballot;
+      if (typeof action === "number" && id) {
+        const token = navigator.locks ? await navigator.locks.request(key(book),()=>identity(book,id)) : identity(book,id);
+        ballot = {id,choice:action,token};
+      } else if (action) {
+        if (!supabase) throw new Error("setup");
+        const {error} = await supabase.rpc("manage_live_poll", {
+          p_book:book,p_action:action,p_id:id ?? null,p_candidates:candidates ?? null,p_seconds:seconds ?? null,
+        }).abortSignal(AbortSignal.any([signal,AbortSignal.timeout(10000)]));
+        if (error) throw new Error("manage");
+      }
+      const data = await request(book,signal,ballot);
+      if (signal.aborted) return;
+      const next = data.poll;
+      if ((next?.id ?? null) !== lastId.current) {
+        setNotice("");
+        lastId.current = next?.id ?? null;
+        setSelected([]);
+        if (mode === "viewer" && next) {
+          try { setVoted(localStorage.getItem(key(book)+":voted") ?? ""); } catch { setVoted(""); }
+        }
+      }
+      if (mode === "viewer" && next?.closed) {
+        try {
+          const stored = localStorage.getItem(key(book));
+          if (stored?.startsWith(next.id+":")) localStorage.removeItem(key(book));
+        } catch { /* Storage may be off. */ }
+      }
+      setPoll(next);
+      setTime(next?.seconds ?? 0);
+      setFailed(false);
+      if (ballot) {
+        if (data.result === "accepted" || data.result === "duplicate") {
+          setVoted(ballot.id);
+          try { localStorage.setItem(key(book)+":voted",ballot.id); } catch { /* Server still enforces uniqueness. */ }
+          setNotice(data.result === "accepted" ? "한 표를 보냈어요." : "이미 참여한 투표예요.");
+        } else setNotice(data.result === "limited" ? "잠시 후 다시 투표해 주세요." : "투표가 변경되었거나 마감됐어요.");
+      }
+    } catch {
+      if (!signal.aborted) {
+        setFailed(true);
+        if (action) setNotice("처리 결과를 확인하지 못했어요. 연결과 브라우저 저장 설정을 확인해 주세요.");
+      }
+    } finally {
+      if (active.current === controller) { active.current = null; setBusy(false); }
+    }
+  },[book,mode]);
+
+  const frequency = overlay ? 3000 : !owner && !poll ? 12000 : 5000;
+  useEffect(()=>{
+    const check = () => { if (overlay || !document.hidden) void sync(); };
+    const first = setTimeout(check,0);
+    const interval = setInterval(check,frequency);
+    document.addEventListener("visibilitychange",check);
+    return ()=>{ clearTimeout(first); clearInterval(interval); active.current?.abort(); active.current=null;
+      document.removeEventListener("visibilitychange",check); };
+  },[sync,overlay,frequency]);
+  useEffect(()=>{
+    if (!poll || poll.closed) return;
+    const timer = setInterval(()=>setTime(t=>Math.max(0,t-1)),1000);
+    return ()=>clearInterval(timer);
+  },[poll]);
+
+  if (!owner && !poll) return null;
+  if (overlay && failed) return null;
+  const available = queue.filter(r=>r.bookId===book && r.songId && r.status==="approved");
+  const choices = selected.filter(id=>available.some(r=>r.id===id));
+  const total = poll?.options.reduce((n,s)=>n+s.votes,0) ?? 0;
+  const top = Math.max(0,...(poll?.options.map(s=>s.votes) ?? []));
+  const tie = poll?.options.filter(s=>s.votes===top).length !== 1;
+  const canVote = mode==="viewer" && poll && !poll.closed && voted!==poll.id && time>0 && !failed;
+  return <section className={"poll-card poll-"+mode} aria-label="실시간 신청곡 투표">
+    <header><h2><BarChart3 size={20}/> 다음 곡 투표</h2>
+      {poll && <b>{failed ? "연결 확인 중" : poll.closed ? "투표 종료" : time ? time+"초 남음" : "마감 확인 중"} · {total}표</b>}</header>
+    {poll && <div className="poll-options">
+      {poll.options.map((o,i)=>{
+        const percent = total ? Math.round(o.votes*100/total) : 0;
+        const win = poll.closed && top>0 && o.votes===top;
+        const content = <><i style={{width:percent+"%"}}/><span>{win && (tie ? "공동 1위 · " : "1위 · ")}{o.title}<small>{o.artist}</small></span>
+          <strong>{percent}%<small>{o.votes}표</small></strong></>;
+        return canVote ? <button type="button" disabled={busy} key={i} onClick={()=>void sync(i+1,poll.id)}>{content}</button> :
+          <div key={i} data-win={win}>{content}</div>;
+      })}
+    </div>}
+    {mode==="viewer" && poll && !poll.closed && <p>{voted===poll.id ? "참여 완료" : "원하는 곡을 누르면 바로 투표해요. 브라우저당 한 표예요. 중복·도배 방지를 위해 브라우저와 접속 IP에서 만든 회차별 코드를 마감 처리까지 사용해요."}</p>}
+    {!overlay && failed && <p role="alert">최신 집계를 확인하지 못했어요. <button onClick={()=>void sync()}>다시 확인</button></p>}
+    {owner && <>
+      {poll===undefined && !failed && <p>투표 확인 중…</p>}
+      {poll===null && <fieldset disabled={busy || failed}>
+        <legend>재생 대기 중인 곡 2~5개를 선택하세요. 같은 곡은 한 번만 넣을 수 있어요.</legend>
+        <div className="poll-pick">{available.map(r=><label key={r.id}>
+          <input type="checkbox" checked={choices.includes(r.id)} disabled={choices.length>=5 && !choices.includes(r.id)}
+            onChange={e=>setSelected(e.target.checked?[...choices,r.id]:choices.filter(id=>id!==r.id))}/>
+          {r.title} · {r.artist}</label>)}</div>
+        <div className="poll-actions"><select aria-label="투표 시간" value={duration} onChange={e=>setDuration(Number(e.target.value))}>
+          {[30,60,120,300].map(t=><option key={t} value={t}>{t<60?"30초":t/60+"분"}</option>)}</select>
+          <button disabled={choices.length<2} onClick={()=>void sync("start",undefined,choices,duration)}>투표 시작 · {choices.length}곡</button></div>
+      </fieldset>}
+      {poll && <div className="poll-actions">
+        <button disabled={busy || failed} onClick={()=>void sync(poll.closed?"clear":"close",poll.id)}>
+          {poll.closed?"결과 내리고 새 투표 준비":"지금 마감"}</button>
+      </div>}
+      <p>시청자는 신청 페이지에서 참여해요. 후보가 대기열을 벗어나면 자동 마감돼요. 재생 순서는 바뀌지 않아요. 마감한 결과는 직접 내릴 때까지 공개돼요.</p>
+      <label>OBS 브라우저 소스 주소 · 720 × 600
+        <input readOnly value={obsUrl} onFocus={e=>e.target.select()}/></label>
+      <button onClick={async()=>{try {await navigator.clipboard.writeText(obsUrl); setNotice("OBS 주소를 복사했어요.");}
+        catch {setNotice("주소를 선택해 직접 복사해 주세요.");}}}>OBS 주소 복사</button>
+    </>}
+    {notice && <p role="status">{notice}</p>}
+  </section>;
+}
+
+export function PollOverlay() {
+  const {ownerId} = useParams();
+  return ownerId && isUuid(ownerId) ? <LivePoll key={ownerId} book={ownerId} mode="obs"/> : null;
+}

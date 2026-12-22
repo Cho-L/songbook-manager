@@ -13,6 +13,7 @@
 import { handleSongMetadata } from "../src/server/songMetadataHandler";
 import { handleYoutubeSearch } from "../src/server/youtubeSearchHandler";
 import { handleSongRequests } from "../src/server/songRequestHandler";
+import { handleLivePoll } from "../src/server/livePollHandler";
 import { handleOverlayConfig } from "../src/server/overlayConfigHandler";
 
 import { handleSoopRoute } from "../src/server/soopCallback";
@@ -25,6 +26,7 @@ export default {
     const soop = handleSoopRoute(request, env);
     if (soop) return soop;
 
+    if (url.pathname === "/api/live-poll") return handleLivePoll(request, env);
     if (url.pathname === "/api/song-metadata") return handleSongMetadata(request, env);
 
     if (url.pathname === "/api/youtube-search") {
