@@ -95,9 +95,11 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
   }
   const { design } = useBookDesign(ownerId);
   const repo = useMemo(() => getAdminRequestRepository(), []);
-  const [panel, setPanel] = useState<Panel>(() =>
-    new URLSearchParams(window.location.search).has("chzzk") ? "settings" : "queue");
-  const [wheelOpened, setWheelOpened] = useState(false);
+  const [panel, setPanel] = useState<Panel>(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.has("chzzk") ? "settings" : panels.find(([id])=>id===params.get("panel"))?.[0] ?? "queue";
+  });
+  const [wheelOpened, setWheelOpened] = useState(panel==="wheel");
   const [chzzk, setChzzk] = useState("");
   const [soop, setSoop] = useState("");
   function openPanel(next: Panel) {
@@ -295,6 +297,7 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
           <Link to={`/books/${ownerId}`}  className="inline-flex items-center gap-1">
             <ChevronLeft size={16} /> 노래책
           </Link>
+          <Link target="_blank" rel="noopener noreferrer" to={`/guide?book=${ownerId}&group=방송 진행`} aria-label="사용 가이드 새 탭에서 열기">사용 가이드 ↗</Link>
           <div className="flex items-center gap-3" data-testid="sum-note">
             <span>{error ? "갱신 실패 · " : ""}마지막 갱신 {updatedText}</span>
             <button type="button" onClick={() => { void reloadSongs(); void act(async () => undefined); }} disabled={busy} className="inline-flex items-center gap-1" aria-label="새로고침">

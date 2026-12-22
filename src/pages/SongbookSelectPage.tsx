@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { LogIn, LogOut, ShieldCheck, ChevronRight, Music2, Send, Play } from "lucide-react";
+import { BookOpen, LogIn, LogOut, ShieldCheck, ChevronRight, Music2, Send, Play } from "lucide-react";
 import { QuickSearch } from "../components/layout/QuickSearch";
 import { matchBook } from "../utils/lobbySearch";
 import type { Song } from "../types/song";
@@ -183,6 +183,9 @@ export function SongbookSelectPage() {
             <Link to="/broadcast-demo"
               className="lobby-action inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
               <Play className="size-4" aria-hidden="true" /> 샘플 방송 체험
+            </Link>
+            <Link to="/guide" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/40 bg-[#30162b]/90 px-4 text-sm font-semibold text-white hover:bg-[#633051]">
+              <BookOpen size={16} aria-hidden/> 사용 가이드
             </Link>
             <UpdateNotice className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/40 bg-[#30162b]/90 px-4 text-sm font-semibold text-white hover:bg-[#633051] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white" />
           </div>
