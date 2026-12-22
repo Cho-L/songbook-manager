@@ -1,3 +1,5 @@
+import { BroadcastChapters } from "../components/BroadcastChapters";
+import { markTrack } from "../services/markTrack";
 import { RecordPerformance } from "../components/song/RecordPerformance";
 import { usePerformanceRecorder } from "../hooks/useDirectPlays";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -230,6 +232,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
   // 기존 SongMode와 동일한 IFrame Player 훅 재사용. onEnded로 다음 곡 자동 진행(연속 공연).
   const directBook = ownerId && currentUser?.id === ownerId && song?.ownerId === ownerId &&
     !rehearsal && !requested && !interrupted ? ownerId : undefined;
+  const chapterBook = ownerId && currentUser?.id === ownerId && song?.ownerId === ownerId && !rehearsal ? ownerId : undefined;
   const recorder = usePerformanceRecorder(directBook, song?.id, playerContainerId);
   const player = useYouTubePlayer(
     playerContainerId,
@@ -238,7 +241,8 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
     covered => {
       recorder.ended(covered);
       onPlayerEnded();
-    }
+    },
+    chapterBook && song ? time => markTrack(chapterBook,song,time) : undefined
   );
   const { currentTime, duration, playbackError, phase, seekCount, getNow, getRate } = player;
   // SongMode 에서 맞춰 둔 곡별 가사 싱크 보정값을 그대로 쓴다 (공연 화면에는 조절 버튼이 없다)
@@ -364,6 +368,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
         style={bookStyle}
       >
         <p className="text-2xl font-semibold font-serif mb-2">{rehearsal ? "리허설을 마쳤어요" : "🎉 공연이 끝났습니다"}</p>
+        {showRequestPanel && ownerId && <BroadcastChapters key={ownerId} book={ownerId} />}
         <p className="text-sm mb-8" style={{ color: CHROME_MUTED }}>
           {rehearsal || startIndex > 0 ? "플레이리스트의 마지막 곡까지 진행했어요." : `${total}곡을 모두 불렀어요.`}
         </p>
@@ -454,6 +459,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
       </div>
 
       <header className="stage-heading">
+        {chapterBook && <BroadcastChapters key={chapterBook} book={chapterBook} track={song} />}
         {directBook && <RecordPerformance key={playerContainerId} bookId={directBook} onComplete={recorder.mark} />}
           <h1 className="text-2xl lg:text-3xl font-semibold font-serif break-words">
             {song.title}

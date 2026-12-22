@@ -1,3 +1,4 @@
+import { BroadcastChapters } from "./BroadcastChapters";
 import { PerformanceReport } from "./PerformanceReport";
 import type { Song } from "../types/song";
 import { RequestRecap } from "./RequestRecap";
@@ -35,6 +36,7 @@ export function RequestInsights({ repo, bookId, labels, songs }: Props) {
   const recap = useMemo(() => ready && stats && recapData(stats,ready.time,ready.rows.length > STATS_LIMIT), [ready,stats]);
   const peak = stats ? Math.max(1, ...stats.daily.map(d => d.count)) : 1;
   return <section id="request-stats" className="insights" aria-label="신청곡 통계">
+    <BroadcastChapters key={bookId} book={bookId} />
     {snapshot && <PerformanceReport songs={songs} bookId={bookId} snapshot={snapshot}/>}
     <div className="insight-bar">
       <h2>신청곡 통계</h2>
