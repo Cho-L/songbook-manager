@@ -4,6 +4,7 @@ import { FeaturedSongs } from "../components/BookBrand";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { confirmAsync, notify } from "../components/ui/feedback";
 import {
+  BookOpen,
   Plus,
   ChevronDown,
   ChevronLeft,
@@ -463,6 +464,7 @@ export function HomePage({
           {currentUser && currentUser.id === ownerId && (
             <Link to={`/books/${ownerId}/requests`}><Send size={16}/>신청곡 대기열</Link>
           )}
+          <Link className="book-guide" to={`/guide?book=${encodeURIComponent(ownerId ?? "")}`}><BookOpen size={16} aria-hidden/>사용 가이드</Link>
           <UpdateNotice className="book-news"/>
           {(isOwner || currentUser || hasMotion) && <button type="button" aria-expanded={toolsOpen} aria-controls="book-tools"
             onClick={() => setToolsOpen(!toolsOpen)}>
