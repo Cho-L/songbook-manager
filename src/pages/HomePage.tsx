@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { confirmAsync, notify } from "../components/ui/feedback";
 import {
   Plus,
+  ChevronDown,
   ChevronLeft,
   LogOut,
   Trash2,
@@ -174,6 +175,7 @@ export function HomePage({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [showPlaylistPicker, setShowPlaylistPicker] = useState(false);
 
+  const [toolsOpen, setToolsOpen] = useState(false);
   const isOwner = canManageBook(currentUser, ownerId);
 
   useEffect(() => {
@@ -454,83 +456,36 @@ export function HomePage({
         } as React.CSSProperties
       }
     >
-      <div className="px-5 lg:px-8 pt-5 flex flex-wrap items-center justify-between gap-y-2">
-        <button
-          onClick={() => navigate("/")}
-          className={NAV_LINK}
-        >
-          <ChevronLeft className="h-4 w-4" /> 노래책 선택
-        </button>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          {hasMotion && <button className={NAV_LINK + " motion-toggle"} type="button"
-            onClick={() => setMotionPaused(paused => !paused)}>
-            {motionPaused ? "배경 효과 켜기" : "배경 효과 끄기"}
-          </button>}
-          <UpdateNotice className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-[color:var(--book-chrome-text)] hover:underline" />
-          {isOwner && (
-            <button
-              type="button"
-              onClick={() => navigate(`/books/${ownerId}/broadcast-prep`)}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[var(--book-chrome-border)] px-3 text-[13px] font-semibold text-[var(--book-chrome-text)] hover:bg-[var(--book-chrome-surface)]"
-            >
-              <Mic className="size-4" aria-hidden="true" /> 방송 준비
-            </button>
-          )}
-          {isOwner && (
-            <button
-              onClick={() => navigate(`/books/${ownerId}/design`)}
-              className={NAV_LINK}
-              title="이 노래책의 색상과 노래 목록 모양을 꾸며요 (방문자에게도 똑같이 보여요)"
-            >
-              <Palette className="h-3.5 w-3.5" /> 노래책 꾸미기
-            </button>
-          )}
-          {isOwner && (
-            <button
-              onClick={() => navigate(`/books/${ownerId}/overlay-settings`)}
-              className={NAV_LINK}
-              title="OBS에 띄울 방송 화면(오버레이)을 만들고 연결해요"
-            >
-              <Radio className="h-3.5 w-3.5" /> 방송 오버레이
-            </button>
-          )}
-          {isOwner && (
-            <button
-              onClick={() => navigate(`/books/${ownerId}/overlay-studio`)}
-              className={NAV_LINK}
-              title="현재 곡 / 가사 / 신청곡 대기열 오버레이를 종류별로 꾸미고 저장해요"
-            >
-              <Radio className="h-3.5 w-3.5" /> Overlay Studio
-            </button>
-          )}
+      <nav className="book-navigation" aria-label="노래책 메뉴">
+        <div className="book-primary">
+          <Link to="/" className={NAV_LINK}><ChevronLeft size={17}/>노래책 선택</Link>
+          {isOwner && <Link to={`/books/${ownerId}/broadcast-prep`}><Mic size={16}/>방송 준비</Link>}
           {currentUser && currentUser.id === ownerId && (
-            <button
-              onClick={() => navigate(`/books/${ownerId}/requests`)}
-              className={NAV_LINK}
-              title="시청자가 보낸 신청곡을 승인하고 대기열을 관리해요"
-            >
-              <Send className="h-3.5 w-3.5" /> 신청곡 대기열
-            </button>
+            <Link to={`/books/${ownerId}/requests`}><Send size={16}/>신청곡 대기열</Link>
           )}
-          {currentUser && (
-            <button
-              onClick={() => navigate("/settings")}
-              className={NAV_LINK}
-              title="노래 부르기 화면에서 내가 보는 글자 크기·글꼴·테마를 정해요 (내 계정에만 적용)"
-            >
-              <Settings className="h-3.5 w-3.5" /> 내 설정
-            </button>
-          )}
-          {currentUser && (
-            <button
-              onClick={handleLogout}
-              className={NAV_LINK}
-            >
-              <LogOut className="h-3.5 w-3.5" /> 로그아웃
-            </button>
-          )}
+          <UpdateNotice className="book-news"/>
+          {(isOwner || currentUser || hasMotion) && <button type="button" aria-expanded={toolsOpen} aria-controls="book-tools"
+            onClick={() => setToolsOpen(!toolsOpen)}>
+            더보기 <ChevronDown size={15}/>
+          </button>}
         </div>
-      </div>
+        <div id="book-tools" hidden={!toolsOpen}>
+          {isOwner && <div>
+            <strong>디자인</strong>
+            <Link to={`/books/${ownerId}/design`}><Palette size={16}/>노래책 꾸미기</Link>
+            <Link to={`/books/${ownerId}/overlay-settings`}><Radio size={16}/>방송 오버레이</Link>
+            <Link to={`/books/${ownerId}/overlay-studio`}><Video size={16}/>오버레이 스튜디오</Link>
+          </div>}
+          <div>
+            <strong>일반</strong>
+            {hasMotion && <button className="motion-toggle" type="button" onClick={() => setMotionPaused(paused => !paused)}>
+              {motionPaused ? "배경 효과 켜기" : "배경 효과 끄기"}
+            </button>}
+            {currentUser && <Link to="/settings"><Settings size={16}/>내 설정</Link>}
+            {currentUser && <button type="button" onClick={handleLogout}><LogOut size={16}/>로그아웃</button>}
+          </div>
+        </div>
+      </nav>
 
       <Header
         title={bookTitle}
@@ -582,6 +537,11 @@ export function HomePage({
             <span className="ml-auto">
               <SortSelect value={sortBy} onChange={setSortBy} options={SONG_SORT_OPTIONS} />
             </span>
+            {isOwner && !selectionMode && (
+              <button type="button" className="book-add" onClick={() => navigate(`/books/${ownerId}/songs/new`, listOrigin)}>
+                <Plus size={16} strokeWidth={2.5} aria-hidden />노래 추가
+              </button>
+            )}
           </>
         }
       />
@@ -729,7 +689,8 @@ export function HomePage({
       )}
 
       {isOwner && (
-        <div className="px-5 lg:px-8 mt-10">
+        <details className="book-file-tools">
+          <summary>곡 관리 · 가져오기 · 백업 · MR 검색</summary>
           <div className="flex items-center justify-between mb-2">
             <div className="min-w-0 flex-1 pr-2">
               <p className="text-[12px] font-medium text-[color:var(--book-chrome-text,rgba(255,255,255,0.7))]">노래 가져오기 · 내보내기</p>
@@ -834,31 +795,15 @@ export function HomePage({
               className="hidden"
             />
           </div>
-        </div>
-      )}
-
-      {isOwner && songs.length > 0 && (
-        <div className="mx-5 lg:mx-8 mt-6 pt-5 border-t border-[color:var(--book-chrome-border,rgba(255,255,255,0.08))]">
-          <button
-            type="button"
-            onClick={handleDeleteBook}
-            className="flex items-center gap-1.5 text-[12.5px] text-red-400/70 hover:text-red-400"
-          >
-            <Trash2 className="h-3.5 w-3.5" /> 노래책의 모든 노래 삭제
-          </button>
-        </div>
-      )}
-
-      {isOwner && !selectionMode && (
-        <button
-          type="button"
-          onClick={() => navigate(`/books/${ownerId}/songs/new`, listOrigin)}
-          aria-label="노래 추가"
-          className="fixed bottom-20 right-5 h-12 pl-4 pr-5 flex items-center justify-center gap-1.5 rounded-full text-[#14161F] text-[14px] font-semibold shadow-lg z-40 transition-[filter] hover:brightness-110 active:brightness-95"
-          style={{ backgroundColor: design.accentColor, color: "var(--book-accent-foreground)", maxWidth: "28rem" }}
-        >
-          <Plus className="h-5 w-5" strokeWidth={2.5} /> 노래 추가
-        </button>
+          {songs.length > 0 && (
+            <div className="mt-5 pt-4 border-t border-[var(--book-chrome-border)]">
+              <button type="button" onClick={handleDeleteBook}
+                className="flex items-center gap-1.5 min-h-10 text-sm underline underline-offset-4">
+                <Trash2 className="h-3.5 w-3.5" /> 노래책의 모든 노래 삭제
+              </button>
+            </div>
+          )}
+        </details>
       )}
 
       {importPreview && (
@@ -1009,8 +954,6 @@ export function HomePage({
           }}
         />
       )}
-      {/* 하단 고정 "노래 추가" 버튼이 마지막 항목을 가리지 않도록 여백 */}
-      {isOwner && <div className="h-24" aria-hidden="true" />}
     </div>
   );
 }

@@ -649,7 +649,7 @@ export function OverlaySettingsPage() {
       </div>
 
       <div className="px-5 lg:px-8 pt-3 pb-5">
-        <h1 className="text-[22px] lg:text-[26px] font-semibold font-serif">방송 오버레이</h1>
+        <h1 className="page-title">방송 오버레이</h1>
         <p className="text-[13px] mt-1" style={muted}>
           OBS 브라우저 소스로 노래 제목과 가사를 방송 화면 위에 띄워요
         </p>
@@ -663,17 +663,19 @@ export function OverlaySettingsPage() {
       </div>
 
       {/* ---- 방송 프로필: 계정 단위로 저장해 두고 어떤 노래책에서든 불러온다 ---- */}
-      <section aria-labelledby="profiles-title" className="mx-5 lg:mx-8 mb-6 rounded-xl border p-4" style={chipStyle}>
-        <div className="flex items-center justify-between gap-2 flex-wrap mb-3">
-          <h2 id="profiles-title" className="text-[15px] font-semibold">
-            방송 프로필
-          </h2>
+      <details className="profile-drawer mx-5 lg:mx-8 mb-6 rounded-xl border p-4" style={chipStyle}>
+        <summary className="cursor-pointer text-[15px] font-semibold">
+          <span id="profiles-title">방송 프로필</span>{" "}
+          <span className="text-sm font-normal [overflow-wrap:anywhere]" style={muted}>
+            · {activeProfile?.name ?? "관리 및 설정 가져오기"}
+          </span>
+          {profileMsg?.kind === "error" && <span className="ml-2 text-sm text-red-300">확인 필요</span>}
           {dirty && (
             <span data-testid="profile-dirty" className="text-[12px] font-medium" style={{ color: "#fbbf24" }}>
               ● 저장되지 않은 변경사항
             </span>
           )}
-        </div>
+        </summary>
 
         {profilesLoading ? (
           <p className="text-[13px]" style={muted}>방송 프로필을 불러오는 중…</p>
@@ -809,7 +811,7 @@ export function OverlaySettingsPage() {
             onChange={(e) => void importSettings(e.target.files?.[0])}
           />
         </div>
-      </section>
+      </details>
 
       <div className="px-5 lg:px-8 lg:grid lg:grid-cols-[1fr_420px] lg:gap-10 lg:items-start">
         {/* 좌: 미리보기 (데스크톱에서는 스크롤해도 따라온다) */}

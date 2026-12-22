@@ -141,3 +141,44 @@ body {
     conic-gradient(from -45deg, #14121e, #6a6373, #14121e 29% 50%, #5b5366, #14121e 80%);
   box-shadow: 0 6px 20px #0003, 0 0 0 1px #ffffff30;
 }
+
+/* Page titles share a scale while inheriting the book's type and colors. */
+h1.page-title {
+  font-size:clamp(1.65rem, 3vw, 2.1rem);
+  line-height:1.24; font-weight:750; letter-spacing:-.035em;
+  font-family:var(--book-heading-font,inherit);
+}
+.reading-panel {
+  margin-top:1.25rem;
+  border:1px solid #383d4c;
+  background:#1d202c; border-radius:1rem;
+  padding:clamp(1rem,3vw,1.5rem);
+}
+.reading-panel h2 { font-size:1.12rem; font-weight:700; }
+.reading-panel h2 + p { margin-top:.35rem; font-size:.875rem; line-height:1.6; color:#c8cdda; }
+.reading-panel button {
+  padding:.6rem .85rem; min-height:2.75rem;
+  border:1px solid #565e73; border-radius:.7rem;
+  font-size:.9rem; font-weight:600;
+}
+.reading-panel button:hover { background:#313748; }
+.reading-panel select { min-height:2.8rem; font-size:.95rem; }
+.profile-drawer[open] > summary { margin-bottom:1rem; }
+.lyrics-tools {
+  border:1px solid color-mix(in srgb,currentColor 20%,transparent);
+  border-radius:.95rem;
+  background:color-mix(in srgb,currentColor 5%,transparent);
+  overflow-wrap:anywhere;
+}
+.lyrics-tool-line {
+  display:flex; align-items:center; gap:.55rem 1rem; flex-wrap:wrap;
+  padding:.85rem 1rem; min-height:3rem; list-style:none; cursor:pointer;
+}
+.lyrics-tool-line::-webkit-details-marker { display:none; }
+.lyrics-tools-title { display:inline-flex; align-items:center; gap:.45rem; font-size:.94rem; font-weight:700; }
+.lyrics-tool-line [role=status] { flex:1 1 14rem; line-height:1.55; }
+.lyrics-tools details[open] > summary .lyrics-tools-title svg { transform:rotate(180deg); }
+.lyrics-options { border-top:1px solid color-mix(in srgb,currentColor 15%,transparent); padding:.9rem 1rem; }
+.lyrics-options > p { font-size:.825rem; line-height:1.65; }
+.lyrics-options > div > button { min-height:2.5rem; font-size:.875rem; }
+.lyrics-tools summary:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
