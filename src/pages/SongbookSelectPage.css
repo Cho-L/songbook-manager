@@ -6,7 +6,7 @@
 }
 
 .lobby-hero {
-  min-height: clamp(15rem, 34vw, 23rem);
+  min-height: clamp(14rem, 26vw, 19rem);
   border-radius: clamp(1.25rem, 3vw, 2rem);
   background: linear-gradient(90deg, #241327 0%, #30162bd9 28%, #341a3860 67%, #26142720 100%),
     linear-gradient(0deg, #2310249c, transparent 68%),
@@ -73,8 +73,8 @@
 @media (max-width: 639px) {
   .lobby-hero {
     background-position: center, center, 65% center;
-    background-image: linear-gradient(0deg, #251228f2 1%, #30162b99 48%, #30162b22 100%),
-      linear-gradient(90deg, #311a3766, transparent 90%), url("/karaoke-lobby.webp");
+    background-image: linear-gradient(0deg, #251228f2 1%, #30162b99 48%, #30162b88 100%),
+      linear-gradient(90deg, #311a3788, transparent 90%), url("/karaoke-lobby.webp");
   }
 }
 
@@ -112,3 +112,11 @@
   min-height: 46px;
 }
 .lobby-request:hover { background: #f4dfea; }
+
+.lobby-mine {
+  display:inline-flex; align-items:center; gap:.45rem; padding:.65rem 1.05rem;
+  min-height:2.85rem; background:#ffda86; color:#381938; border-radius:2rem;
+  font-weight:750; font-size:.94rem;
+}
+.lobby-mine:hover { background:#ffe6ad; }
+.lobby-mine:focus-visible { outline:2px solid white; outline-offset:3px; }

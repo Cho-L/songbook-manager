@@ -1,3 +1,4 @@
+import { FONT_SIZE_ORDER, CHORDS_SCALE_CLASS, LYRICS_SCALE_CLASS, LYRICS_FONT_FAMILY_CLASS } from "../utils/readingStyle";
 import { RecordPerformance } from "../components/song/RecordPerformance";
 import { usePerformanceRecorder } from "../hooks/useDirectPlays";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -54,17 +55,6 @@ interface SongModePageProps {
 }
 
 // index 0~3 = sm/md/lg/xl, Settings 페이지의 FontSize와 순서를 맞춘다.
-const FONT_SIZE_ORDER = ["sm", "md", "lg", "xl"] as const;
-const LYRICS_SCALE_CLASS = ["text-base lg:text-lg", "text-lg lg:text-2xl", "text-xl lg:text-3xl", "text-2xl lg:text-4xl"];
-const CHORDS_SCALE_CLASS = ["text-sm", "text-base", "text-lg", "text-xl"];
-// 코드는 정렬이 중요해서 폰트 설정과 무관하게 항상 고정폭(font-mono)을 쓴다.
-// 가사만 사용자가 고른 폰트를 반영한다.
-const LYRICS_FONT_FAMILY_CLASS: Record<string, string> = {
-  system: "",
-  serif: "font-serif",
-  mono: "font-mono",
-};
-
 function clampIndex(i: number): number {
   return Math.max(0, Math.min(FONT_SIZE_ORDER.length - 1, i));
 }
@@ -670,14 +660,9 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
             </div>
           )
         ) : (
-          <div
-            className={`w-full max-w-2xl mx-auto rounded-lg mb-6 border flex items-center justify-center py-4 ${tones.panelBg} ${tones.panelBorder}`}
-          >
-            <div className="flex flex-col items-center text-center px-6">
-              <Video className={`h-6 w-6 mb-2 ${tones.muted}`} strokeWidth={1.5} />
-              <p className={`text-[13px] ${tones.muted}`}>등록된 MR 영상이 없어요</p>
-            </div>
-          </div>
+          <p className={`flex items-center justify-center gap-2 py-2 text-sm ${tones.muted}`}>
+            <Video size={17} aria-hidden />등록된 MR 영상이 없어요
+          </p>
         )}
 
             {song.youtubeVideoId && !playbackError && <Transport player={player} />}

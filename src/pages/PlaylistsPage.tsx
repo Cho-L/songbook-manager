@@ -74,7 +74,7 @@ export function PlaylistsPage() {
       </div>
 
       <div className="px-5 lg:px-8 pt-3 pb-4">
-        <h1 className="text-[22px] lg:text-[34px] font-semibold font-serif">플레이리스트</h1>
+        <h1 className="page-title">플레이리스트</h1>
         <p
           className="text-[13px] mt-1"
           style={{ color: "var(--book-chrome-muted, rgba(255,255,255,0.45))" }}

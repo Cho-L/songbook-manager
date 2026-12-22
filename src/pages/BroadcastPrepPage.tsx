@@ -259,7 +259,7 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
       </Link>
       <header className="mb-7 flex flex-wrap items-end justify-between gap-3 border-b border-white/10 pb-5">
         <div>
-          <h1 className="font-serif text-4xl tracking-tight sm:text-5xl">방송 준비</h1>
+          <h1 className="page-title">방송 준비</h1>
           <p className="mt-2 text-sm leading-relaxed text-[#c5b7d6]">오늘 부를 곡을 점검하고, 송출 없이 리허설해 보세요.</p>
         </div>
         {!!followUps.length && (

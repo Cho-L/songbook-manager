@@ -174,7 +174,12 @@ export function SongbookSelectPage() {
           <p className="max-w-sm text-sm leading-relaxed text-[#f8e3eb] sm:text-base">
             노래책이나 곡을 검색하고 원하는 방송에 신청해 보세요.
           </p>
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2">
+            {currentUser && books.some(book => book.profile.id === currentUser.id) && (
+              <Link to={`/books/${currentUser.id}`} className="lobby-mine">
+                내 노래책 열기 <ChevronRight size={17} aria-hidden />
+              </Link>
+            )}
             <Link to="/broadcast-demo"
               className="lobby-action inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
               <Play className="size-4" aria-hidden="true" /> 샘플 방송 체험
@@ -183,7 +188,7 @@ export function SongbookSelectPage() {
           </div>
         </section>
 
-        <section className="mt-7 sm:mt-9" aria-labelledby="lobby-books">
+        <section className="mt-6 sm:mt-7" aria-labelledby="lobby-books">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h2 id="lobby-books" className="text-xl font-bold tracking-tight sm:text-2xl">노래책</h2>
             {!loading && !error && books.length > 0 && (
@@ -195,7 +200,7 @@ export function SongbookSelectPage() {
 
           {!loading && !error && books.length > 0 && (
             <div className="lobby-controls mt-4 flex flex-wrap items-center gap-2.5">
-              <div className="min-w-[12rem] grow sm:max-w-lg">
+              <div className="min-w-[12rem] grow">
                 <QuickSearch value={query} onChange={setQuery} label="노래책, 방송인, 곡 제목, 가수 검색" />
               </div>
               <SortSelect value={sortBy} onChange={setSortBy} options={BOOK_SORT_OPTIONS} ariaLabel="노래책 정렬 기준" />
