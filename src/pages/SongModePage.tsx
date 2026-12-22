@@ -1,3 +1,5 @@
+import { BroadcastChapters } from "../components/BroadcastChapters";
+import { markTrack } from "../services/markTrack";
 import { FONT_SIZE_ORDER, CHORDS_SCALE_CLASS, LYRICS_SCALE_CLASS, LYRICS_FONT_FAMILY_CLASS } from "../utils/readingStyle";
 import { RecordPerformance } from "../components/song/RecordPerformance";
 import { usePerformanceRecorder } from "../hooks/useDirectPlays";
@@ -139,6 +141,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
   // 감지하려면 정적 iframe이 아니라 이 방식이어야 한다. 가사 싱크/연속재생 여부와 무관.
   const directBook = ownerId && currentUser?.id === ownerId && song?.ownerId === ownerId &&
     !rehearsal && !searchParams.has("request") ? ownerId : undefined;
+  const chapterBook = ownerId && currentUser?.id === ownerId && song?.ownerId === ownerId && !rehearsal ? ownerId : undefined;
   const recorder = usePerformanceRecorder(directBook, song?.id, playerContainerId);
   const player = useYouTubePlayer(
     playerContainerId,
@@ -147,7 +150,8 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
     covered => {
       recorder.ended(covered);
       goToNextInPlaylist();
-    }
+    },
+    chapterBook && song ? time => markTrack(chapterBook,song,time) : undefined
   );
   const { currentTime, duration, playbackError, phase, seekCount, getNow, getRate } = player;
   // 곡별 가사 싱크 보정(이 브라우저에 저장). 자동 찾은 가사는 기존 "싱크 보정(warp)"이 이미 시간표에 반영돼 있으니 중복 적용하지 않는다.
@@ -321,6 +325,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
       </div>
 
       <header className="stage-heading">
+        {chapterBook && <BroadcastChapters key={chapterBook} book={chapterBook} track={song} />}
         {directBook && <RecordPerformance key={playerContainerId} bookId={directBook} onComplete={recorder.mark} />}
         {rehearsal && <p className={`mb-2 text-sm font-medium ${tones.strong}`}>리허설 · OBS 송출 꺼짐</p>}
         <div className="flex items-start justify-between gap-3 mb-1">

@@ -121,7 +121,8 @@ export function useYouTubePlayer(
   containerId: string,
   videoId: string | undefined,
   enabled: boolean,
-  onEnded?: (covered: boolean) => void
+  onEnded?: (covered: boolean) => void,
+  onFirstPlay?: (time:number) => void
 ): YouTubePlayerState {
   const playerRef = useRef<YTPlayer | null>(null);
   const [readyFor, setReadyFor] = useState("");
@@ -133,6 +134,20 @@ export function useYouTubePlayer(
   const [phase, setPhase] = useState<PlayerPhase>("idle");
   const [seekCount, setSeekCount] = useState(0);
   const lastReadRef = useRef<{ t: number; wall: number; playing: boolean } | null>(null);
+  // Playback may start before the owner session has finished loading.
+  const pendingStart = useRef<number | null>(null);
+  const firstPlayRef = useRef(onFirstPlay);
+  useEffect(() => {
+    pendingStart.current = null;
+  }, [containerId, videoId, enabled]);
+  useEffect(() => {
+    firstPlayRef.current = onFirstPlay;
+    if (onFirstPlay && pendingStart.current !== null) {
+      const time = pendingStart.current;
+      pendingStart.current = null;
+      onFirstPlay(time);
+    }
+  }, [onFirstPlay]);
   const onEndedRef = useRef(onEnded);
   onEndedRef.current = onEnded;
 
@@ -140,6 +155,7 @@ export function useYouTubePlayer(
     if (!enabled || !videoId) return;
     let cancelled = false;
     let failed = false;
+    let started = false;
     const coverage = playbackCoverage();
     setReadyFor("");
     setFailedPlayer(null);
@@ -212,6 +228,11 @@ export function useYouTubePlayer(
             if (typeof d === "number" && d > 0) setDuration(d);
 
             const playing = e.data === YT_STATE_PLAYING;
+            if (playing && !started) {
+              started = true;
+              if (firstPlayRef.current) firstPlayRef.current(Date.now());
+              else pendingStart.current = Date.now();
+            }
             setPhase(
               playing ? "playing" : e.data === YT_STATE_PAUSED ? "paused" : e.data === YT_STATE_BUFFERING ? "buffering" : e.data === YT_STATE_ENDED ? "ended" : "idle"
             );
