@@ -1,11 +1,12 @@
 import { useEffect, useId, useRef } from "react";
 import { ChevronDown, Megaphone, X } from "lucide-react";
-import { releaseNotes } from "../../data/releaseNotes";
+import { groupByDay, releaseNotes } from "../../data/releaseNotes";
 
 import "./UpdateNotice.css";
 
 const STORAGE_KEY = "songbook:read-update-version";
 const [latest, ...previous] = releaseNotes;
+const historyByDay = groupByDay(previous);
 let readInPage = 0;
 
 function readVersion() {
@@ -50,7 +51,10 @@ export function UpdateNotice({ className }: { className: string }) {
 
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (dialog && !dialog.open && readVersion() < latest.version) {
+    // Start a new browser at the current release. The history stays available manually.
+    const version = readVersion();
+    if (version === 0) markRead();
+    else if (dialog && !dialog.open && version < latest.version) {
       automatic.current = true;
       dialog.showModal();
     }
@@ -111,14 +115,17 @@ export function UpdateNotice({ className }: { className: string }) {
           {previous.length > 0 && (
             <section className="notice-history">
               <h3>이전 업데이트</h3>
-              {previous.map(({ version, date, title, changes }) => (
-                <details key={version}>
+              {historyByDay.map(([date, notes]) => (
+                <details key={date}>
                   <summary>
                     <time dateTime={date}>{date.replaceAll("-", ".")}</time>
-                    <span>{title}</span>
+                    <span>{notes.length===1 ? notes[0].title : `업데이트 ${notes.length}건`}</span>
                     <ChevronDown size={20} aria-hidden="true" />
                   </summary>
-                  <Changes changes={changes} />
+                  {notes.map(note => <div key={note.version}>
+                    {notes.length>1 && <h4 className="py-3 font-semibold">{note.title}</h4>}
+                    <Changes changes={note.changes} />
+                  </div>)}
                 </details>
               ))}
             </section>

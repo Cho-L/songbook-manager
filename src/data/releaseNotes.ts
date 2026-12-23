@@ -8,6 +8,17 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 20,
+    date: "2026-12-23",
+    title: "신청곡 접수부터 방송 결산까지",
+    changes: [
+      { title: "처음이라면 샘플 방송부터", description: "로그인 없이 자막과 대기열을 체험하고 사용 가이드에서 원하는 기능을 찾아보세요." },
+      { title: "투표와 룰렛으로 다음 곡 예약", description: "신청곡 대기열에서 선정된 곡을 맨 앞으로 옮길 수 있어요. 현재 곡은 계속 재생돼요." },
+      { title: "OBS 디자인 세 가지", description: "방송 프리셋에서 현재 디자인과 비교하고 곡명·가사·대기열에 한 번에 적용하세요." },
+      { title: "방송 챕터와 결산 카드", description: "녹화할 때 대기열의 통계 탭에서 챕터 기록을 시작하세요. 종료 후 다시보기 시간표를 복사하고 결산 이미지를 저장할 수 있어요." },
+    ],
+  },
+  {
     version: 19,
     date: "2026-12-20",
     title: "여러 기기에서 직접 부른 곡을 모아 보세요",
@@ -291,3 +302,13 @@ export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
     ],
   },
 ];
+
+export function groupByDay(notes:readonly ReleaseNote[]) {
+  const days = new Map<string,ReleaseNote[]>();
+  for (const note of notes) {
+    const day = days.get(note.date) ?? [];
+    day.push(note);
+    days.set(note.date,day);
+  }
+  return [...days.entries()];
+}

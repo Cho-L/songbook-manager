@@ -1,3 +1,4 @@
+import { listedBook } from "../utils/lobbyVisibility";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { BookOpen, LogIn, LogOut, ShieldCheck, ChevronRight, Music2, Send, Play } from "lucide-react";
@@ -70,7 +71,7 @@ function sortBooks(books: BookCardData[], sortBy: BookSortOption): BookCardData[
 
 export function SongbookSelectPage() {
   const navigate = useNavigate();
-  const { profile: currentUser, logout } = useAuth();
+  const { profile: currentUser, loading: accountLoading, logout } = useAuth();
   const [books, setBooks] = useState<BookCardData[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -105,7 +106,7 @@ export function SongbookSelectPage() {
             };
           })
         );
-        if (active) setBooks(withDetails);
+        if (active) setBooks(withDetails.filter(book => listedBook(book.title || book.profile.name, book.songCount)));
       })
       .catch((e) => {
         if (active) setError(e instanceof Error ? e.message : "목록을 불러오지 못했어요.");
@@ -134,7 +135,7 @@ export function SongbookSelectPage() {
             <span className="h-9 w-9 shrink-0 rounded-xl bg-[#f0dce5] flex items-center justify-center" aria-hidden="true">
               <Music2 className="h-[17px] w-[17px] text-[#843c69]" />
             </span>
-            <span className="text-[14px] font-bold text-[#352134] tracking-tight truncate">Songbook Manager</span>
+            <span className="text-[14px] font-bold text-[#352134] tracking-tight truncate">송북매니저</span>
           </div>
           {currentUser ? (
             <div className="flex items-center gap-2 sm:gap-3 shrink-0">
@@ -167,37 +168,43 @@ export function SongbookSelectPage() {
           )}
         </header>
 
-        <section className="lobby-hero flex flex-col justify-end gap-3 p-6 sm:p-10 lg:p-12" aria-labelledby="lobby-title">
-          <h1 id="lobby-title" className="text-[clamp(2rem,6vw,4.25rem)] font-extrabold leading-[1.12] tracking-[-0.055em] text-[#fff8f2]">
-            오늘은 무슨 노래?
-          </h1>
-          <p className="max-w-sm text-sm leading-relaxed text-[#f8e3eb] sm:text-base">
-            노래책이나 곡을 검색하고 원하는 방송에 신청해 보세요.
-          </p>
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2">
-            {currentUser && books.some(book => book.profile.id === currentUser.id) && (
-              <Link to={`/books/${currentUser.id}`} className="lobby-mine">
-                내 노래책 열기 <ChevronRight size={17} aria-hidden />
+        <section className="lobby-hero" aria-labelledby="lobby-title">
+          <div className="lobby-pitch">
+            <span className="lobby-kicker">SONGBOOK MANAGER</span>
+            <h1 id="lobby-title">신청곡부터 OBS 자막까지<br/>노래 방송을 한곳에서</h1>
+            <p>치지직·SOOP 채팅으로 신청곡을 받고<br/>일본어 가사와 한글 발음을 함께 띄워 보세요.</p>
+            <div className="lobby-start">
+              {currentUser ? (
+                <Link to={`/books/${currentUser.id}`} className="lobby-mine">
+                  내 노래책 열기 <ChevronRight size={17} aria-hidden />
+                </Link>
+              ) : !accountLoading && (
+                <Link to="/admin/login?mode=signup" className="lobby-mine">
+                  무료로 시작하기 <ChevronRight size={17} aria-hidden />
+                </Link>
+              )}
+              <Link to="/broadcast-demo" className="lobby-demo">
+                <Play size={15} aria-hidden/>샘플 방송 체험
               </Link>
-            )}
-            <Link to="/broadcast-demo"
-              className="lobby-action inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
-              <Play className="size-4" aria-hidden="true" /> 샘플 방송 체험
-            </Link>
-            <Link to="/guide" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/40 bg-[#30162b]/90 px-4 text-sm font-semibold text-white hover:bg-[#633051]">
-              <BookOpen size={16} aria-hidden/> 사용 가이드
-            </Link>
-            <UpdateNotice className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/40 bg-[#30162b]/90 px-4 text-sm font-semibold text-white hover:bg-[#633051] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white" />
+            </div>
+          </div>
+          <div className="lobby-caption" aria-label="방송 자막 예시">
+            <div><span>자막 예시</span><span>유리빛 밤 · 별빛 밴드</span></div>
+            <p lang="ja">夜の向こうへ声を届ける</p>
+            <p>요루노 무코오에 코에오 토도케루</p>
           </div>
         </section>
 
         <section className="mt-6 sm:mt-7" aria-labelledby="lobby-books">
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h2 id="lobby-books" className="text-xl font-bold tracking-tight sm:text-2xl">노래책</h2>
+          <div className="lobby-tools">
+            <h2 id="lobby-books">신청할 노래책 찾기</h2>
             {!loading && !error && books.length > 0 && (
-              <p className="text-sm text-[#6e5468]">{query.trim() ? `검색 결과 ${visibleBooks.length}개` : `${books.length}개`}</p>
+              <span>{query.trim() ? `검색 결과 ${visibleBooks.length}개` : `${books.length}개`}</span>
             )}
+            <Link to="/guide"><BookOpen size={16} aria-hidden/>사용 가이드</Link>
+            <UpdateNotice className="lobby-news"/>
           </div>
+          <p className="text-sm text-[#6e5468]">시청자는 로그인 없이 방송인이나 곡을 검색하고 신청할 수 있어요.</p>
           {loading && <p role="status" className="mt-5 text-sm text-[#6e5468]">불러오는 중...</p>}
           {error && <p role="alert" className="mt-5 text-sm text-[#9e2c50]">{error}</p>}
 
@@ -213,13 +220,15 @@ export function SongbookSelectPage() {
           {!loading && !error && visibleBooks.length === 0 && (
             <div className="lobby-empty mt-5 p-6" role="status">
               <p className="font-semibold">
-                {books.length ? `“${query}”에 맞는 노래책을 찾지 못했어요` : "아직 등록된 노래책이 없어요"}
+                {books.length ? `“${query}”에 맞는 노래책을 찾지 못했어요` : "아직 공개 목록에 표시할 노래책이 없어요"}
               </p>
               {books.length > 0 ? (
                 <button type="button" onClick={() => setQuery("")} className="lobby-action mt-3 min-h-[44px] rounded-full px-4 text-sm font-semibold">
                   검색 초기화
                 </button>
-              ) : !currentUser && (
+              ) : currentUser ? (
+                <Link className="lobby-mine mt-3" to={`/books/${currentUser.id}/songs/new`}>내 노래책에 곡 추가</Link>
+              ) : (
                 <button type="button" onClick={() => navigate("/admin/login")} className="lobby-action mt-3 min-h-[44px] rounded-full px-4 text-sm font-semibold">
                   로그인
                 </button>
