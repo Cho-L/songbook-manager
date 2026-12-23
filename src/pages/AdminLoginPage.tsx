@@ -7,7 +7,7 @@ export function AdminLoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { login, signup, profile, authError } = useAuth();
-  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [mode, setMode] = useState<"login" | "signup">(() => new URLSearchParams(location.search).get("mode")==="signup" ? "signup" : "login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -65,21 +65,24 @@ export function AdminLoginPage() {
         <ChevronLeft className="h-5 w-5" />
       </button>
 
-      <h1 className="text-xl font-semibold font-serif mt-4">
-        관리자 {mode === "login" ? "로그인" : "회원가입"}
+      <h1 className="text-2xl font-bold mt-4">
+        송북매니저 {mode === "login" ? "로그인" : "회원가입"}
       </h1>
+      <p className="mt-2 text-sm leading-relaxed text-white/75">
+        {mode === "signup" ? "방송에 쓸 노래책을 만들어요. 등록한 곡은 시청자가 검색하고 신청할 수 있어요." : "내 노래책과 방송 설정을 열어 보세요."}
+      </p>
 
       <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
         {mode === "signup" && (
           <div>
-            <label className="text-xs text-white/45 mb-1.5 block">이름 (노래책 이름으로 표시)</label>
-            <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} required />
+            <label className="text-xs text-white/75 mb-1.5 block">방송 활동명 (공개되는 이름)</label>
+            <input aria-label="방송 활동명" className={inputCls} value={name} onChange={(e) => setName(e.target.value)} required />
           </div>
         )}
         <div>
-          <label className="text-xs text-white/45 mb-1.5 block">이메일</label>
+          <label className="text-xs text-white/75 mb-1.5 block">이메일</label>
           <input
-            type="email"
+            aria-label="이메일" type="email"
             className={inputCls}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -87,9 +90,9 @@ export function AdminLoginPage() {
           />
         </div>
         <div>
-          <label className="text-xs text-white/45 mb-1.5 block">비밀번호</label>
+          <label className="text-xs text-white/75 mb-1.5 block">비밀번호</label>
           <input
-            type="password"
+            aria-label="비밀번호" type="password"
             className={inputCls}
             value={password}
             onChange={(e) => setPassword(e.target.value)}

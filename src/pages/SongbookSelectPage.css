@@ -120,3 +120,44 @@
 }
 .lobby-mine:hover { background:#ffe6ad; }
 .lobby-mine:focus-visible { outline:2px solid white; outline-offset:3px; }
+
+.lobby-hero {
+  display:grid; grid-template-columns:1.2fr 1fr; align-items:center; gap:1.6rem;
+  padding:clamp(1.5rem,3.5vw,3.2rem); color:white; word-break:keep-all;
+}
+.lobby-kicker { font-size:.75rem; font-weight:800; letter-spacing:.19em; color:#ffdf9b; }
+.lobby-pitch h1 { font-size:clamp(1.65rem,3.5vw,2.95rem); line-height:1.23; font-weight:850; letter-spacing:-.055em; margin:.68rem 0 .9rem; }
+.lobby-pitch p { color:#ffeff8; font-size:clamp(.9rem,1.4vw,1.04rem); line-height:1.65; text-shadow:0 1px 5px #261126; }
+.lobby-start,.lobby-tools,.lobby-tools :is(a,button),.lobby-demo { display:flex; flex-wrap:wrap; align-items:center; gap:.65rem; }
+.lobby-start { margin-top:1.45rem; }
+.lobby-demo { border:1px solid #ffffff70; background:#271526c9; border-radius:2rem; min-height:2.85rem; padding:.55rem 1rem; font-weight:650; font-size:.92rem; }
+.lobby-demo:hover { background:#59314c; }
+.lobby-caption { align-self:end; background:linear-gradient(115deg,#161127f7,#291336ed); border-radius:1.25rem; border:1px solid #ffd4f75c; box-shadow:0 16px 30px #13091655; padding:1.2rem 1.35rem 1.5rem; text-align:center; }
+.lobby-caption div { display:flex; align-items:center; justify-content:space-between; color:#ead8f5; font-size:.78rem; margin-bottom:1.3rem; }
+.lobby-caption div span:first-child { color:#ffb8dd; background:#ff82bc21; padding:.22rem .65rem; border-radius:2rem; font-weight:750; }
+.lobby-caption p { font-size:clamp(1rem,1.88vw,1.45rem); line-height:1.55; font-weight:700; letter-spacing:-.035em; }
+.lobby-caption p:last-child { color:#ffdc98; }
+.lobby-tools { gap:.2rem .8rem; }
+.lobby-tools h2 { font-weight:800; font-size:1.35rem; letter-spacing:-.03em; }
+.lobby-tools > span { font-size:.88rem; color:#6e5468; }
+.lobby-tools :is(a,button) { font-size:.86rem; font-weight:650; min-height:44px; gap:.35rem; color:#77335e; }
+.lobby-tools a { margin-left:auto; }
+.lobby-tools :is(a,button):hover { text-decoration:underline; }
+@media(max-width:790px) {
+  .lobby-hero { grid-template-columns:1fr; gap:1rem; background-image:linear-gradient(105deg,#241327f7,#341a389e),url("/karaoke-lobby.webp"); background-position:center; background-size:cover; }
+  .lobby-caption { padding:.85rem; }
+  .lobby-caption div { margin-bottom:.55rem; }
+  .lobby-pitch h1 { font-size:clamp(1.37rem,6vw,2rem); }
+  .lobby-start { margin-top:1rem; }
+}
+@media(max-width:540px) {
+  .lobby-hero { padding:1.1rem; }
+  .lobby-start { gap:.4rem; }
+  .lobby-start a { font-size:.82rem; padding:.5rem .72rem; gap:.25rem; }
+  .lobby-tools a { margin-left:0; }
+  .lobby-tools h2 { flex-basis:100%; font-size:1.15rem; }
+  .lobby-tools > span { margin-right:auto; }
+  .lobby-tools :is(a,button) { font-size:.8rem; }
+  .lobby-caption p { font-size:clamp(.88rem,4.4vw,1.1rem); }
+  .lobby-pitch p { font-size:.85rem; }
+}
