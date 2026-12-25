@@ -30,7 +30,7 @@ export function AdminPage() {
       .then(async (profiles) => {
         const withCounts = await Promise.all(
           profiles.map(async (profile) => {
-            const songs = await songRepository.getByOwner(profile.id);
+            const songs = await songRepository.getSummaries(profile.id);
             return { profile, songCount: songs.length };
           })
         );

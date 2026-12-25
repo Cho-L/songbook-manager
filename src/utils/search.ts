@@ -1,4 +1,4 @@
-import type { Song } from "../types/song";
+import type { Song, SongSummary } from "../types/song";
 import { getSongAliases } from "./songAliases";
 import { isChoseongQuery, normalizeForSearch, splitTitleArtistQuery, toChoseong } from "./searchNormalize";
 
@@ -16,9 +16,9 @@ interface SongIndex {
   choseong: string[];
 }
 
-const cache = new WeakMap<Song, SongIndex>();
+const cache = new WeakMap<SongSummary, SongIndex>();
 
-function indexOf(song: Song): SongIndex {
+function indexOf(song: SongSummary): SongIndex {
   const hit = cache.get(song);
   if (hit) return hit;
   const al = getSongAliases(song);
@@ -65,7 +65,7 @@ export function findChatRequestSongs(songs: Song[], message: string): Song[] | n
  * - 초성만 입력하면("ㅇㅇㅇ") 제목/가수 초성으로 찾는다
  * 예전에 찾던 결과는 그대로 찾는다(검색어 전체가 한 필드에 포함되는 경우 포함).
  */
-export function searchSongs(songs: Song[], query: string): Song[] {
+export function searchSongs<T extends SongSummary>(songs: T[], query: string): T[] {
   const raw = query.trim();
   const q = normalize(raw);
   if (!q) return songs;
