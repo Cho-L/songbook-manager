@@ -1,6 +1,7 @@
 import { QuickGuidePage } from "./pages/QuickGuidePage";
 import { RequestWheelPage } from "./pages/RequestWheelPage";
 import { SoopPrivacyPage } from "./pages/SoopPrivacyPage";
+import { SoopStatusBar } from "./components/SoopStatusBar";
 import { PollOverlay } from "./components/LivePoll";
 import { useEffect } from "react";
 import { Route, Routes, useNavigate, useParams } from "react-router-dom";
@@ -143,6 +144,7 @@ function BookRoutes() {
 function AppShell() {
   return (
     <div className="min-h-screen bg-[#14161F] text-[#F2F0EA]">
+      <SoopStatusBar />
       <Routes>
         <Route path="/" element={<SongbookSelectPage />} />
         <Route path="/privacy/soop" element={<SoopPrivacyPage />} />

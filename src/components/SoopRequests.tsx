@@ -1,20 +1,26 @@
-import { useEffect, useRef, useState } from "react";
-import { soopApi, startSoop, type SoopState } from "../services/soopSession";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { soopConnection } from "../services/soopConnection";
+import { soopApi, type SoopState } from "../services/soopSession";
+
+const none: SoopState = {};
 
 export function SoopRequests({ onStatus, bookId, accepting, onQueued }: { onStatus: (label: string) => void; bookId: string; accepting: boolean; onQueued: () => void }) {
-  const [clientId, setClientId] = useState("");
-  const [state, setState] = useState<SoopState>({});
-  const session = useRef<ReturnType<typeof startSoop>>(undefined);
+  const connection = useSyncExternalStore(soopConnection.subscribe, soopConnection.get);
+  const mine = connection.book === bookId;
+  const state = mine ? connection.state : none;
+  const [configured, setClientId] = useState("");
+  const clientId = configured || (mine ? connection.clientId : "");
+  const notifyQueued = useRef(onQueued);
+  useEffect(() => { notifyQueued.current = onQueued; }, [onQueued]);
+  useEffect(() => soopConnection.onQueued((book) => { if (book === bookId) notifyQueued.current(); }), [bookId]);
   const activeSession = Boolean(state.channelId || state.busy);
   useEffect(() => {
     let active = true;
     void soopApi(bookId, "config").then((result) => {
       if (active && result.clientId) setClientId(result.clientId);
     }).catch(() => {});
-    return () => {
-      active = false;
-      session.current?.close();
-    };
+    // 연결은 끊지 않는다. 재생 화면으로 옮겨도 채팅 신청을 계속 받아야 한다.
+    return () => { active = false; };
   }, [bookId]);
 
   const summary = !clientId ? "" : state.checking ? "연결 확인 중" : state.busy ? "처리 중" : !state.channelId ?
@@ -38,7 +44,7 @@ export function SoopRequests({ onStatus, bookId, accepting, onQueued }: { onStat
       {state.channelId && <p className="break-all">연결 채널 · {state.channelId}</p>}
       <p><strong>!신청 곡제목</strong>으로 한 곡이 정해지면 승인 없이 재생 대기열에 들어가요. 재생은 직접 시작해요.</p>
       <p>투표 중에는 <strong>!투표 1</strong>처럼 후보 번호를 보내세요.</p>
-      <p style={{ color: "var(--book-chrome-muted)" }}>접수 중에는 이 탭을 열어 두세요. 이 페이지를 벗어나거나 새로고침하면 다시 연결해야 해요.{" "}
+      <p style={{ color: "var(--book-chrome-muted)" }}>재생이나 공연 화면으로 옮겨도 연결이 유지돼요. 이 탭을 닫거나 새로고침하면 다시 연결해야 해요. 치지직도 함께 쓰면 치지직을 먼저 연결하세요.{" "}
         <a className="underline" href="/privacy/soop" target="_blank" rel="noreferrer">SOOP 개인정보 처리 안내</a>
       </p>
       <div aria-live="polite" className="space-y-1 empty:hidden">
@@ -47,14 +53,14 @@ export function SoopRequests({ onStatus, bookId, accepting, onQueued }: { onStat
       </div>
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
         {state.channelId && <button className={button} disabled={state.busy || (!accepting && !state.enabled)}
-          onClick={() => void session.current?.toggle()}>
+          onClick={soopConnection.toggle}>
           {state.enabled ? "SOOP 접수 끄기" : "SOOP 접수 켜기"}
         </button>}
         {activeSession
-          ? <button className="px-2 underline min-h-10" onClick={() => session.current?.close()}>
+          ? <button className="px-2 underline min-h-10" onClick={soopConnection.disconnect}>
             {state.channelId ? "SOOP 연결 해제" : "연결 취소"}
           </button>
-          : <button className={button} onClick={() => { session.current = startSoop(bookId, clientId, setState, onQueued); }}>
+          : <button className={button} onClick={() => soopConnection.connect(bookId, clientId)}>
             {state.notice ? "SOOP 다시 연결" : "SOOP 연결"}
           </button>}
       </div>
