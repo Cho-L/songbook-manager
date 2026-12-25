@@ -5,11 +5,13 @@
  * 1. /api/youtube-search 요청 → YouTube Data API를 서버 사이드에서 호출해 JSON으로 응답
  *    (검증과 응답 처리는 src/server/youtubeSearchHandler.ts 공유)
  * 2. /api/song-requests 요청 → 시청자 신청곡 접수/조회 (src/server/songRequestHandler.ts)
- * 3. 그 외 모든 요청 → Vite가 빌드한 정적 파일(dist/)을 그대로 서빙 (SPA)
+ * 3. /books/* 요청 → 메신저 미리보기 로봇에게만 노래책 이름을 담아 응답 (src/server/bookPreview.ts)
+ * 4. 그 외 모든 요청 → Vite가 빌드한 정적 파일(dist/)을 그대로 서빙 (SPA)
  *
  * YOUTUBE_API_KEY는 Cloudflare 대시보드(또는 wrangler secret)로 설정한 환경변수이며,
  * 서버 핸들러에서만 쓰이고 브라우저에는 절대 노출되지 않는다.
  */
+import { handleBookPage } from "../src/server/bookPreview";
 import { handleSongMetadata } from "../src/server/songMetadataHandler";
 import { handleYoutubeSearch } from "../src/server/youtubeSearchHandler";
 import { handleSongRequests } from "../src/server/songRequestHandler";
@@ -50,6 +52,8 @@ export default {
     if (url.pathname === "/api/overlay-config") {
       return handleOverlayConfig(request, env);
     }
+
+    if (url.pathname.startsWith("/books/")) return handleBookPage(request, env);
 
     // SPA: 나머지는 정적 자산으로 서빙. 없는 경로(react-router 하위 경로 등)는
     // Cloudflare Static Assets의 not_found_handling(= "single-page-application",

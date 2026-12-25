@@ -8,6 +8,14 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 24,
+    date: "2026-12-25",
+    title: "노래책 링크에 내 노래책 이름이 보여요",
+    changes: [
+      { title: "공유 미리보기", description: "카카오톡이나 디스코드에 노래책 링크를 올리면 제목과 소개, 곡 수가 함께 나와요. 제목과 소개는 노래책 꾸미기에서 바꿀 수 있어요." },
+    ],
+  },
+  {
     version: 23,
     date: "2026-12-25",
     title: "지금 신청받는 노래책을 바로 찾아보세요",
