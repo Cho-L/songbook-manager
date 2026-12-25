@@ -12,6 +12,7 @@ import { lrclibLimiter } from "../lyrics/requestLimiter";
 import { LrclibProvider } from "../lyrics/providers/lrclib";
 import { MusicBrainzAliasProvider } from "../lyrics/providers/musicbrainz";
 import { appliesToLyrics, buildResolvedLyrics, getWarp, isEntryValid, resolveLyricsDetailed, searchRankedDetailed } from "../lyrics/pipeline";
+import { songAliasKey, type SongLyricsQuery } from "../lyrics/prepareBook";
 import { searchRecordingLyrics } from "../lyrics/recordingSearch";
 import { clampWarp, compareDurations, isIdentity, nudgeOffset, warpFromAnchors } from "../lyrics/warp";
 import type { Anchor } from "../lyrics/warp";
@@ -53,6 +54,13 @@ export function setLyricsProvider(p: LyricsProvider, alias?: AliasProvider, cat?
   provider = p;
   aliasProvider = alias;
   catalog = cat ?? (alias && "searchArtists" in alias ? (alias as unknown as ArtistCatalog) : undefined);
+}
+/** 노래 화면과 '가사 미리 찾기'가 함께 쓰는 검색. 결과를 저장하지는 않는다. */
+export async function findSongLyrics(query: SongLyricsQuery, opts: { candidateId?: string; pool?: ScoredCandidate[]; signal?: AbortSignal; observe?: LyricsRequestObserver }) {
+  const { songId, title, artist, ownLyrics, known, aliasKey, remembered } = query;
+  const { entry, pool } = await resolveLyricsDetailed(
+    { songId, title, artist, ownLyrics, titleAliases: known.titles, artistAliases: known.artists }, provider, { ...opts, aliasProvider });
+  return { entry: { ...entry, aliasKey, rememberedTitle: opts.candidateId ? undefined : remembered }, pool };
 }
 export function getArtistCatalog(): ArtistCatalog | undefined {
   return catalog;
@@ -166,7 +174,7 @@ export function useAutoLyrics(rawSong: Song | undefined, hookOpts: AutoLyricsOpt
   const rawLyrics = rawSong?.lyrics ?? "";
   // 발음/번역 보조 줄은 가사 줄 정렬·캐시 키에서 제외한다 (원문 기준)
   const ownLyrics = useMemo(() => stripLyricTracks(rawLyrics), [rawLyrics]);
-  const aliasKey = JSON.stringify([rawSong?.titleAliases ?? [], rawSong?.artistAliases ?? []]);
+  const aliasKey = songAliasKey(rawSong);
   const memoryKey = useMemo(() => titleMemoryKey(rawSong), [rawSong]);
   const memorySnapshot = useSyncExternalStore(subscribeTitleMemory, titleMemorySnapshot, () => "[]");
   // Update future searches without resetting an open preview or overwriting current lyrics.
@@ -200,17 +208,13 @@ export function useAutoLyrics(rawSong: Song | undefined, hookOpts: AutoLyricsOpt
       setSearching(true);
       setError(null);
       try {
-        const { entry: result, pool: found } = await resolveLyricsDetailed(
-          { songId, title, artist, ownLyrics, titleAliases: known.titles, artistAliases: known.artists },
-          provider,
-          { candidateId: opts.candidateId, signal: active.signal, aliasProvider, observe: beginDiagnostics(), pool: opts.candidateId ? poolRef.current : undefined }
-        );
+        const { entry: result, pool: found } = await findSongLyrics({ songId, title, artist, ownLyrics, known, aliasKey, remembered },
+          { candidateId: opts.candidateId, signal: active.signal, observe: beginDiagnostics(), pool: opts.candidateId ? poolRef.current : undefined });
         if (id !== reqRef.current) return; // 곡이 바뀌었거나 더 새로운 요청이 있음 → 이 결과는 버린다
         poolRef.current = found;
         setPool(found);
-        const cached = { ...result, aliasKey, rememberedTitle: opts.candidateId ? undefined : remembered };
-        writeEntry(cached);
-        setEntry(cached);
+        writeEntry(result);
+        setEntry(result);
         // 사용자가 직접 확인한 후보면 아티스트 표기(예: 아이유 ↔ IU)를 별칭으로 기억해 다음 검색부터 바로 맞춘다
         if (opts.candidateId && result.candidate && !manualCandidates.current.has(opts.candidateId) && !found.some((c) => c.id === opts.candidateId && c.confirmationOnly)) learnArtistAliases(artist, result.candidate.artist);
       } catch (e) {

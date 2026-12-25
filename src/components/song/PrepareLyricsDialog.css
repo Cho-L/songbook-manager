@@ -1,0 +1,19 @@
+.prepare-count strong { font-size: 1.5rem; color: #ffd27a; }
+.prepare-count progress { display: block; width: 100%; height: .5rem; margin: .4rem 0; border: 0; border-radius: 1rem; overflow: hidden; background: #ffffff1f; accent-color: #fbbf24; }
+.prepare-count progress::-webkit-progress-bar { background: #ffffff1f; }
+.prepare-count progress::-webkit-progress-value { background: #fbbf24; }
+.prepare-count progress::-moz-progress-bar { background: #fbbf24; }
+.prepare-detail, .prepare-status { color: #c9ccd8; }
+.prepare-status:empty { display: none; }
+.prepare-message { padding: .6rem .9rem; border-radius: .8rem; background: #34d39924; color: #b8f3d8; }
+.prepare-lyrics h3 { margin-bottom: .4rem; font-weight: 700; }
+.prepare-list { display: grid; gap: .4rem; }
+.paste-songs .prepare-song, .prepare-list a { display: flex; width: 100%; min-height: 3rem; align-items: center; justify-content: space-between; gap: .75rem; padding: .5rem .9rem; border: 1px solid #ffffff24; border-radius: .8rem; background: #ffffff0d; text-align: left; font-weight: 600; }
+.prepare-list :is(.prepare-song, a) > span:first-child { min-width: 0; }
+.prepare-list :is(.prepare-song, a) > span:last-child { flex-shrink: 0; font-size: .8rem; color: #ffd27a; }
+.prepare-list small { display: block; font-size: .8rem; font-weight: 400; color: #b3b8c8; }
+.prepare-options { display: grid; gap: .5rem; padding: .6rem 0 .4rem .75rem; }
+.prepare-option { display: grid; gap: .4rem; padding: .75rem .9rem; border: 1px solid #ffffff1f; border-radius: .8rem; }
+.prepare-option button { justify-self: start; }
+.prepare-lines { font-size: .85rem; color: #c9ccd8; }
+.prepare-more summary { display: flex; min-height: 2.75rem; align-items: center; cursor: pointer; font-weight: 700; }
