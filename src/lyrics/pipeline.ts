@@ -1,6 +1,6 @@
-import { MEDIUM_CONFIDENCE, dedupeCandidates, isAutoAccept, isCrossScriptTitleChoice, rankCandidates, summarize } from "./matching";
+import { AUTO_ACCEPT_MIN_ARTIST, MEDIUM_CONFIDENCE, dedupeCandidates, isAutoAccept, isCrossScriptTitleChoice, rankCandidates, summarize } from "./matching";
 import { searchCandidates } from "./searchPlan";
-import { chooseCommonRecording } from "./commonRecording";
+import { pickRecording } from "./commonRecording";
 import { formatLrc } from "./lrc";
 import { hashText, normalizeText, normalizeTitle } from "./text";
 import { ProviderLyricsSynchronizer } from "./synchronizers";
@@ -98,9 +98,7 @@ async function decide(
     // high: 자동 선택 / medium: 후보 선택 UI / low: 실패 — 제목만 같은 다른 곡을 조용히 고르지 않는다
     const top = ranked[0];
     // Distinct near-equal provider records can be different recordings even without version labels.
-    const contenders = dedupeCandidates(ranked.filter((c) => isAutoAccept(c, hasArtist) &&
-      Math.abs(top.titleSimilarity - c.titleSimilarity) <= 0.05 && Math.abs(top.artistSimilarity - c.artistSimilarity) <= 0.05));
-    const common = contenders.length > 1 && isAutoAccept(top, hasArtist) ? chooseCommonRecording(contenders) : undefined;
+    const { contenders, common } = pickRecording(ranked, hasArtist);
     if (common) base = { ...base, warnings: [...base.warnings, "같은 곡이 여러 번 등록돼 있어 가장 많이 등록된 길이의 가사를 골랐어요"] };
     if (!common && (!isAutoAccept(top, hasArtist) || contenders.length > 1)) {
       const medium = ranked.filter((c) => c.confidence >= MEDIUM_CONFIDENCE);
@@ -110,10 +108,14 @@ async function decide(
       if (medium.length === 0 && crossScript.length === 0 && confirmation.length === 0) {
         return { ...base, outcome: "not-found", confidence: top.confidence, warnings: [...base.warnings, "비슷한 곡이 있었지만 일치도가 낮아 사용하지 않았어요"] };
       }
-      const options = dedupeCandidates([...medium, ...confirmation, ...crossScript]).slice(0, 8);
+      const all = dedupeCandidates([...medium, ...confirmation, ...crossScript]);
+      // 입력한 가수의 후보가 하나라도 있으면 제목만 같은 다른 가수의 곡은 빼고, 하나도 없으면 그렇다고 알린다.
+      const sameArtist = hasArtist ? all.filter((c) => c.confirmationOnly || c.artistSimilarity >= AUTO_ACCEPT_MIN_ARTIST) : all;
+      const options = (sameArtist.length ? sameArtist : all).slice(0, 8);
       return {
         ...base,
         outcome: "needs-choice",
+        ...(sameArtist.length ? {} : { otherArtistOnly: true }),
         options: options.map(summarize),
         confidence: options[0].confidence,
         warnings: [...base.warnings, ...(contenders.length > 1 ? ["비슷한 녹음 후보가 여러 개예요 — 길이와 가사를 확인하고 골라 주세요"] : []), ...(crossScript.length > 0 ? ["제목 표기가 달라서(한글↔원어/영문) 자동으로 고르지 못했어요. 가수는 같은 곡들이에요 — 미리보기로 가사를 확인하고 맞는 곡을 골라 주세요"] : [])],

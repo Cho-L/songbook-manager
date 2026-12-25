@@ -54,10 +54,10 @@ export function AutoLyricsBar({ auto, currentTime, mrDuration, showManage }: Aut
   const showRetry = ["failed", "not-found", "mismatch", "no-sync"].includes(status.kind);
   const nothing = status.kind === "off" && !showManage;
   useEffect(() => {
-    if (tools.current && (status.kind === "needs-choice" || (showManage && location.hash === "#lyrics"))) {
+    if (tools.current && ((status.kind === "needs-choice" && !auto.entry?.otherArtistOnly) || (showManage && location.hash === "#lyrics"))) {
       tools.current.open = true;
     }
-  }, [status.kind, showManage, auto.rawSong?.id]);
+  }, [status.kind, showManage, auto.rawSong?.id, auto.entry?.otherArtistOnly]);
   if (nothing) return null;
   const offset = auto.warp.offset;
   const display = { ...auto, candidates: ordered };

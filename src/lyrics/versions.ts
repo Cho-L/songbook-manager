@@ -42,6 +42,17 @@ export function annotatedJapaneseTitle(title: string): string | undefined {
   return undefined;
 }
 
+/** 한글 제목 옆에 적힌 영문 제목: "하이라이트 (Highlight)" → "Highlight". 피처링·OST·버전 표시는 제목이 아니다. */
+export function annotatedLatinTitle(title: string): string | undefined {
+  if (!/\p{Script=Hangul}/u.test(title.replace(/[([{【][^\])}】]*[\])}】]/gu, " "))) return undefined;
+  for (const [, annotation] of title.normalize("NFKC").matchAll(/[([{【]([^\])}】]+)[\])}】]/gu)) {
+    const text = annotation.trim();
+    if (/^[\p{Script=Latin}\p{N}\p{P}\s]{3,}$/u.test(text) && /\p{Script=Latin}/u.test(text) &&
+      !/^(?:feat|ft|featuring|with|prod|from)\b|\b(?:ost|remix|ver|version|part|pt|vol)\b/iu.test(text) && lyricsVersionKey(`x (${text})`) === "original") return text;
+  }
+  return undefined;
+}
+
 /** Includes recording qualifiers so Live at Tokyo and Live at Osaka are not assumed interchangeable. */
 export function lyricsVersionKey(title: string): string {
   const text = splitTranslatedName(title).primary;

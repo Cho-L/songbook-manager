@@ -1,8 +1,9 @@
 import { getSongAliases } from "../utils/songAliases";
-import { annotatedJapaneseTitle, splitTranslatedName } from "./versions";
+import { annotatedJapaneseTitle, annotatedLatinTitle, splitTranslatedName } from "./versions";
 import { reportRequest } from "./diagnostics";
 import { canonicalArtistQuery, splitArtists } from "./artist";
 import { isAutoAccept, rankCandidates } from "./matching";
+import { pickRecording } from "./commonRecording";
 import { lyricsQueryVariants, normalizeText } from "./text";
 import { hasHangul } from "./phonetic";
 import { LyricsApiError, isAbort } from "./errors";
@@ -19,8 +20,8 @@ export interface PlanStep {
 export interface KnownAliases { titles?: string[]; artists?: string[] }
 /** LRCLIB search + get share one budget. MusicBrainz has its own bounded lookup/throttle. */
 export const MAX_TOTAL_REQUESTS = 14;
-/** 시간 정보가 없는 가사만 찾았을 때, 싱크 가사를 더 찾아보는 횟수 */
-const EXTRA_SYNC_REQUESTS = 4;
+/** 시간 정보가 없는 가사만 찾았거나 어느 녹음인지 정하지 못할 때, 더 찾아보는 횟수 */
+const EXTRA_REQUESTS = 4;
 const MAX_TITLE_ALIASES = 3;
 const spelling = (s: string) => s.normalize("NFKC").toLowerCase().replace(/\s+/gu, " ").trim();
 const uniq = (values: string[]) => [...new Map(values.filter((v) => v.trim()).map((v) => [spelling(v), v.trim()])).values()];
@@ -76,6 +77,8 @@ export function buildSearchPlan(title: string, artist: string, known?: KnownAlia
   add(title.trim(), artist.trim(), "exact");
   const native = annotatedJapaneseTitle(title);
   if (native && artist.trim()) add(native, artist.trim(), "annotated-native-title");
+  const latin = annotatedLatinTitle(title);
+  if (latin && artist.trim()) add(latin, artists.find((a) => !hasHangul(a)) ?? artist.trim(), "annotated-latin-title");
   // "7월7일"과 "7월 7일"은 제공처 검색에서 다른 말로 취급된다.
   const spaced = title.replace(/(\p{Script=Hangul})(?=\d)/gu, "$1 ").trim();
   if (spaced !== title.trim()) for (const a of [artists.find((x) => !hasHangul(x)), artist.trim()]) if (a) add(spaced, a, "number-spacing");
@@ -148,7 +151,7 @@ export async function searchCandidates(
   let retryAt: number | undefined;
   let recoveryLeft: number | undefined;
   let serverErrors = 0;
-  let syncRequestsLeft: number | undefined;
+  let extraRequestsLeft: number | undefined;
   const done = (reason?: LyricsSearchStopReason) => {
     const finalReason = reason ?? stopReason ?? (budgetExhausted ? "request-limit" : "completed");
     reportRequest(observe, { endpoint: "plan", outcome: "stopped", stopReason: finalReason });
@@ -160,10 +163,11 @@ export async function searchCandidates(
     const ranked = rankCandidates(input, [...byId.values()], aliases);
     const matches = ranked.filter((c) => isAutoAccept(c, Boolean(queryInput.artist.trim())));
     if (!matches.length || matches[0] !== ranked[0]) return false;
-    if (matches.some((c) => c.syncedLyrics)) return true;
-    // 맞는 곡이지만 시간 정보가 없다. OBS 자막이 따라가도록 싱크 가사를 몇 번만 더 찾아본다.
-    syncRequestsLeft = syncRequestsLeft === undefined ? EXTRA_SYNC_REQUESTS : syncRequestsLeft - 1;
-    return syncRequestsLeft <= 0;
+    const { contenders, common } = pickRecording(ranked, Boolean(queryInput.artist.trim()));
+    if (matches.some((c) => c.syncedLyrics) && (contenders.length < 2 || common)) return true;
+    // 맞는 곡이지만 시간 정보가 없거나 어느 녹음인지 정할 근거가 모자란다. 몇 번만 더 찾아본다.
+    extraRequestsLeft = extraRequestsLeft === undefined ? EXTRA_REQUESTS : extraRequestsLeft - 1;
+    return extraRequestsLeft <= 0;
   };
   const run = async (label: string, key: string, call: () => Promise<LyricsCandidate[]>): Promise<boolean> => {
     if (signal?.aborted) { done("aborted"); throw new DOMException("Aborted", "AbortError"); }

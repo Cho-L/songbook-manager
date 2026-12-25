@@ -62,7 +62,7 @@ export interface LyricsLookupMetadata {
   album?: string;
 }
 
-export const LYRICS_SEARCH_REVISION = 7;
+export const LYRICS_SEARCH_REVISION = 8;
 export type LyricsSearchStopReason = "matched" | "completed" | "rate-limit" | "retry-after" | "server-error-limit" | "server-recovery-limit" | "network" | "invalid" | "unauthorized" | "service-error" | "request-limit" | "aborted";
 export interface DiscoverySummary {
   stopReason?: LyricsSearchStopReason;
@@ -259,6 +259,8 @@ export interface SyncEntry {
   /** lyrics-only 일 때 표시할 평문 */
   plainLyrics?: string;
   options?: CandidateSummary[];
+  /** 후보가 모두 입력한 가수와 다른 가수의 곡인가 */
+  otherArtistOnly?: boolean;
   /** 영상(MR) 별 보정값. key = youtubeVideoId (없으면 "") */
   warps: Record<string, Warp>;
   warnings: string[];
