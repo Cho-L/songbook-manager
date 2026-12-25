@@ -318,7 +318,7 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
           <div className="grid grid-cols-2 gap-2" role="group" aria-label="리허설 방식">
             {([{ id: "song", text: "한 곡으로 리허설", Icon: Mic }, { id: "playlist", text: "플레이리스트", Icon: ListMusic }] as const).map(({ id, text, Icon }) => (
               <button key={id} type="button" aria-pressed={mode === id} onClick={() => chooseMode(id)}
-                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-white/10 px-2 text-xs font-medium text-[#ddd0eb] aria-pressed:border-[#c19bec] aria-pressed:bg-[#38264d] aria-pressed:text-white">
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-white/10 px-1 text-xs font-medium text-[#ddd0eb] sm:px-2 aria-pressed:border-[#c19bec] aria-pressed:bg-[#38264d] aria-pressed:text-white">
                 <Icon className="size-4 shrink-0" aria-hidden="true" /> {text}
               </button>
             ))}
