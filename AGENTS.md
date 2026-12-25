@@ -15,6 +15,7 @@
 7. Do not confuse mock tests with verified external integrations. Describe exactly what was tested.
 
 ## Workflow
+0. Start with `docs/HANDOFF.md` for current state and next tasks, and update it in the same PR when you finish.
 1. Read `README.md`, `package.json`, `wrangler.toml`, relevant `docs/`, and target source files.
 2. Propose small, reversible changes. Avoid large refactors and new paid features until current behavior is understood.
 3. Run `npm ci`, `npm run typecheck`, `npm run build`; if touching relevant logic run applicable tests. If a command cannot run, report it rather than claiming success.
