@@ -8,6 +8,14 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 22,
+    date: "2026-12-25",
+    title: "첫 화면에 내 노래책을 보일지 정해 보세요",
+    changes: [
+      { title: "목록에서 숨기기", description: "노래책 꾸미기의 ‘첫 화면 공개’에서 끄면 첫 화면과 통합 검색에서 빠져요. 공유한 링크는 그대로 열려요." },
+    ],
+  },
+  {
     version: 21,
     date: "2026-12-25",
     title: "비밀번호를 잊어도 다시 들어올 수 있어요",

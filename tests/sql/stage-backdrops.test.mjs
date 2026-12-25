@@ -35,5 +35,15 @@ assert.equal((await db.query("select count(*)::int n from book_designs")).rows[0
 assert.equal((await db.query("select relrowsecurity from pg_class where oid = 'public.book_designs'::regclass")).rows[0].relrowsecurity,true);
 assert.deepEqual((await db.query("select brand from book_designs where stage_motion")).rows[0].brand, { picks: ["a"] });
 await assert.rejects(db.exec("insert into public.book_designs values ('unknown')"), {code:"23514"});
+const listing = readFileSync(new URL("../../supabase/migrations/20261225_book_listing.sql", import.meta.url), "utf8");
+const unlisting = readFileSync(new URL("../../supabase/migrations/20261225_book_listing_rollback.sql", import.meta.url), "utf8");
+await db.exec(listing);
+assert.equal((await db.query("select count(*)::int n from book_designs where is_listed")).rows[0].n, 13);
+await db.exec("update book_designs set is_listed=false where backdrop='noir'");
+await db.exec(listing);
+assert.deepEqual((await db.query("select backdrop from book_designs where not is_listed")).rows,[{backdrop:"noir"}]);
+await db.exec(unlisting);
+await db.exec(unlisting);
+assert.equal((await db.query("select count(*)::int n from book_designs")).rows[0].n, 13);
 await db.close();
 console.log("PASS stage backdrops");

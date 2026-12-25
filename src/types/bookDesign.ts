@@ -17,6 +17,8 @@ export interface BookDesign {
   title: string | null; // null이면 "OO의 노래책" 기본값 사용
   description: string | null;
   songDisplay: SongDisplayMode;
+  /** 첫 화면 노래책 목록에 표시할지. 꺼도 링크로는 열 수 있다. */
+  isListed: boolean;
 }
 
 export const DEFAULT_BOOK_DESIGN: BookDesign = {
@@ -32,6 +34,7 @@ export const DEFAULT_BOOK_DESIGN: BookDesign = {
   title: null,
   description: null,
   songDisplay: "list",
+  isListed: true,
 };
 
 interface BookDesignPresetValues {

@@ -339,6 +339,7 @@ create table if not exists public.book_designs (
   text_color text not null default '#f2f0ea',
   brand jsonb not null default '{}' check (jsonb_typeof(brand) = 'object' and octet_length(brand::text) <= 200000),
   stage_motion boolean not null default false,
+  is_listed boolean not null default true,
   backdrop text not null default 'none' check (backdrop in ('none','karaoke','neon','sakura','orbit','lagoon','vinyl')),
   font text not null default 'default' check (font in ('default','clean','serif')),
   title text,
