@@ -20,6 +20,16 @@ not_found_handling = "single-page-application"
 # (VITE_ 접두사 변수들은 빌드 시점에 이미 프론트 번들에 들어가므로 Worker
 #  런타임에는 필요 없다 — 빌드 환경변수로만 설정하면 된다.)
 
+# 가사 뜻 번역. 무료 플랜은 하루치를 넘기면 요금 없이 멈춘다. docs/lyrics-translation.md
+[ai]
+binding = "AI"
+
+# 한 사람이 1분에 부를 수 있는 번역 횟수
+[[ratelimits]]
+name = "TRANSLATE_LIMIT"
+namespace_id = "1001"
+simple = { limit = 6, period = 60 }
+
 [[durable_objects.bindings]]
 name = "SOOP_BRIDGE"
 class_name = "SoopBridge"

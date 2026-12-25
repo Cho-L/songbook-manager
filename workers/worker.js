@@ -12,6 +12,7 @@
  * 서버 핸들러에서만 쓰이고 브라우저에는 절대 노출되지 않는다.
  */
 import { handleBookPage } from "../src/server/bookPreview";
+import { handleLyricsTranslate } from "../src/server/lyricsTranslateHandler";
 import { handleSongMetadata } from "../src/server/songMetadataHandler";
 import { handleYoutubeSearch } from "../src/server/youtubeSearchHandler";
 import { handleSongRequests } from "../src/server/songRequestHandler";
@@ -37,6 +38,8 @@ export default {
     }
 
     if (url.pathname === "/api/live-poll") return handleLivePoll(request, env);
+    // 가사 뜻 번역 (Workers AI, 노래책 주인만). docs/lyrics-translation.md
+    if (url.pathname === "/api/lyrics-translate") return handleLyricsTranslate(request, env);
     if (url.pathname === "/api/song-metadata") return handleSongMetadata(request, env);
 
     if (url.pathname === "/api/youtube-search") {

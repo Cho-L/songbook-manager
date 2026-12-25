@@ -1,6 +1,7 @@
 import { SongMetadata } from "../components/song/SongMetadata";
 import { scrollToSection } from "../utils/scrollToSection";
 import { LyricRowEditor } from "../components/song/LyricRowEditor";
+import { useAuth } from "../hooks/useAuth";
 import { TranslationEditor } from "../components/song/TranslationEditor";
 import "./SongFormPage.css";
 import { LyricReader } from "../components/song/LyricReader";
@@ -121,6 +122,7 @@ export function SongFormPage(props: SongFormPageProps) {
 
 function SongEditor({ editingSong, songs, onAdd, onUpdate }: Pick<SongFormPageProps, "onAdd" | "onUpdate" | "songs"> & { editingSong?: Song }) {
   const { ownerId } = useParams();
+  const { profile: currentUser } = useAuth();
   const navigate = useNavigate();
   const { state } = useLocation();
   const { design } = useBookDesign(ownerId);
@@ -363,7 +365,7 @@ function SongEditor({ editingSong, songs, onAdd, onUpdate }: Pick<SongFormPagePr
                 onChange={(e) => setField("lyrics", e.target.value)}
               />
               <LyricRowEditor raw={form.lyrics} onChange={(value) => setField("lyrics", value)} />
-              <TranslationEditor raw={form.lyrics} onChange={(value) => setField("lyrics", value)} />
+              <TranslationEditor bookId={currentUser && currentUser.id === ownerId ? ownerId : undefined} raw={form.lyrics} onChange={(value) => setField("lyrics", value)} />
             </div>
           </section>
           <details className="editor-more">
