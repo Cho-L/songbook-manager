@@ -1,6 +1,7 @@
 import { LyricsApiError, classifyHttpStatus, isAbort } from "../errors";
 import { diagnosticText, reportRequest } from "../diagnostics";
 import { parseLrc } from "../lrc";
+import type { RequestLimiter } from "../requestLimiter";
 import type { LyricsCandidate, LyricsProvider, LyricsLookupMetadata, LyricsRequestObserver } from "../types";
 
 /** 같은 검색을 짧은 시간 안에 반복하지 않는다 (진행 중인 요청 공유 + 성공 결과 5분 보관) */
@@ -36,12 +37,14 @@ export class LrclibProvider implements LyricsProvider {
   readonly name = "LRCLIB";
   private baseUrl: string;
   private fetchImpl: typeof fetch;
+  private limiter?: RequestLimiter;
   private memo = new Map<string, { at: number; settled?: boolean; p: Promise<{ candidates: LyricsCandidate[]; status: number }> }>();
   /** 테스트용: 실제로 네트워크를 호출한 횟수 */
   requestCount = 0;
-  constructor(baseUrl: string = "https://lrclib.net", fetchImpl: typeof fetch = (...a) => fetch(...a)) {
+  constructor(baseUrl: string = "https://lrclib.net", fetchImpl: typeof fetch = (...a) => fetch(...a), limiter?: RequestLimiter) {
     this.baseUrl = baseUrl;
     this.fetchImpl = fetchImpl;
+    this.limiter = limiter;
   }
 
   async search(title: string, artist: string, signal?: AbortSignal, observe?: LyricsRequestObserver): Promise<LyricsCandidate[]> {
@@ -84,7 +87,10 @@ export class LrclibProvider implements LyricsProvider {
     if (!pending && (this.cooldown?.retryAt ?? 0) > now) return Promise.reject(this.cooldown);
     if (!pending) {
       // Share the transport, but cancellation and diagnostics belong to each caller.
-      pending = this.doFetch(url).catch((e) => {
+      pending = (this.limiter ? this.limiter.run(() => this.doFetch(url)) : this.doFetch(url)).then((result) => {
+        this.cooldown = undefined;
+        return result;
+      }).catch((e) => {
         this.memo.delete(key);
         throw e;
       });
