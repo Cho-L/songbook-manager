@@ -30,6 +30,17 @@ function kuromojiDictPlugin() {
   }
 }
 
+/** 첫 데이터 요청이 빨라지도록, 앱 코드를 받는 동안 Supabase 연결을 미리 열어 둔다. */
+function preconnectPlugin(url: string | undefined) {
+  return {
+    name: 'supabase-preconnect',
+    transformIndexHtml() {
+      if (!url || !URL.canParse(url)) return []
+      return [{ tag: 'link', attrs: { rel: 'preconnect', href: new URL(url).origin, crossorigin: '' }, injectTo: 'head-prepend' as const }]
+    },
+  }
+}
+
 /** 개발 서버에서도 Worker와 같은 입력 검증과 JSON 응답을 사용한다. */
 function youtubeSearchDevMiddleware() {
   return {
@@ -58,6 +69,6 @@ export default defineConfig(({ mode }) => {
   }
 
   return {
-    plugins: [react(), youtubeSearchDevMiddleware(), kuromojiDictPlugin()],
+    plugins: [react(), youtubeSearchDevMiddleware(), kuromojiDictPlugin(), preconnectPlugin(env.VITE_SUPABASE_URL)],
   }
 })

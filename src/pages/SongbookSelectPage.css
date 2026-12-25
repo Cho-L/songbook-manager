@@ -115,11 +115,13 @@
 .lobby-request[data-state="closed"] { background: transparent; color: #73596b; font-weight: 500; }
 .lobby-request:hover { background: #f4dfea; }
 .lobby-request[data-state="open"]:hover { background: #64294e; }
-.lobby-open-now {
+.lobby-status {
   display: inline-flex; align-items: center; gap: .35rem; margin-top: .35rem; padding: .15rem .55rem;
-  border-radius: 2rem; background: #dff3e6; color: #17603a; font-size: .75rem; font-weight: 700;
+  border-radius: 2rem; background: #f3e9ee; color: #73596b; font-size: .75rem; font-weight: 600;
 }
-.lobby-open-now::before { content: ""; width: .4rem; height: .4rem; border-radius: 50%; background: #23905a; }
+.lobby-status::before { content: ""; width: .4rem; height: .4rem; border-radius: 50%; background: #b79fac; }
+.lobby-status[data-state="open"] { background: #dff3e6; color: #17603a; font-weight: 700; }
+.lobby-status[data-state="open"]::before { background: #23905a; }
 
 .lobby-mine {
   display:inline-flex; align-items:center; gap:.45rem; padding:.65rem 1.05rem;
