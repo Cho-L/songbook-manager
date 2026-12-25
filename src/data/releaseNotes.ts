@@ -8,6 +8,15 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 21,
+    date: "2026-12-25",
+    title: "비밀번호를 잊어도 다시 들어올 수 있어요",
+    changes: [
+      { title: "비밀번호 재설정", description: "로그인 화면의 ‘비밀번호를 잊으셨나요?’에서 가입한 이메일로 재설정 링크를 받으세요." },
+      { title: "휴대폰에서 샘플 방송 보기", description: "좁은 화면에서도 자막과 곡 제목이 겹치지 않아요." },
+    ],
+  },
+  {
     version: 20,
     date: "2026-12-23",
     title: "신청곡 접수부터 방송 결산까지",

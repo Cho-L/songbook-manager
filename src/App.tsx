@@ -2,10 +2,15 @@ import { QuickGuidePage } from "./pages/QuickGuidePage";
 import { RequestWheelPage } from "./pages/RequestWheelPage";
 import { SoopPrivacyPage } from "./pages/SoopPrivacyPage";
 import { PollOverlay } from "./components/LivePoll";
-import { Route, Routes, useParams } from "react-router-dom";
+import { useEffect } from "react";
+import { Route, Routes, useNavigate, useParams } from "react-router-dom";
 import { useSongs } from "./hooks/useSongs";
 import { SongbookSelectPage } from "./pages/SongbookSelectPage";
 import { AdminLoginPage } from "./pages/AdminLoginPage";
+import { ResetPasswordPage } from "./pages/ResetPasswordPage";
+import { NotFoundPage } from "./pages/NotFoundPage";
+import { authService } from "./services/authService";
+import { RESET_PATH } from "./utils/authRecovery";
 import { AdminPage } from "./pages/AdminPage";
 import { HomePage } from "./pages/HomePage";
 import { SongDetailPage } from "./pages/SongDetailPage";
@@ -129,6 +134,7 @@ function BookRoutes() {
           </RequireOwner>
         }
       />
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
 }
@@ -143,9 +149,11 @@ function AppShell() {
         <Route path="/guide" element={<QuickGuidePage />} />
         <Route path="/broadcast-demo" element={<BroadcastDemoPage />} />
         <Route path="/admin/login" element={<AdminLoginPage />} />
+        <Route path={RESET_PATH} element={<ResetPasswordPage />} />
         <Route path="/admin" element={<AdminPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/books/:ownerId/*" element={<BookRoutes />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
       <FeedbackHost />
     </div>
@@ -153,6 +161,14 @@ function AppShell() {
 }
 
 function App() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    // Redirect URL 등록이 빠지면 Supabase가 메일 링크를 첫 화면으로 돌려보낸다. 그때도 새 비밀번호 화면으로 이어준다.
+    if (authService.recoveryLink === "ready" && window.location.pathname !== RESET_PATH) navigate(RESET_PATH, { replace: true });
+  // 페이지를 처음 열 때 한 번만 확인한다. 이후의 이동은 막지 않는다.
+  // oxlint-disable-next-line react/exhaustive-deps
+  }, []);
+
   return (
     <Routes>
       <Route path="/books/:ownerId/request-wheel" element={<RequireOwner ownerOnly><RequestWheelPage/></RequireOwner>}/>
