@@ -2,7 +2,7 @@ import { detectLineLang } from "./pronunciation";
 
 /**
  * 브라우저에 들어 있는 번역기(Translator API)로 가사 줄의 뜻을 한국어로 옮긴다.
- * 번역 모델은 사용자의 PC에서 돌아가므로 가사를 서버나 외부 서비스로 보내지 않는다.
+ * 번역 모델은 사용자의 PC에서 돌아간다. 한 줄씩 직역해서 말투가 딱딱하므로 AI 번역(services/lyricsTranslation.ts)을 쓸 수 없을 때만 쓴다.
  * https://developer.chrome.com/docs/ai/translator-api
  */
 interface BrowserTranslator { translate(text: string, options?: { signal?: AbortSignal }): Promise<string>; destroy?(): void }
@@ -90,8 +90,9 @@ export async function translateLines(texts: string[], onLine: (text: string, tra
   return translated;
 }
 
-const PREFIX = "songbook:lyrics-translation:v1:";
-/** 이 브라우저에만 두는 자동 번역. 원문 줄을 열쇠로 써서 가사가 바뀌어도 다른 줄에 붙지 않는다. */
+const PREFIX = "songbook:lyrics-translation:v2:";
+/** v1(한 줄씩 직역한 결과)은 읽지 않는다. 다시 누르면 문맥을 본 번역으로 채운다.
+ * 이 브라우저에만 두는 자동 번역. 원문 줄을 열쇠로 써서 가사가 바뀌어도 다른 줄에 붙지 않는다. */
 export function readTranslations(songId: string): Record<string, string> {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(PREFIX + songId) ?? "{}");

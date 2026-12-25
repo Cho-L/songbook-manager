@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { describeProgress, describeTranslationError } from "../../hooks/useLyricTranslation";
 import { isAbort } from "../../lyrics/errors";
-import { translatableLang, translateLines, translatorOf } from "../../lyrics/translate";
+import { translatableLang } from "../../lyrics/translate";
+import { canTranslate, translateLyrics } from "../../services/lyricsTranslation";
 import { editTranslations, translationRows } from "../../utils/lyrics";
 
-export function TranslationEditor({ raw, onChange }: { raw: string; onChange: (text: string) => void }) {
+export function TranslationEditor({ raw, onChange, bookId }: { raw: string; onChange: (text: string) => void; bookId?: string }) {
   const [open, setOpen] = useState(false);
   const [paste, setPaste] = useState("");
   const rows = open ? translationRows(raw) : [];
@@ -27,8 +28,8 @@ export function TranslationEditor({ raw, onChange }: { raw: string; onChange: (t
     setMessage(describeProgress(null));
     let note: string;
     try {
-      await translateLines(empty.map((row) => row.text), (text, translation) => found.set(text, translation),
-        { signal: active.signal, onProgress: (progress) => { if (!active.signal.aborted) setMessage(describeProgress(progress)); } });
+      await translateLyrics(rows.map((row) => row.text), empty.map((row) => row.text), (text, translation) => found.set(text, translation),
+        { bookId, signal: active.signal, onProgress: (progress) => { if (!active.signal.aborted) setMessage(describeProgress(progress)); } });
       note = "";
     } catch (error) {
       if (isAbort(error) || active.signal.aborted) return;
@@ -41,7 +42,7 @@ export function TranslationEditor({ raw, onChange }: { raw: string; onChange: (t
       return translation ? [[row.index, translation] as const] : [];
     }));
     if (changes.size) now.onChange(editTranslations(now.raw, changes));
-    setMessage(changes.size ? `${note}${changes.size}줄을 채웠어요. 기계 번역이라 틀릴 수 있으니 훑어보고 저장해 주세요.` : note || "새로 채울 수 있는 줄이 없었어요.");
+    setMessage(changes.size ? `${note}${changes.size}줄을 채웠어요. 자동 번역이라 틀릴 수 있으니 훑어보고 저장해 주세요.` : note || "새로 채울 수 있는 줄이 없었어요.");
     setRunning(false);
   }
 
@@ -50,7 +51,7 @@ export function TranslationEditor({ raw, onChange }: { raw: string; onChange: (t
       <summary className="cursor-pointer font-semibold">가사 번역 · 한국어 뜻</summary>
       {open && (!rows.length ? <p className="mt-3">위 가사 칸에 원문을 먼저 입력하세요.</p> : <>
         <p className="my-3 text-xs leading-relaxed text-[#ddd9ec]">입력한 번역은 가사에 함께 저장돼요. 곡 저장 후 OBS에서 번역을 켜면 시간 정보가 있는 줄에 맞춰 나와요.</p>
-        {translatorOf() ? (empty.length > 0 || running) && (
+        {canTranslate(bookId) ? (empty.length > 0 || running) && (
           <button type="button" className="mb-3 min-h-11 rounded-lg bg-white px-3 py-2 font-semibold text-black disabled:opacity-50" disabled={running} onClick={() => void fill()}>
             {running ? "채우는 중" : `빈 ${empty.length}줄 뜻 자동으로 채우기`}
           </button>

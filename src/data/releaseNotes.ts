@@ -8,6 +8,15 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 31,
+    date: "2026-12-26",
+    title: "가사 뜻이 더 자연스러워졌어요",
+    changes: [
+      { title: "문맥을 보는 번역", description: "내 노래책에서 ‘뜻 채우기’를 누르면 가사 전체를 읽고 노래 가사처럼 옮겨요. 로그인한 노래책 주인만 쓸 수 있고, 가사를 Cloudflare AI로 보내 번역해요." },
+      { title: "다시 채우기", description: "노래 화면에서 전에 채운 자동 번역은 지워졌어요. ‘뜻 채우기’를 다시 눌러 주세요. 곡에 저장한 뜻은 그대로예요." },
+    ],
+  },
+  {
     version: 30,
     date: "2026-12-26",
     title: "가사 뜻을 자동으로 채워요",

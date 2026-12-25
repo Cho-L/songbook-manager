@@ -225,7 +225,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
   }, [goPrev, goNext, exitConcert, focusLyrics, song, finished]);
 
   const savedLines = useMemo(() => parseLyrics(song?.lyrics), [song?.lyrics]);
-  const { lines: lyricLines, control: translation } = useLyricTranslation(song?.id, savedLines);
+  const { lines: lyricLines, control: translation } = useLyricTranslation(song?.id, savedLines, currentUser && currentUser.id === ownerId ? ownerId : undefined);
   const isSynced = hasTimestamps(lyricLines) && Boolean(song?.youtubeVideoId);
 
   const playerContainerId = song
