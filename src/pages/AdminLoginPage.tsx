@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ChevronLeft } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
+import { authErrorMessage, RESET_PATH } from "../utils/authRecovery";
 
 export function AdminLoginPage() {
   const navigate = useNavigate();
@@ -46,7 +47,7 @@ export function AdminLoginPage() {
         }
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "요청에 실패했어요.");
+      setError(authErrorMessage(err));
     } finally {
       setSubmitting(false);
     }
@@ -119,10 +120,15 @@ export function AdminLoginPage() {
 
       <button
         onClick={() => setMode(mode === "login" ? "signup" : "login")}
-        className="mt-4 text-[13px] text-white/40 hover:text-white/70"
+        className="mt-4 min-h-11 text-[13px] text-white/70 hover:text-white"
       >
         {mode === "login" ? "계정이 없으신가요? 회원가입" : "이미 계정이 있으신가요? 로그인"}
       </button>
+      {mode === "login" && (
+        <Link to={RESET_PATH} className="flex min-h-11 w-fit items-center text-[13px] text-white/70 hover:text-white">
+          비밀번호를 잊으셨나요?
+        </Link>
+      )}
     </div>
   );
 }

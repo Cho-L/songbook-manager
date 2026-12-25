@@ -33,6 +33,8 @@ const SONGS = [
   },
 ] as const;
 
+/** 자막 글자에는 최소 크기가 있어 좁은 화면에 그대로 그리면 곡 제목을 덮는다. 이 폭으로 그린 뒤 줄여서 실제 방송 비율을 지킨다. */
+const MIN_STAGE_WIDTH = 640;
 const initialPosition = { song: 0, line: 0 };
 const lyricStyle = {
   ...defaultStudioConfig("lyrics").overlay, animation: false,
@@ -57,6 +59,7 @@ export function BroadcastDemoPage() {
     return () => observer.disconnect();
   }, []);
 
+  const stageScale = Math.min(1, dimensions.width / MIN_STAGE_WIDTH);
   const current = SONGS[position.song];
   const lyric = current.lyrics[position.line];
   const next = SONGS[position.song + 1];
@@ -93,7 +96,10 @@ export function BroadcastDemoPage() {
           <div ref={stage} className="relative isolate aspect-video min-h-52 w-full overflow-hidden rounded-xl bg-[#25152b] bg-cover bg-center"
             style={{ backgroundImage: "linear-gradient(135deg, #1b102be0, #220b2950 54%, #150b1cbb), url('/karaoke-lobby.webp')" }}>
             {dimensions.width > 0 && (
-              <OverlayView state={live} settings={lyricStyle} status="waiting" width={dimensions.width} height={dimensions.height} />
+              <div className="absolute left-0 top-0 origin-top-left"
+                style={{ width: dimensions.width / stageScale, height: dimensions.height / stageScale, transform: `scale(${stageScale})` }}>
+                <OverlayView state={live} settings={lyricStyle} status="waiting" width={dimensions.width / stageScale} height={dimensions.height / stageScale} />
+              </div>
             )}
             <div className="pointer-events-none absolute left-4 top-4 max-w-[80%] sm:left-6 sm:top-6">
               <p className="text-xs font-medium text-[#e2c7ff]">현재 곡</p>
@@ -143,7 +149,7 @@ export function BroadcastDemoPage() {
         </div>
       </div>
       <div className="mt-6 flex justify-end">
-        <Link to="/admin/login" className={secondary}>내 노래책 방송 준비 <ArrowRight className="size-4" aria-hidden="true" /></Link>
+        <Link to="/admin/login?mode=signup" className={secondary}>무료로 내 노래책 만들기 <ArrowRight className="size-4" aria-hidden="true" /></Link>
       </div>
     </main>
   );
