@@ -1,6 +1,6 @@
 import type { CandidateSummary, MatchEvidence, LyricsCandidate, ScoredCandidate, SyncedLyricLine, TitleArtistAliases } from "./types";
 import { matchArtists, normalizeArtistList } from "./artist";
-import { normalizeText, similarity, titleSimilarityScore } from "./text";
+import { normalizeText, normalizeTitle, similarity, titleSimilarityScore } from "./text";
 import { hasHangul, hasLatin } from "./phonetic";
 import { loanwordScore } from "./loanword";
 import { annotatedJapaneseTitle, lyricsVersionsMatch } from "./versions";
@@ -15,8 +15,18 @@ export const MEDIUM_CONFIDENCE = 0.5;
 export const AUTO_ACCEPT_MIN_ARTIST = 0.55;
 export const AUTO_ACCEPT_MIN_TITLE = 0.6;
 
+/**
+ * 제공처 제목의 괄호 안에 곡 제목이 그대로 적혀 있는가: "Stereotype (색안경)" ↔ "색안경".
+ * 짐작이 아니라 적힌 표기가 정확히 같을 때만 인정한다. 가수와 버전 검사는 그대로 적용된다.
+ */
+function hasAnnotatedTitle(songTitle: string, candidateTitle: string): boolean {
+  const wanted = normalizeTitle(songTitle);
+  if (wanted.length < 2) return false;
+  return [...candidateTitle.normalize("NFKC").matchAll(/[([{【]([^)\]}】]*)[)\]}】]/gu)].some(([, text]) => normalizeText(text) === wanted);
+}
+
 export function scoreCandidate(song: { title: string; artist: string }, c: LyricsCandidate, aliases?: TitleArtistAliases): ScoredCandidate {
-  const baseTitleSim = titleSimilarityScore(song.title, c.title);
+  const baseTitleSim = hasAnnotatedTitle(song.title, c.title) ? 1 : titleSimilarityScore(song.title, c.title);
   let titleSimilarity = baseTitleSim;
   let aliasUsed = false;
   // 가수는 목록으로 나눠 순서/구분자/한글·영문 표기 차이를 흡수해서 비교한다. 가수 정보가 없는 곡은 중립(0.5)

@@ -4,6 +4,7 @@ import type { Song } from "../../types/song";
 import { buildPreview, type CandidatePreview } from "../../lyrics/apply";
 import { isAutoLyricsEnabled } from "../../lyrics/cache";
 import { searchRankedDetailed } from "../../lyrics/pipeline";
+import { lrclibLimiter } from "../../lyrics/requestLimiter";
 import { LrclibProvider } from "../../lyrics/providers/lrclib";
 import { discoveryTitles, lookupIdentity, songChoices, type SongChoice } from "../../lyrics/songDiscovery";
 import type { LyricsCandidate } from "../../lyrics/types";
@@ -11,7 +12,7 @@ import { hasLyricsVersion } from "../../lyrics/versions";
 import { usePronDraft } from "../../hooks/usePronDraft";
 import { formatLyricsWithTracks } from "../../utils/lyrics";
 
-const provider = new LrclibProvider();
+const provider = new LrclibProvider(undefined, undefined, lrclibLimiter);
 const action = "rounded-lg bg-amber-200 px-3 py-2 text-sm font-semibold text-slate-950 disabled:opacity-50";
 
 export function SongDiscovery({ title, artist, songs, onPick }: {

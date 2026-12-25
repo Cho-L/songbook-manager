@@ -40,6 +40,8 @@ export function deleteEntry(songId: string): void {
 export function isExpired(entry: SyncEntry, now = Date.now(), aliasKey?: string, rememberedTitle?: string): boolean {
   const negative = entry.outcome === "not-found" || entry.outcome === "needs-choice" || entry.outcome === "mismatch" || entry.outcome === "no-sync";
   // Retain successful manual choices, but discard auto results based on a withdrawn spelling.
+  // 예전 방식으로 찾은 시간 정보 없는 가사는 한 번 다시 찾아 싱크 가사로 바꿀 기회를 준다.
+  if (entry.outcome === "lyrics-only" && entry.searchRevision !== LYRICS_SEARCH_REVISION) return true;
   if (entry.rememberedTitle !== rememberedTitle && (negative || entry.rememberedTitle)) return true;
   return negative && ((aliasKey !== undefined && entry.aliasKey !== aliasKey) || entry.searchRevision !== LYRICS_SEARCH_REVISION || Boolean(entry.discovery?.failures) ||
     now - entry.createdAt > (entry.discovery?.budgetExhausted ? 60_000 : NEGATIVE_TTL_MS));

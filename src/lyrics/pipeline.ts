@@ -1,5 +1,6 @@
 import { MEDIUM_CONFIDENCE, dedupeCandidates, isAutoAccept, isCrossScriptTitleChoice, rankCandidates, summarize } from "./matching";
 import { searchCandidates } from "./searchPlan";
+import { chooseCommonRecording } from "./commonRecording";
 import { formatLrc } from "./lrc";
 import { hashText, normalizeText, normalizeTitle } from "./text";
 import { ProviderLyricsSynchronizer } from "./synchronizers";
@@ -99,7 +100,9 @@ async function decide(
     // Distinct near-equal provider records can be different recordings even without version labels.
     const contenders = dedupeCandidates(ranked.filter((c) => isAutoAccept(c, hasArtist) &&
       Math.abs(top.titleSimilarity - c.titleSimilarity) <= 0.05 && Math.abs(top.artistSimilarity - c.artistSimilarity) <= 0.05));
-    if (!isAutoAccept(top, hasArtist) || contenders.length > 1) {
+    const common = contenders.length > 1 && isAutoAccept(top, hasArtist) ? chooseCommonRecording(contenders) : undefined;
+    if (common) base = { ...base, warnings: [...base.warnings, "같은 곡이 여러 번 등록돼 있어 가장 많이 등록된 길이의 가사를 골랐어요"] };
+    if (!common && (!isAutoAccept(top, hasArtist) || contenders.length > 1)) {
       const medium = ranked.filter((c) => c.confidence >= MEDIUM_CONFIDENCE);
       // 가수는 확실히 같은데 제목만 한글↔영문이라 비교가 안 되는 후보(꽃길 ↔ Flower Way)는 자동으로 고르지 않고 목록으로만 보여 준다
       const crossScript = hasArtist ? ranked.filter((c) => !medium.includes(c) && isCrossScriptTitleChoice(input, c)) : [];
@@ -116,7 +119,7 @@ async function decide(
         warnings: [...base.warnings, ...(contenders.length > 1 ? ["비슷한 녹음 후보가 여러 개예요 — 길이와 가사를 확인하고 골라 주세요"] : []), ...(crossScript.length > 0 ? ["제목 표기가 달라서(한글↔원어/영문) 자동으로 고르지 못했어요. 가수는 같은 곡들이에요 — 미리보기로 가사를 확인하고 맞는 곡을 골라 주세요"] : [])],
       };
     }
-    chosen = top; // The single unambiguous candidate already passed the version/title/artist gates.
+    chosen = common ?? top; // A single unambiguous candidate, or the most common copy of one recording, already passed the version/title/artist gates.
   }
 
   const candidate = { id: chosen.id, title: chosen.title, artist: chosen.artist, duration: chosen.duration };

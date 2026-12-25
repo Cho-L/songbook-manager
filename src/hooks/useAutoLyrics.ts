@@ -8,6 +8,7 @@ import { describeLyricsError, isAbort } from "../lyrics/errors";
 import { buildPreview, clearLyricsBackup, readLyricsBackup, textForApply, writeLyricsBackup, type ApplyMode, type CandidatePreview } from "../lyrics/apply";
 import { learnArtistAliases } from "../lyrics/artist";
 import { deleteEntry, isAutoLyricsEnabled, isExpired, readEntry, writeEntry } from "../lyrics/cache";
+import { lrclibLimiter } from "../lyrics/requestLimiter";
 import { LrclibProvider } from "../lyrics/providers/lrclib";
 import { MusicBrainzAliasProvider } from "../lyrics/providers/musicbrainz";
 import { appliesToLyrics, buildResolvedLyrics, getWarp, isEntryValid, resolveLyricsDetailed, searchRankedDetailed } from "../lyrics/pipeline";
@@ -38,7 +39,7 @@ export interface AutoStatus {
   detail?: string;
 }
 
-let provider: LyricsProvider = new LrclibProvider();
+let provider: LyricsProvider = new LrclibProvider(undefined, undefined, lrclibLimiter);
 const defaultMb = new MusicBrainzAliasProvider(undefined, undefined, 1000);
 let aliasProvider: AliasProvider | undefined = defaultMb;
 let catalog: ArtistCatalog | undefined = defaultMb;
