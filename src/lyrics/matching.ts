@@ -3,7 +3,7 @@ import { matchArtists, normalizeArtistList } from "./artist";
 import { normalizeText, normalizeTitle, similarity, titleSimilarityScore } from "./text";
 import { hasHangul, hasLatin } from "./phonetic";
 import { loanwordScore } from "./loanword";
-import { annotatedJapaneseTitle, lyricsVersionsMatch } from "./versions";
+import { annotatedJapaneseTitle, annotatedLatinTitle, lyricsVersionsMatch } from "./versions";
 
 // ---------------------------------------------------------------- 후보 점수
 
@@ -20,6 +20,9 @@ export const AUTO_ACCEPT_MIN_TITLE = 0.6;
  * 짐작이 아니라 적힌 표기가 정확히 같을 때만 인정한다. 가수와 버전 검사는 그대로 적용된다.
  */
 function hasAnnotatedTitle(songTitle: string, candidateTitle: string): boolean {
+  // 반대로 내 곡 제목에 영문 제목을 함께 적은 경우: "하이라이트 (Highlight)" ↔ "Highlight"
+  const latin = annotatedLatinTitle(songTitle);
+  if (latin && normalizeText(latin) === normalizeText(candidateTitle)) return true;
   const wanted = normalizeTitle(songTitle);
   if (wanted.length < 2) return false;
   return [...candidateTitle.normalize("NFKC").matchAll(/[([{【]([^)\]}】]*)[)\]}】]/gu)].some(([, text]) => normalizeText(text) === wanted);

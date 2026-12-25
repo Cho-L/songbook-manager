@@ -8,6 +8,15 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 28,
+    date: "2026-12-25",
+    title: "가사를 더 많이 찾아요",
+    changes: [
+      { title: "자동 가사 찾기", description: "영문 이름으로만 등록된 곡도 찾고, 같은 곡이 조금씩 다르게 등록돼 있어도 맞는 싱크 가사를 골라요." },
+      { title: "다른 가수의 곡 구분", description: "제목만 같은 다른 가수의 곡뿐이면 그렇다고 알려드려요." },
+    ],
+  },
+  {
     version: 27,
     date: "2026-12-25",
     title: "노래를 불러도 SOOP 연결이 유지돼요",

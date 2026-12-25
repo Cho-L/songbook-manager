@@ -55,6 +55,13 @@ function pushUnique(list: string[], seen: Set<string>, value: string | undefined
 }
 
 const BROWSE_PAGE = 100;
+/** "바쁨" 응답은 자주 오고 잠깐 쉬면 풀린다 (2026-12-25 운영 사이트에서 6번 중 4번) */
+const BUSY_RETRIES = 2;
+const STORE_MAX = 300;
+const STORE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+type Stored = Record<string, { at: number; artists: string[]; titles: string[] }>;
+/** 확인된 표기를 다음 방문에도 쓰기 위한 저장소. 읽기와 쓰기는 실패할 수 있다. */
+export interface AliasStore { read(): string | null; write(text: string): void }
 
 export class MusicBrainzAliasProvider implements AliasProvider, ArtistCatalog {
   readonly name = "MusicBrainz";
@@ -64,12 +71,15 @@ export class MusicBrainzAliasProvider implements AliasProvider, ArtistCatalog {
   private baseUrl: string;
   private fetchImpl: typeof fetch;
   private minGapMs: number;
+  private options: { retryDelayMs?: number; store?: AliasStore };
   private lastAt = 0;
   private gate: Promise<void> = Promise.resolve();
   /** 테스트용: 실제 호출 횟수 */
   requestCount = 0;
   /** minGapMs: MusicBrainz 는 초당 1회 이내 사용을 요청한다. 앱에서는 1000 을 넘겨 요청 사이 간격을 둔다(기본 0 = 간격 없음) */
-  constructor(baseUrl: string = "https://musicbrainz.org", fetchImpl: typeof fetch = (...a) => fetch(...a), minGapMs = 0) {
+  constructor(baseUrl: string = "https://musicbrainz.org", fetchImpl: typeof fetch = (...a) => fetch(...a), minGapMs = 0,
+    options: { retryDelayMs?: number; store?: AliasStore } = {}) {
+    this.options = options;
     this.baseUrl = baseUrl;
     this.fetchImpl = fetchImpl;
     this.minGapMs = minGapMs;
@@ -184,12 +194,15 @@ export class MusicBrainzAliasProvider implements AliasProvider, ArtistCatalog {
     const key = `${normalizeText(title)}|${normalizeArtist(artist)}`;
     let p = this.cache.get(key);
     if (!p) {
+      const saved = this.readStore()[key];
+      if (saved && Date.now() - saved.at < STORE_TTL_MS) return Promise.resolve({ artists: saved.artists, titles: saved.titles });
       p = this.doLookup(title, artist, signal).catch((e) => {
         this.cache.delete(key); // 일시적 실패는 캐시하지 않는다
         if (e instanceof DOMException && e.name === "AbortError") throw e;
         return { ...EMPTY, lookupUnavailable: true };
       }).then((result) => {
         if (result.lookupUnavailable) this.cache.delete(key);
+        else if (result.artists.length) this.save(key, result);
         return result;
       });
       this.cache.set(key, p);
@@ -201,11 +214,37 @@ export class MusicBrainzAliasProvider implements AliasProvider, ArtistCatalog {
     const url = new URL(path, this.baseUrl);
     for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
     url.searchParams.set("fmt", "json");
-    await this.throttle();
-    this.requestCount++;
-    const res = await this.fetchImpl(url.toString(), { signal, headers: { Accept: "application/json" } });
-    if (!res.ok) throw classifyHttpStatus("MusicBrainz", res.status);
-    return (await res.json()) as T;
+    for (let attempt = 0; ; attempt++) {
+      await this.throttle();
+      signal?.throwIfAborted();
+      this.requestCount++;
+      const res = await this.fetchImpl(url.toString(), { signal, headers: { Accept: "application/json" } });
+      if (res.ok) return (await res.json()) as T;
+      const delay = this.options.retryDelayMs;
+      if (delay === undefined || res.status !== 503 || attempt >= BUSY_RETRIES) throw classifyHttpStatus("MusicBrainz", res.status);
+      await new Promise((resolve) => setTimeout(resolve, delay * (attempt + 1)));
+    }
+  }
+
+  private readStore(): Stored {
+    try {
+      const saved: unknown = JSON.parse(this.options.store?.read() ?? "{}");
+      const names = (x: unknown): x is string[] => Array.isArray(x) && x.every((name) => typeof name === "string");
+      return saved && typeof saved === "object" ? Object.fromEntries(Object.entries(saved as Stored)
+        .filter(([, v]) => v && typeof v.at === "number" && names(v.artists) && names(v.titles))) : {};
+    } catch {
+      return {};
+    }
+  }
+
+  private save(key: string, { artists, titles }: TitleArtistAliases): void {
+    if (!this.options.store) return;
+    try {
+      const entries = Object.entries(this.readStore()).filter(([k]) => k !== key).slice(1 - STORE_MAX);
+      this.options.store.write(JSON.stringify(Object.fromEntries([...entries, [key, { at: Date.now(), artists, titles }]])));
+    } catch {
+      // 저장하지 못해도 이번 검색에는 그대로 쓴다
+    }
   }
 
   private async doLookup(title: string, artist: string, signal?: AbortSignal): Promise<TitleArtistAliases> {
