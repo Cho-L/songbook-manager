@@ -7,8 +7,9 @@ import type { SoopState } from "../src/services/soopSession";
 // and actual HTTP request construction under test.
 const hooks = registerHooks({
   resolve(specifier, context, next) {
-    if (specifier === "./soopFrame.ts?worker&url" || specifier === "./supabaseClient") {
-      const source = specifier.includes("worker") ? 'export default "/frame.js"' :
+    if (specifier === "./soopFrame.ts?worker&url" || specifier === "./supabaseClient" || specifier === "./authService") {
+      const source = specifier.includes("worker") ? 'export default "/frame.js"' : specifier === "./authService" ?
+        'export const authService = { onAuthStateChange: callback => { window.signIn = callback; return () => {}; } }' :
         'export const supabase = { auth: { getSession: () => window.auth() } }';
       return { shortCircuit: true, url: "data:text/javascript," + encodeURIComponent(source) };
     }
@@ -16,6 +17,7 @@ const hooks = registerHooks({
   },
 });
 const { startSoop } = await import("../src/services/soopSession");
+const { soopConnection } = await import("../src/services/soopConnection");
 hooks.deregister();
 
 const flush = () => new Promise<void>(resolve => setImmediate(resolve));
@@ -171,4 +173,23 @@ test("SOOP refreshes the queue on direct approval and leaves legacy submissions 
     assert.equal(f.queued(), 1);
     assert.match(f.state().notice!, kind === "approved" ? /재생 대기열에 바로/ : /확인 대기/);
   }
+});
+
+test("SOOP connection outlives the screen that opened it and ends when the account changes", async t => {
+  const f = fixture(t);
+  const seen: unknown[] = [];
+  const leaveScreen = soopConnection.subscribe(() => seen.push(soopConnection.get().state));
+  soopConnection.connect("owner", "app");
+  leaveScreen();
+  assert.equal(seen.length, 1);
+  f.login();
+  await flush();
+  assert.match(soopConnection.get().state.notice!, /채팅방을 확인/);
+  const browser = f.browser as unknown as { signIn: (user: string | null) => void };
+  browser.signIn("owner");
+  assert.equal(soopConnection.get().book, "owner");
+  browser.signIn(null);
+  assert.deepEqual(soopConnection.get(), { book: "", clientId: "", state: {} });
+  await flush();
+  assert.ok(f.calls.includes("disconnect"));
 });

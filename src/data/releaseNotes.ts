@@ -8,6 +8,14 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 27,
+    date: "2026-12-25",
+    title: "노래를 불러도 SOOP 연결이 유지돼요",
+    changes: [
+      { title: "SOOP 채팅 신청", description: "‘재생’을 눌러 노래 화면으로 옮겨도 채팅 신청을 계속 받아요. 다른 화면에서도 위쪽에서 접수 상태를 확인하고 다시 연결할 수 있어요." },
+    ],
+  },
+  {
     version: 26,
     date: "2026-12-25",
     title: "싱크 가사를 더 잘 찾아요",
