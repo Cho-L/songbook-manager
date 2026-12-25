@@ -8,6 +8,14 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 25,
+    date: "2026-12-25",
+    title: "곡 목록을 붙여넣어 한 번에 등록하세요",
+    changes: [
+      { title: "곡 목록 붙여넣기", description: "내 노래책의 ‘곡 관리’에서 메모장이나 엑셀 목록을 그대로 붙여넣으세요. 제목과 가수를 미리 확인하고, 이미 있는 곡은 자동으로 빠져요." },
+    ],
+  },
+  {
     version: 24,
     date: "2026-12-25",
     title: "노래책 링크에 내 노래책 이름이 보여요",

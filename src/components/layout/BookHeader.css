@@ -265,3 +265,11 @@
   /* 다른 사람의 노래책을 관리하는 최고 관리자: 방송 준비 옆에 가이드 */
   .book-primary > a.book-guide:nth-of-type(3) { grid-area:2/2/3/4; }
 }
+.book-file-tools .book-paste {
+  display:flex; align-items:center; justify-content:center; gap:.45rem; min-height:2.75rem; margin:.4rem 0 .8rem; padding:.45rem 1rem;
+  border-radius:.85rem; font-weight:700; background:var(--book-accent); color:var(--book-accent-foreground);
+}
+@media (max-width:639px) {
+  .book-tools .book-filters > .book-add:last-child:nth-child(odd) { grid-column:1/-1; }
+  .book-file-tools .book-paste { width:100%; }
+}
