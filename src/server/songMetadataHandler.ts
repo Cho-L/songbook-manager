@@ -20,7 +20,7 @@ export async function handleSongMetadata(request: Request, env: Env, send = fetc
   try {
     const auth = await send(new URL("/auth/v1/user", env.SUPABASE_URL), {
       headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, authorization: token },
-      signal: AbortSignal.timeout(6000), redirect: "error",
+      signal: AbortSignal.timeout(6000), redirect: "manual",
     });
     if (!auth.ok || (await auth.json()).id !== body.bookId) return reply(403);
     const pair = lookupPair(song);
@@ -28,7 +28,7 @@ export async function handleSongMetadata(request: Request, env: Env, send = fetc
     url.searchParams.set("type", "both");
     url.searchParams.set("lookup", "song:" + pair.title + " artist:" + pair.artist);
     const response = await send(url, {
-      headers: { "X-API-KEY": env.GETSONGBPM_API_KEY }, signal: AbortSignal.timeout(8000), redirect: "error",
+      headers: { "X-API-KEY": env.GETSONGBPM_API_KEY }, signal: AbortSignal.timeout(8000), redirect: "manual",
     });
     if (!response.ok) return reply(response.status === 429 ? 429 : 502);
     const data = await response.json();
