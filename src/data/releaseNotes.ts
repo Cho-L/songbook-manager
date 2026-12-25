@@ -8,6 +8,15 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 29,
+    date: "2026-12-25",
+    title: "방송 전에 가사를 미리 찾아두세요",
+    changes: [
+      { title: "가사 미리 찾기", description: "내 노래책의 ‘곡 관리’에서 노래책 전체의 싱크 가사를 한 번에 찾아둘 수 있어요. 정하지 못한 곡만 모아서 보여드려요." },
+      { title: "고른 제목 기억", description: "맞는 곡을 한 번 고르면 영어 제목을 곡에 저장해서 다른 기기에서도 찾아요." },
+    ],
+  },
+  {
     version: 28,
     date: "2026-12-25",
     title: "가사를 더 많이 찾아요",

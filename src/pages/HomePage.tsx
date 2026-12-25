@@ -4,7 +4,7 @@ import { FeaturedSongs } from "../components/BookBrand";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { confirmAsync, notify } from "../components/ui/feedback";
 import {
-  ClipboardPaste,
+  AudioLines, ClipboardPaste,
   BookOpen,
   Plus,
   ChevronDown,
@@ -39,6 +39,7 @@ import { SearchBar } from "../components/layout/SearchBar";
 import { SortSelect } from "../components/layout/SortSelect";
 import { UpdateNotice } from "../components/layout/UpdateNotice";
 import { ImportMrSection } from "../components/song/ImportMrSection";
+import { PrepareLyricsDialog } from "../components/song/PrepareLyricsDialog";
 import { PasteSongsDialog } from "../components/song/PasteSongsDialog";
 import { songRepository } from "../services/songRepository";
 import { BookMrBatchDialog } from "../components/song/BookMrBatchDialog";
@@ -173,6 +174,7 @@ export function HomePage({
   // 가져오기 미리보기에서 MR 자동 검색으로 고른 영상 (행 번호 → videoId). 가져오기를 확인하기 전에는 저장되지 않는다.
   const [mrChoices, setMrChoices] = useState<Record<number, string>>({});
   const [importSeq, setImportSeq] = useState(0);
+  const [preparing, setPreparing] = useState(false);
   const [showMrBatch, setShowMrBatch] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -705,7 +707,7 @@ export function HomePage({
 
       {isOwner && (
         <details className="book-file-tools">
-          <summary>곡 관리 · 가져오기 · 백업 · MR 검색</summary>
+          <summary>곡 관리 · 가사 찾기 · 가져오기 · 백업</summary>
           <div className="flex items-center justify-between mb-2">
             <div className="min-w-0 flex-1 pr-2">
               <p className="text-[12px] font-medium text-[color:var(--book-chrome-text,rgba(255,255,255,0.7))]">노래 가져오기 · 내보내기</p>
@@ -770,6 +772,9 @@ export function HomePage({
           <button type="button" className="book-paste" onClick={() => setPasteOpen(true)}>
             <ClipboardPaste size={17} aria-hidden /> 곡 목록 붙여넣기
           </button>
+          {songs.length > 0 && <button type="button" className="book-paste" onClick={() => setPreparing(true)}>
+            <AudioLines size={17} aria-hidden /> 가사 미리 찾기
+          </button>}
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
@@ -963,6 +968,10 @@ export function HomePage({
         </div>
       )}
       {pasteOpen && <PasteSongsDialog songs={songs} onAdd={addPastedSongs} onClose={() => setPasteOpen(false)} />}
+      {preparing && <PrepareLyricsDialog songs={songs} onClose={(changed) => {
+        setPreparing(false);
+        if (changed) void reload();
+      }} />}
       {showMrBatch && ownerId && (
         <BookMrBatchDialog
           ownerId={ownerId}

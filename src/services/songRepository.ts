@@ -27,9 +27,19 @@ export interface SongRepository {
    * 이미 값이 있으면 쓰지 않고 "conflict" — 기존 MR을 덮어쓰지 않는 것이 이 메서드의 핵심 계약이다.
    */
   setYoutubeVideoIdIfEmpty(id: string, videoId: string): Promise<MrSetResult>;
+  /** 제목 별칭 하나만 더한다 (다른 필드는 건드리지 않는다). 별칭이 이미 10개라 넣지 못하면 false. */
+  addTitleAlias(id: string, alias: string): Promise<boolean>;
   remove(id: string): Promise<void>;
   /** "노래책 삭제": 계정/프로필은 그대로 두고 이 소유자의 songs만 전부 삭제한다. */
   removeAllByOwner(ownerId: string): Promise<void>;
+}
+
+const MAX_ALIASES = 10;
+function withAlias(current: string[] | null | undefined, alias: string): string[] | null {
+  const list = current ?? [];
+  const key = (s: string) => s.normalize("NFKC").trim().toLowerCase();
+  if (list.some((s) => key(s) === key(alias))) return list;
+  return !alias.trim() || list.length >= MAX_ALIASES ? null : [...list, alias.trim()];
 }
 
 function generateId(): string {
@@ -147,6 +157,18 @@ export class LocalSongRepository implements SongRepository {
     songs[idx] = { ...songs[idx], youtubeVideoId: videoId, updatedAt: new Date().toISOString() };
     this.writeRaw(songs);
     return "updated";
+  }
+
+  async addTitleAlias(id: string, alias: string): Promise<boolean> {
+    const songs = this.ensureSeeded();
+    const song = songs.find((s) => s.id === id);
+    if (!song) throw new Error("곡을 찾을 수 없어요.");
+    const next = withAlias(song.titleAliases, alias);
+    if (!next) return false;
+    song.titleAliases = next;
+    song.updatedAt = new Date().toISOString();
+    this.writeRaw(songs);
+    return true;
   }
 
   async remove(id: string): Promise<void> {
@@ -393,6 +415,20 @@ export class SupabaseSongRepository implements SongRepository {
     if (!after) return "not-found";
     if (!isMrEmpty(after.youtube_video_id)) return "conflict";
     throw new Error("저장 권한이 없어요. 이 노래책의 소유자로 로그인했는지 확인해 주세요.");
+  }
+
+  async addTitleAlias(id: string, alias: string): Promise<boolean> {
+    const client = this.client();
+    // 화면에 있던 값이 아니라 지금 저장된 별칭에 더한다. 다른 탭에서 고친 별칭을 지우지 않기 위해서다.
+    const { data: current, error: readError } = await client.from("songs").select("title_aliases").eq("id", id).maybeSingle();
+    if (readError) throw readError;
+    if (!current) throw new Error("곡을 찾을 수 없어요.");
+    const next = withAlias(current.title_aliases as string[] | null, alias);
+    if (!next) return false;
+    const { data, error } = await client.from("songs").update({ title_aliases: next }).eq("id", id).select("id");
+    if (error) throw error;
+    if (!data?.length) throw new Error("저장 권한이 없어요. 이 노래책의 소유자로 로그인했는지 확인해 주세요.");
+    return true;
   }
 
   async remove(id: string): Promise<void> {
