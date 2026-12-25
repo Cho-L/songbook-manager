@@ -27,6 +27,7 @@
   background: #49213f;
   color: white;
 }
+.notice-dot { flex: none; width: .5rem; height: .5rem; border-radius: 50%; background: #ff5d8f; }
 .update-notice h2 { font-weight: 700; font-size: 1.125rem; }
 .update-notice button {
   display: grid;

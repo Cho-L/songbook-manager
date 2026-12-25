@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ChevronDown, Megaphone, X } from "lucide-react";
 import { groupByDay, releaseNotes } from "../../data/releaseNotes";
 
@@ -47,19 +48,14 @@ export function UpdateNotice({ className }: { className: string }) {
   const headingId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const automatic = useRef(false);
+  const [unread, setUnread] = useState(() => readVersion() > 0 && readVersion() < latest.version);
 
   useEffect(() => {
-    const dialog = dialogRef.current;
+    // Never open by itself: viewers come here to request a song. A returning visitor only sees a dot.
     // Start a new browser at the current release. The history stays available manually.
-    const version = readVersion();
-    if (version === 0) markRead();
-    else if (dialog && !dialog.open && version < latest.version) {
-      automatic.current = true;
-      dialog.showModal();
-    }
+    if (readVersion() === 0) markRead();
     function syncRead(event: StorageEvent) {
-      if (event.key === STORAGE_KEY && automatic.current && readVersion() >= latest.version) dialog?.close();
+      if (event.key === STORAGE_KEY) setUnread(readVersion() < latest.version);
     }
     window.addEventListener("storage", syncRead);
     return () => window.removeEventListener("storage", syncRead);
@@ -74,7 +70,8 @@ export function UpdateNotice({ className }: { className: string }) {
   }
 
   function open() {
-    automatic.current = false;
+    markRead();
+    setUnread(false);
     if (!dialogRef.current?.open) {
       dialogRef.current?.showModal();
       resetHistory();
@@ -85,13 +82,13 @@ export function UpdateNotice({ className }: { className: string }) {
     <>
       <button type="button" ref={triggerRef} onClick={open} aria-haspopup="dialog" className={className}>
         <Megaphone className="size-4 shrink-0" aria-hidden="true" /> 업데이트 소식
+        {unread && <span className="notice-dot"><span className="sr-only">새 소식 있음</span></span>}
       </button>
-      <dialog
+      {/* Outside the menu, so its button colors and sizes cannot reach the dialog. */}
+      {createPortal(<dialog
         ref={dialogRef}
         aria-labelledby={headingId}
         onClose={() => {
-          automatic.current = false;
-          markRead();
           triggerRef.current?.focus({ preventScroll: true });
         }}
         className="update-notice"
@@ -131,7 +128,7 @@ export function UpdateNotice({ className }: { className: string }) {
             </section>
           )}
         </div>
-      </dialog>
+      </dialog>, document.body)}
     </>
   );
 }

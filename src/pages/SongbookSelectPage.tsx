@@ -26,11 +26,21 @@ interface BookCardData {
   description: string | null;
   /** 이 노래책의 곡 중 가장 최근에 수정된 시각 (곡이 없으면 null) */
   lastUpdatedAt: string | null;
-  /** 신청 접수 여부. 확인하지 못했으면 null */
-  accepting: boolean | null;
+  /** 신청 접수 여부. 확인 중이면 undefined, 확인하지 못했으면 null */
+  accepting: boolean | null | undefined;
 }
 
-/** 접수 상태 때문에 목록이 늦게 뜨지 않도록 짧게만 기다린다. 실패해도 노래책은 그대로 보여준다. */
+/** 목록이 뜬 뒤 이 시간이 지나면 순서를 바꾸지 않는다. 누르려던 카드가 갑자기 움직이지 않게 한다. */
+const REORDER_LIMIT_MS = 1000;
+
+const ACCEPTING_LABEL = { checking: "접수 확인 중", open: "신청 접수 중", closed: "접수 마감", unknown: "접수 상태 미확인" };
+
+function acceptingState({ accepting }: BookCardData): keyof typeof ACCEPTING_LABEL {
+  if (accepting === undefined) return "checking";
+  return accepting === null ? "unknown" : accepting ? "open" : "closed";
+}
+
+/** 실패하거나 늦어도 노래책은 그대로 보여준다. */
 async function checkAccepting(bookId: string): Promise<boolean | null> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 2500);
@@ -94,18 +104,18 @@ export function SongbookSelectPage() {
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [sortBy, setSortBy] = useState<BookSortOption>("recentUpdate");
+  const [openFirst, setOpenFirst] = useState(true);
 
   useEffect(() => {
     let active = true;
     Promise.all([profileRepository.listAdmins(), bookDesignRepository.lobbyLooks()])
       .then(async ([admins, looks]) => {
+        const shown = admins.filter((profile) => looks.get(profile.id)?.isListed !== false);
+        const checks = new Map(shown.map((profile) => [profile.id, checkAccepting(profile.id)]));
         const withDetails = await Promise.all(
-          admins.filter((profile) => looks.get(profile.id)?.isListed !== false).map(async (profile) => {
+          shown.map(async (profile) => {
             const design = looks.get(profile.id) ?? DEFAULT_BOOK_DESIGN;
-            const [songs, accepting] = await Promise.all([
-              songRepository.getSummaries(profile.id),
-              checkAccepting(profile.id),
-            ]);
+            const songs = await songRepository.getSummaries(profile.id);
             const lastUpdatedAt =
               songs.length > 0
                 ? songs.reduce((max, s) => (s.updatedAt > max ? s.updatedAt : max), songs[0].updatedAt)
@@ -118,11 +128,19 @@ export function SongbookSelectPage() {
               title: design.title,
               description: design.description,
               lastUpdatedAt,
-              accepting,
+              accepting: undefined,
             };
           })
         );
-        if (active) setBooks(withDetails.filter(book => listedBook(book.title || book.profile.name, book.songCount)));
+        const listed = withDetails.filter(book => listedBook(book.title || book.profile.name, book.songCount));
+        if (!active) return;
+        setBooks(listed);
+        setLoading(false);
+        const shownAt = performance.now();
+        const checked = await Promise.all(listed.map(async (book) => ({ ...book, accepting: await checks.get(book.profile.id) })));
+        if (!active) return;
+        if (performance.now() - shownAt > REORDER_LIMIT_MS) setOpenFirst(false);
+        setBooks(checked);
       })
       .catch((e) => {
         if (active) setError(e instanceof Error ? e.message : "목록을 불러오지 못했어요.");
@@ -136,11 +154,12 @@ export function SongbookSelectPage() {
   }, []);
 
   const visibleBooks = useMemo(() => {
-    return acceptingFirst(sortBooks(books, sortBy)).flatMap((book) => {
+    const sorted = sortBooks(books, sortBy);
+    return (openFirst ? acceptingFirst(sorted) : sorted).flatMap((book) => {
       const match = matchBook(displayName(book), book.profile.name, book.songs, query);
       return match ? [{ book, match }] : [];
     });
-  }, [books, query, sortBy]);
+  }, [books, query, sortBy, openFirst]);
 
   return (
     <div className="karaoke-lobby min-h-screen">
@@ -229,7 +248,7 @@ export function SongbookSelectPage() {
               <div className="min-w-[12rem] grow">
                 <QuickSearch value={query} onChange={setQuery} label="노래책, 방송인, 곡 제목, 가수 검색" />
               </div>
-              <SortSelect value={sortBy} onChange={setSortBy} options={BOOK_SORT_OPTIONS} ariaLabel="노래책 정렬 기준" />
+              <SortSelect value={sortBy} onChange={(value) => { setSortBy(value); setOpenFirst(true); }} options={BOOK_SORT_OPTIONS} ariaLabel="노래책 정렬 기준" />
             </div>
           )}
 
@@ -263,7 +282,7 @@ export function SongbookSelectPage() {
                       <span className="lobby-record" aria-hidden="true" />
                       <div className="min-w-0 grow">
                         <h3 className="text-lg font-bold text-[#382237] break-words leading-snug">{displayName(book)}</h3>
-                        {book.accepting && <span className="lobby-open-now">신청 접수 중</span>}
+                        <span className="lobby-status" data-state={acceptingState(book)}>{ACCEPTING_LABEL[acceptingState(book)]}</span>
                         <p className="mt-1 text-xs text-[#73596b]">{book.songCount}곡
                           {book.lastUpdatedAt && ` · 최근 수정 ${formatDate(book.lastUpdatedAt)}`}</p>
                       </div>
@@ -279,10 +298,10 @@ export function SongbookSelectPage() {
                     )}
                   </Link>
                   {book.songCount > 0 && (
-                    <Link className="lobby-request" data-state={book.accepting === null ? "unknown" : book.accepting ? "open" : "closed"}
-                      aria-label={`${displayName(book)} ${book.accepting === false ? "접수 마감, 신청 화면 보기" : "신청곡 보내기"}`}
+                    <Link className="lobby-request" data-state={acceptingState(book)}
+                      aria-label={`${displayName(book)} ${book.accepting === false ? "대기열 보기" : "신청곡 보내기"}`}
                       to={`/books/${book.profile.id}/request${match.search}`}>
-                      {book.accepting === false ? "지금은 접수 마감" : <><Send size={15} aria-hidden />신청곡 보내기</>}
+                      {book.accepting === false ? "대기열 보기" : <><Send size={15} aria-hidden />신청곡 보내기</>}
                     </Link>
                   )}
                 </article>
