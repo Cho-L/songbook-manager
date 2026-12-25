@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { AudioLines, LocateFixed, Music2, Pause, Play, RotateCcw, RotateCw } from "lucide-react";
+import { AudioLines, Languages, LocateFixed, Music2, Pause, Play, RotateCcw, RotateCw } from "lucide-react";
 import type { YouTubePlayerState } from "../../hooks/useYouTubePlayer";
+import type { LyricTranslationControl } from "../../hooks/useLyricTranslation";
 import type { LyricLine } from "../../utils/lyrics";
 import { LinkifiedText } from "./LinkifiedText";
 import "./Performance.css";
@@ -49,9 +50,10 @@ interface ReaderProps {
   font: string;
   color: string;
   anchor?: { index: number | null; select: (index: number) => void };
+  translation?: LyricTranslationControl;
 }
 
-export function StageLyrics({ lines, index, synced, font, color, anchor }: ReaderProps) {
+export function StageLyrics({ lines, index, synced, font, color, anchor, translation }: ReaderProps) {
   const [pron, togglePron] = useTrack("songbook:show-pron", true);
   const [trans, toggleTrans] = useTrack("songbook:show-translation", false);
   const [paused, setPaused] = useState(false);
@@ -73,6 +75,11 @@ export function StageLyrics({ lines, index, synced, font, color, anchor }: Reade
         <h2><AudioLines size={19}/>가사</h2>
         {lines.some((l) => l.pron) && <button type="button" data-testid="pron-toggle" aria-pressed={pron} onClick={togglePron}>발음</button>}
         {lines.some((l) => l.trans) && <button type="button" aria-pressed={trans} onClick={toggleTrans}>번역</button>}
+        {translation && !anchor && (translation.canFill || translation.running) && (
+          <button type="button" disabled={translation.running} onClick={() => void translation.fill().then((filled) => { if (filled && !trans) toggleTrans(); })}>
+            <Languages size={15}/>{translation.running ? "번역하는 중" : "뜻 채우기"}
+          </button>
+        )}
         {synced && !anchor && (
           <button className="stage-follow" type="button" aria-pressed={follow} onClick={() => setPaused(!paused)}>
             <LocateFixed size={15}/>{follow ? "자동 스크롤" : "현재 줄로"}
@@ -80,6 +87,12 @@ export function StageLyrics({ lines, index, synced, font, color, anchor }: Reade
         )}
         {anchor && <span>시작할 줄 선택</span>}
       </div>
+      {translation && (translation.message || (translation.hasAuto && trans)) && (
+        <div className="stage-translation">
+          <p role="status">{translation.message || "자동으로 번역한 뜻이 있어요."}</p>
+          {translation.hasAuto && !translation.running && <button type="button" onClick={translation.clear}>자동 번역 지우기</button>}
+        </div>
+      )}
       <div ref={reader} className={`stage-reader ${font}`} style={{ color }} tabIndex={0} role="region" aria-label="가사 스크롤"
         onWheel={pause} onTouchMove={pause}
         onPointerDown={(e) => { if (e.target === e.currentTarget && e.nativeEvent.offsetX >= e.currentTarget.clientWidth) pause(); }}

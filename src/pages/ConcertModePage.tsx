@@ -22,6 +22,7 @@ import { useConcertRequestHandoff } from "../hooks/useConcertRequestHandoff";
 import { useLivePublisher } from "../hooks/useLivePublisher";
 import { useAccountLiveKey } from "../hooks/useAccountLiveKey";
 import { useLyricOffset } from "../hooks/useLyricOffset";
+import { useLyricTranslation } from "../hooks/useLyricTranslation";
 import { useAutoLyrics } from "../hooks/useAutoLyrics";
 import { AutoLyricsBar } from "../components/song/AutoLyricsBar";
 import { buildLiveLyrics, buildLiveQueue, toLiveSong, type LiveStateInput } from "../utils/liveBroadcast";
@@ -223,7 +224,8 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [goPrev, goNext, exitConcert, focusLyrics, song, finished]);
 
-  const lyricLines = useMemo(() => parseLyrics(song?.lyrics), [song?.lyrics]);
+  const savedLines = useMemo(() => parseLyrics(song?.lyrics), [song?.lyrics]);
+  const { lines: lyricLines, control: translation } = useLyricTranslation(song?.id, savedLines);
   const isSynced = hasTimestamps(lyricLines) && Boolean(song?.youtubeVideoId);
 
   const playerContainerId = song
@@ -591,7 +593,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
         </div>
         <div className="stage-main">
           <AutoLyricsBar auto={auto} currentTime={currentTime} mrDuration={duration} />
-          <StageLyrics key={playerContainerId} lines={lyricLines} index={currentLineIndex} synced={isSynced}
+          <StageLyrics key={playerContainerId} lines={lyricLines} index={currentLineIndex} synced={isSynced} translation={translation}
             font={`${CONCERT_LYRICS_SCALE[focusLyrics ? focusIndex : lyricsIndex]} ${LYRICS_FONT_FAMILY_CLASS[preferences.fontFamily] ?? ""}`}
             color={hasLowTextContrast(design.textColor, design.backgroundColor) ? CHROME_TEXT : design.textColor} />
         </div>
