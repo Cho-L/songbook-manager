@@ -638,7 +638,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
               type="button"
               onClick={goNext}
               disabled={pending}
-              className={`flex-1 rounded-xl py-3.5 flex items-center justify-center gap-1.5 font-medium disabled:opacity-50 ${insertion ? "max-w-[220px]" : "max-w-[160px]"}`}
+              className={`flex-1 rounded-xl border border-transparent py-3.5 flex items-center justify-center gap-1.5 font-medium disabled:opacity-50 ${insertion ? "max-w-[220px]" : "max-w-[160px]"}`}
               style={{ backgroundColor: ACCENT, color: "var(--book-accent-foreground)" }}
               aria-label={nextLabel}
             >

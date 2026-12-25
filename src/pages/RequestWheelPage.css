@@ -32,6 +32,7 @@
 .wheel-panel li b { color:#dbb1ff; font-variant-numeric:tabular-nums; margin-right:.45rem; }
 .wheel-panel li span { display:block; color:#cdc3e0; font-size:.84rem; font-weight:400; }
 .wheel-stage .wheel-actions,.wheel-stage footer { flex-wrap:wrap; }
+.wheel-stage .wheel-actions { align-items:stretch; }
 .wheel-actions { margin:1.5rem 0 1rem; }
 .wheel-stage button { justify-content:center; min-height:2.8rem; border:1px solid #ffffff35; border-radius:.9rem; padding:.65rem .9rem; font-size:.9rem; }
 .wheel-stage button:first-child { flex:auto; background:#ffda87; color:#281731; font-weight:800; font-size:1.02rem; }

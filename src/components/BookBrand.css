@@ -18,7 +18,7 @@
 .brand-record { display:grid; place-items:center; width:3rem; height:3rem; flex:none; border-radius:50%; font-weight:800; font-size:.82rem; color:var(--book-accent-foreground); background:radial-gradient(circle,var(--book-accent) 39%,transparent 41%),repeating-radial-gradient(#12121d 0 2px,#37374a 3px 4px); }
 .brand-images { display:grid; gap:.75rem; grid-template-columns:2fr 3fr; margin-top:.8rem; }
 .brand-images > div { min-width:0; }
-.design-studio .brand-picker { position:relative; flex-direction:column; justify-content:center; text-align:center; border:1px dashed #ffffff52; border-radius:1rem; background:#ffffff06; min-height:7.8rem; padding:.6rem; }
+.design-studio .brand-picker { display:flex; position:relative; flex-direction:column; justify-content:center; text-align:center; border:1px dashed #ffffff52; border-radius:1rem; background:#ffffff06; min-height:7.8rem; padding:.6rem; }
 .brand-picker input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
 .brand-picker:focus-within { outline:2px solid #ffbe56; }
 .brand-picker img { height:4rem; width:100%; object-fit:cover; border-radius:.6rem; }

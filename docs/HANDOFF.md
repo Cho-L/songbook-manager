@@ -6,24 +6,19 @@ ChatGPT, Claude 등 어떤 도구로 이어서 작업하더라도 먼저 읽는 
 
 ## 지금 상태
 
-- 기준: `main`의 #103 (첫 화면, 공유 미리보기, README 개편)
-- 검토 대기: `fix/onboarding-gaps` 브랜치. 병합 여부는 GitHub PR에서 확인하세요.
-  - 비밀번호 재설정과 한국어 로그인 오류. 배포 전 설정은 [password-reset.md](password-reset.md)
-  - 휴대폰 샘플 방송에서 자막이 곡 제목을 덮던 문제
-  - 샘플 방송 마지막 버튼을 회원가입으로 연결
-  - 없는 주소의 안내 화면
-- 검토 대기: `feature/book-listing` 브랜치. 위 브랜치에서 이어 만들었으므로 #104를 먼저 병합합니다.
-  - 첫 화면 공개 설정. DB 변경과 적용 순서는 [book-listing.md](book-listing.md)
+- 기준: `main`의 #105. 비밀번호 재설정(#104)과 첫 화면 공개 설정(#105)은 운영에 배포됐고, 소유자가 실제 계정으로 확인했습니다.
+- 검토 대기: `feature/lobby-accepting` 브랜치. 병합 여부는 GitHub PR에서 확인하세요.
+  - 첫 화면에 접수 상태를 표시하고 접수 중인 노래책을 먼저 보여줍니다. 공개 API(`/api/song-requests?book=`)를 노래책마다 한 번 부르고 최대 2.5초만 기다립니다. 확인하지 못하면 상태를 표시하지 않습니다.
+  - 버튼 정렬 수정
 
 ## 다음 작업 후보
 
 위에서부터 진행을 권합니다. PR 하나에 한 가지씩 담으세요.
 
-1. **첫 화면에 접수 상태 표시** — 접수가 마감된 노래책에도 "신청곡 보내기"가 똑같이 보입니다. 접수 중인 노래책을 구분하고 위로 올립니다.
-2. **첫 화면 조회 줄이기** — `SongbookSelectPage`가 노래책마다 곡의 모든 열을 가사까지 조회합니다. 검색에 쓰는 열만 받도록 바꿉니다. `getByOwner`는 노래책 화면도 쓰므로 목록용 조회를 따로 만듭니다.
-3. **노래책별 공유 미리보기** — 어떤 노래책을 공유해도 공통 제목과 이미지가 나옵니다. Worker에서 `/books/:id`의 메타 태그를 바꿔야 합니다.
-4. **유튜브 검색 사용량 보호** — [youtube-search-quota-protection.md](youtube-search-quota-protection.md)부터 읽습니다.
-5. **이름으로 숨기는 예외 제거** — 공개 설정이 배포되고 시험용 노래책을 모두 끈 뒤 `src/utils/lobbyVisibility.ts`의 이름 비교를 지웁니다. 곡이 없는 노래책을 숨기는 조건은 남깁니다.
+1. **첫 화면 조회 줄이기** — `SongbookSelectPage`가 노래책마다 곡의 모든 열을 가사까지 조회합니다. 검색에 쓰는 열만 받도록 바꿉니다. `getByOwner`는 노래책 화면도 쓰므로 목록용 조회를 따로 만듭니다. 접수 상태도 노래책마다 따로 조회하므로 노래책이 30개를 넘기 전에 한 번에 받는 방법을 검토합니다.
+2. **노래책별 공유 미리보기** — 어떤 노래책을 공유해도 공통 제목과 이미지가 나옵니다. Worker에서 `/books/:id`의 메타 태그를 바꿔야 합니다.
+3. **유튜브 검색 사용량 보호** — [youtube-search-quota-protection.md](youtube-search-quota-protection.md)부터 읽습니다.
+4. **이름으로 숨기는 예외 제거** — 공개 설정이 배포됐으므로, 시험용 노래책이 모두 꺼졌는지 소유자에게 확인한 뒤 `src/utils/lobbyVisibility.ts`의 이름 비교를 지웁니다. 곡이 없는 노래책을 숨기는 조건은 남깁니다.
 
 제품 방향: 새 기능을 늘리기보다 매 방송에서 쓰는 방송인 5명을 확보하고 불편한 점을 고치는 것이 우선입니다.
 
@@ -31,7 +26,7 @@ ChatGPT, Claude 등 어떤 도구로 이어서 작업하더라도 먼저 읽는 
 
 ```sh
 git fetch origin
-git switch feature/book-listing   # PR이 모두 병합됐다면 main에서 새 브랜치를 만드세요
+git switch feature/lobby-accepting   # PR이 모두 병합됐다면 main에서 새 브랜치를 만드세요
 npm ci
 npm run typecheck && npm run lint && npm run build
 npx --yes tsx@4.20.6 --test tests/*.test.ts

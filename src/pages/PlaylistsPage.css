@@ -11,6 +11,7 @@
   color: var(--book-chrome-text);
   color-scheme: var(--book-chrome-scheme);
 }
+@media (max-width: 639px) { .collection-search { width: 100%; } }
 .collection-search:focus-within { outline: 2px solid var(--book-chrome-muted); }
 .collection-search input { background: transparent; color: inherit; flex: 1; min-width: 0; outline: none; }
 .collection-search input::placeholder { color: var(--book-chrome-muted); }

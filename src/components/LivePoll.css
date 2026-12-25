@@ -11,6 +11,7 @@
 .poll-card p,.poll-card legend,.poll-card label { display:block; color:#ded6ed; font-size:.87rem; margin:.8rem 0 .4rem; }
 .poll-card button,.poll-card select,.poll-card input[readonly] { background:#2d2742; border:1px solid #ffffff30; border-radius:.8rem; padding:.65rem 1rem; color:white; }
 .poll-card input[readonly] { width:100%; margin-top:.4rem; }
+.poll-card .poll-retry { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem .75rem; }
 .poll-card button:enabled:hover { border-color:#ffdb95; }
 .poll-card button:disabled { opacity:.55; }
 .poll-card .poll-actions { flex-wrap:wrap; margin-top:1rem; }

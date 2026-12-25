@@ -8,6 +8,15 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 23,
+    date: "2026-12-25",
+    title: "지금 신청받는 노래책을 바로 찾아보세요",
+    changes: [
+      { title: "신청 접수 중 표시", description: "첫 화면에서 신청받는 노래책이 먼저 나와요. 접수가 끝난 노래책은 버튼에서 바로 알 수 있어요." },
+      { title: "버튼 정렬", description: "휴대폰에서 어긋나 보이던 노래책 메뉴와 사진 선택 버튼을 가지런히 맞췄어요." },
+    ],
+  },
+  {
     version: 22,
     date: "2026-12-25",
     title: "첫 화면에 내 노래책을 보일지 정해 보세요",
