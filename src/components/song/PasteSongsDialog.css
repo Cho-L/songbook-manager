@@ -1,0 +1,33 @@
+.paste-songs {
+  margin: auto; padding: 0; width: min(34rem, 94vw); max-width: none; max-height: 90dvh;
+  border: 1px solid #ffffff1f; border-radius: 1.25rem; background: #171925; color: #f2f0ea; color-scheme: dark;
+  font: 400 .9rem/1.6 "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; text-align: left; word-break: keep-all; overflow-wrap: anywhere;
+}
+.paste-songs[open] { display: flex; flex-direction: column; }
+.paste-songs::backdrop { background: #000000b3; }
+.paste-songs header { display: flex; align-items: center; justify-content: space-between; padding: .7rem .7rem .3rem 1.25rem; }
+.paste-songs h2 { font-size: 1.1rem; font-weight: 700; }
+.paste-songs button { min-height: 2.75rem; border-radius: .8rem; border: 1px solid #ffffff24; background: #ffffff0d; padding: .5rem .9rem; font-weight: 600; }
+.paste-songs button:enabled:hover { border-color: #ffffff70; }
+.paste-songs button:disabled { opacity: .45; }
+.paste-songs :focus-visible { outline: 2px solid #ffd27a; outline-offset: 2px; }
+.paste-songs .paste-close { display: grid; place-items: center; width: 2.75rem; padding: 0; border-color: transparent; background: none; }
+.paste-body { display: grid; align-content: start; gap: .8rem; padding: .3rem 1.25rem 1rem; overflow-y: auto; min-height: 0; }
+.paste-body > p:first-child { color: #c9ccd8; }
+.paste-songs textarea { width: 100%; resize: vertical; padding: .75rem .9rem; border: 1px solid #ffffff2e; border-radius: .8rem; background: #0f111a; font-size: 1rem; line-height: 1.6; }
+.paste-songs textarea::placeholder { color: #9297a8; }
+.paste-order { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.paste-songs .paste-order button[aria-pressed="true"] { border-color: #fbbf24; background: #fbbf2421; color: #ffd98a; }
+.paste-count strong { font-size: 1.1rem; color: #ffd27a; }
+.paste-warning { color: #ffd9a0; }
+.paste-warning input { margin-right: .5rem; accent-color: #fbbf24; }
+.paste-preview { max-height: 14rem; overflow-y: auto; border: 1px solid #ffffff1f; border-radius: .8rem; }
+.paste-preview table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.paste-preview :is(th, td) { padding: .45rem .9rem; text-align: left; vertical-align: top; }
+.paste-preview th { position: sticky; top: 0; background: #232635; font-size: .8rem; color: #c9ccd8; }
+.paste-preview th:first-child { width: 58%; }
+.paste-preview tr + tr td { border-top: 1px solid #ffffff14; }
+.paste-missing { color: #ffb48a; }
+.paste-songs footer { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; padding: .9rem 1.25rem 1.1rem; border-top: 1px solid #ffffff1a; }
+.paste-songs footer p { grid-column: 1 / -1; color: #ffc2b0; }
+.paste-songs .paste-add { border-color: transparent; background: #fbbf24; color: #1b1608; }

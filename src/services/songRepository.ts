@@ -17,6 +17,8 @@ export interface SongRepository {
   /** 첫 화면 목록용. 가사처럼 큰 값은 받지 않는다. */
   getSummaries(ownerId: string): Promise<SongSummary[]>;
   add(input: SongFormInput, ownerId: string): Promise<Song>;
+  /** 여러 곡을 한 번에 저장한다. 전부 저장되거나 전부 저장되지 않는다. 첫 곡이 "최근 등록순"의 맨 위에 온다. */
+  addMany(inputs: SongFormInput[], ownerId: string): Promise<void>;
   update(id: string, input: SongFormInput): Promise<Song | null>;
   fillMetadata(song: Song, patch: MetadataPatch): Promise<boolean>;
   toggleFavorite(id: string): Promise<Song | null>;
@@ -89,6 +91,15 @@ export class LocalSongRepository implements SongRepository {
     const songs = this.ensureSeeded();
     this.writeRaw([newSong, ...songs]);
     return newSong;
+  }
+
+  async addMany(inputs: SongFormInput[], ownerId: string): Promise<void> {
+    const now = Date.now();
+    const added: Song[] = inputs.map((input, index) => {
+      const time = new Date(now - index).toISOString();
+      return { ...input, id: `${generateId()}-${index}`, ownerId, favorite: false, createdAt: time, updatedAt: time };
+    });
+    this.writeRaw([...added, ...this.ensureSeeded()]);
   }
 
   async update(id: string, input: SongFormInput): Promise<Song | null> {
@@ -293,6 +304,18 @@ export class SupabaseSongRepository implements SongRepository {
 
     if (error) throw aliasColumnError(error) ?? error;
     return rowToSong(data as SongRow);
+  }
+
+  async addMany(inputs: SongFormInput[], ownerId: string): Promise<void> {
+    const now = Date.now();
+    const rows = inputs.map((input, index) => ({
+      ...inputToRow(input), owner_id: ownerId,
+      // 한 번에 저장하면 등록 시각이 모두 같아 순서가 섞이므로 1ms씩 차이를 둔다.
+      created_at: new Date(now - index).toISOString(),
+    }));
+    // 별칭이 있는 곡과 없는 곡이 섞여 있으면 빈 칸을 null이 아닌 DB 기본값으로 채운다.
+    const { error } = await this.client().from("songs").insert(rows, { defaultToNull: false });
+    if (error) throw aliasColumnError(error) ?? error;
   }
 
   async update(id: string, input: SongFormInput): Promise<Song | null> {

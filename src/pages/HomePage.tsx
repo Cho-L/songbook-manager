@@ -4,6 +4,7 @@ import { FeaturedSongs } from "../components/BookBrand";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { confirmAsync, notify } from "../components/ui/feedback";
 import {
+  ClipboardPaste,
   BookOpen,
   Plus,
   ChevronDown,
@@ -38,6 +39,8 @@ import { SearchBar } from "../components/layout/SearchBar";
 import { SortSelect } from "../components/layout/SortSelect";
 import { UpdateNotice } from "../components/layout/UpdateNotice";
 import { ImportMrSection } from "../components/song/ImportMrSection";
+import { PasteSongsDialog } from "../components/song/PasteSongsDialog";
+import { songRepository } from "../services/songRepository";
 import { BookMrBatchDialog } from "../components/song/BookMrBatchDialog";
 import { hasEnoughInfoForMrSearch } from "../utils/mrSearch";
 import { parsePageParam, parseSortParam } from "../utils/listParams";
@@ -163,6 +166,7 @@ export function HomePage({
   const goToPage = (n: number) => updateParams({ page: n <= 1 ? null : String(n) });
 
   const [importing, setImporting] = useState(false);
+  const [pasteOpen, setPasteOpen] = useState(false);
   const [importPreview, setImportPreview] = useState<FlexibleImportResult | null>(null);
   const [showImportHelp, setShowImportHelp] = useState(false);
   const [duplicatePolicy, setDuplicatePolicy] = useState<"skip" | "add">("skip");
@@ -257,6 +261,14 @@ export function HomePage({
 
   function handleExportCSV() {
     downloadTextFile(`songbook-${ownerId}.csv`, songsToCSV(songs), "text/csv");
+  }
+
+  async function addPastedSongs(inputs: SongFormInput[]) {
+    if (!ownerId) return;
+    await songRepository.addMany(inputs, ownerId);
+    // 저장은 끝났으므로 목록을 다시 받지 못해도 실패로 알리지 않는다. 그러면 같은 곡을 두 번 넣게 된다.
+    await reload().catch(() => undefined);
+    notify(`${inputs.length}곡을 추가했어요.`);
   }
 
   function handleImportClick() {
@@ -634,6 +646,7 @@ export function HomePage({
               ? () => navigate(`/books/${ownerId}/songs/new`, listOrigin)
               : undefined
           }
+          onPasteClick={songs.length === 0 && isOwner ? () => setPasteOpen(true) : undefined}
           // 한 번에 지운다 — setSearchParams를 연달아 두 번 부르면 앞의 변경이 사라질 수 있다
           onClearFilters={() => updateParams({ q: null, fav: null, page: null }, { replace: true })}
         />
@@ -697,7 +710,7 @@ export function HomePage({
             <div className="min-w-0 flex-1 pr-2">
               <p className="text-[12px] font-medium text-[color:var(--book-chrome-text,rgba(255,255,255,0.7))]">노래 가져오기 · 내보내기</p>
               <p className="text-[11px] mt-0.5 text-[color:var(--book-chrome-muted,rgba(255,255,255,0.4))]">
-                다른 곳의 노래를 파일로 한꺼번에 옮겨오거나, 지금 노래들을 파일로 백업해요.
+                곡 목록을 붙여넣어 한 번에 추가하거나, 파일로 옮기고 백업해요.
               </p>
             </div>
             <button
@@ -754,6 +767,9 @@ export function HomePage({
             </div>
           )}
 
+          <button type="button" className="book-paste" onClick={() => setPasteOpen(true)}>
+            <ClipboardPaste size={17} aria-hidden /> 곡 목록 붙여넣기
+          </button>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
@@ -946,6 +962,7 @@ export function HomePage({
           </div>
         </div>
       )}
+      {pasteOpen && <PasteSongsDialog songs={songs} onAdd={addPastedSongs} onClose={() => setPasteOpen(false)} />}
       {showMrBatch && ownerId && (
         <BookMrBatchDialog
           ownerId={ownerId}
