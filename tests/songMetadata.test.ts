@@ -41,6 +41,8 @@ test("worker isolates credentials and returns only exact recording candidates", 
   const item = { title:recording.title, tempo:"123", artist:{name:"Vaundy",genres:["pop"]},album:{title:"qa"}, extra:"omit" };
   const response = await handleSongMetadata(request(),env,async (input,init) => {
     const url = new URL(String(input));
+    // Cloudflare Workers의 fetch는 redirect: "error"를 지원하지 않는다.
+    assert.equal(init?.redirect,"manual");
     if (url.host === "auth.invalid") return Response.json({id:bookId});
     assert.equal(url.host,"api.getsong.co");
     assert.equal(url.searchParams.get("lookup"),"song:踊り子 artist:Vaundy");

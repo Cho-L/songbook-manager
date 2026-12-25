@@ -64,7 +64,7 @@ export async function handleLyricsTranslate(request: Request, env: Env, send: ty
   if (!lines || typeof body?.bookId !== "string" || !isUuid(body.bookId)) return reply(400);
   try {
     const auth = await send(new URL("/auth/v1/user", env.SUPABASE_URL), {
-      headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, authorization: token }, signal: AbortSignal.timeout(6000), redirect: "error",
+      headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, authorization: token }, signal: AbortSignal.timeout(6000), redirect: "manual",
     });
     if (!auth.ok || (await auth.json() as { id?: unknown }).id !== body.bookId) return reply(403);
     if (env.TRANSLATE_LIMIT && !(await env.TRANSLATE_LIMIT.limit({ key: body.bookId })).success) return reply(429, { reason: "busy" });
