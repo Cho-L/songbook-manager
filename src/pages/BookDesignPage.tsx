@@ -222,6 +222,16 @@ export function BookDesignPage({ songs }: { songs: Song[] }) {
             </div>
           </section>
           <section>
+            <h2>첫 화면 공개</h2>
+            <label className="cursor-pointer">
+              <input type="checkbox" className="mr-2 accent-amber-400" checked={design.isListed}
+                onChange={event => change({ isListed: event.currentTarget.checked })}/>
+              송북매니저 첫 화면 목록에 표시
+            </label>
+            <p className="studio-note">끄면 첫 화면과 통합 검색에서 빠져요. 링크를 아는 사람은 계속 노래책을 보고 신청할 수 있어요.</p>
+            {design.isListed && songs.length === 0 && <p className="studio-note">곡을 한 곡 이상 등록하면 목록에 나와요.</p>}
+          </section>
+          <section>
             <h2>표지와 곡 목록</h2>
             <label>노래책 제목
               <input type="text" value={design.title ?? ""} placeholder={defaultTitle} onChange={e => change({title: e.target.value || null})}/>

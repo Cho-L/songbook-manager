@@ -17,6 +17,7 @@ interface BookDesignRow {
   title: string | null;
   description: string | null;
   song_display: string;
+  is_listed?: boolean;
 }
 
 function rowToDesign(row: BookDesignRow): BookDesign {
@@ -33,6 +34,7 @@ function rowToDesign(row: BookDesignRow): BookDesign {
     title: row.title,
     description: row.description,
     songDisplay: row.song_display as BookDesign["songDisplay"],
+    isListed: row.is_listed !== false,
   };
 }
 
@@ -50,6 +52,7 @@ function designToRow(design: Partial<BookDesign>) {
   if (design.title !== undefined) row.title = design.title;
   if (design.description !== undefined) row.description = design.description;
   if (design.songDisplay !== undefined) row.song_display = design.songDisplay;
+  if (design.isListed !== undefined) row.is_listed = design.isListed;
   return row;
 }
 
@@ -73,6 +76,25 @@ export const bookDesignRepository = {
     return data ? rowToDesign(data as BookDesignRow) : DEFAULT_BOOK_DESIGN;
   },
 
+  /** 첫 화면 목록에서 숨긴 노래책의 소유자 id. 다른 조회와 섞지 않아야 열이 없는 서버에서도 목록이 열린다. */
+  async unlistedOwnerIds(): Promise<Set<string>> {
+    if (!isSupabaseConfigured || !supabase) {
+      const keys = Object.keys(localStorage).filter((key) => key.startsWith(LOCAL_KEY_PREFIX));
+      return new Set(keys.filter((key) => {
+        try {
+          return JSON.parse(localStorage.getItem(key) ?? "{}").isListed === false;
+        } catch {
+          return false;
+        }
+      }).map((key) => key.slice(LOCAL_KEY_PREFIX.length)));
+    }
+    const { data, error } = await supabase.from("book_designs").select("owner_id").eq("is_listed", false);
+    // 마이그레이션 전에는 숨긴 노래책이 있을 수 없다. 그 밖의 오류는 숨긴 노래책이 드러나지 않게 알린다.
+    if (error?.code === "42703") return new Set();
+    if (error) throw error;
+    return new Set(data.map((row) => row.owner_id as string));
+  },
+
   async update(ownerId: string, patch: Partial<BookDesign>): Promise<BookDesign> {
     if (!isSupabaseConfigured || !supabase) {
       const current = await bookDesignRepository.get(ownerId, true);
@@ -85,6 +107,9 @@ export const bookDesignRepository = {
       .upsert({ owner_id: ownerId, ...designToRow(patch) }, { onConflict: "owner_id" })
       .select()
       .single();
+    if (error?.code === "PGRST204" && patch.isListed !== undefined) {
+      throw new Error("목록 표시 설정을 저장하려면 서버 업데이트가 필요해요. 이 설정을 되돌리면 나머지는 저장할 수 있어요.");
+    }
     if (error?.code === "PGRST204" && patch.brand) {
       throw new Error("공개 프로필 저장을 위해 서버 업데이트가 필요해요.");
     }

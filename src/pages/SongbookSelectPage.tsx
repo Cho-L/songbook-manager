@@ -80,11 +80,10 @@ export function SongbookSelectPage() {
 
   useEffect(() => {
     let active = true;
-    profileRepository
-      .listAdmins()
-      .then(async (admins) => {
+    Promise.all([profileRepository.listAdmins(), bookDesignRepository.unlistedOwnerIds()])
+      .then(async ([admins, unlisted]) => {
         const withDetails = await Promise.all(
-          admins.map(async (profile) => {
+          admins.filter((profile) => !unlisted.has(profile.id)).map(async (profile) => {
             const [songs, design] = await Promise.all([
               songRepository.getByOwner(profile.id),
               bookDesignRepository.get(profile.id),
