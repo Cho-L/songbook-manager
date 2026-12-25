@@ -3,12 +3,13 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { BookOpen, LogIn, LogOut, ShieldCheck, ChevronRight, Music2, Send, Play } from "lucide-react";
 import { QuickSearch } from "../components/layout/QuickSearch";
-import { matchBook } from "../utils/lobbySearch";
+import { acceptingFirst, matchBook } from "../utils/lobbySearch";
 import type { Song } from "../types/song";
 import type { Profile } from "../types/user";
 import { profileRepository } from "../services/profileRepository";
 import { songRepository } from "../services/songRepository";
 import { bookDesignRepository } from "../services/bookDesignRepository";
+import { getPublicRequestClient } from "../services/songRequestRepository";
 import { useAuth } from "../hooks/useAuth";
 import { isSuperAdmin } from "../utils/permissions";
 import { SortSelect } from "../components/layout/SortSelect";
@@ -24,6 +25,21 @@ interface BookCardData {
   description: string | null;
   /** 이 노래책의 곡 중 가장 최근에 수정된 시각 (곡이 없으면 null) */
   lastUpdatedAt: string | null;
+  /** 신청 접수 여부. 확인하지 못했으면 null */
+  accepting: boolean | null;
+}
+
+/** 접수 상태 때문에 목록이 늦게 뜨지 않도록 짧게만 기다린다. 실패해도 노래책은 그대로 보여준다. */
+async function checkAccepting(bookId: string): Promise<boolean | null> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 2500);
+  try {
+    return (await getPublicRequestClient().getQueue(bookId, controller.signal)).accepting;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function displayName(book: BookCardData): string {
@@ -84,9 +100,10 @@ export function SongbookSelectPage() {
       .then(async ([admins, unlisted]) => {
         const withDetails = await Promise.all(
           admins.filter((profile) => !unlisted.has(profile.id)).map(async (profile) => {
-            const [songs, design] = await Promise.all([
+            const [songs, design, accepting] = await Promise.all([
               songRepository.getByOwner(profile.id),
               bookDesignRepository.get(profile.id),
+              checkAccepting(profile.id),
             ]);
             const lastUpdatedAt =
               songs.length > 0
@@ -102,6 +119,7 @@ export function SongbookSelectPage() {
               title: design.title,
               description: design.description,
               lastUpdatedAt,
+              accepting,
             };
           })
         );
@@ -119,7 +137,7 @@ export function SongbookSelectPage() {
   }, []);
 
   const visibleBooks = useMemo(() => {
-    return sortBooks(books, sortBy).flatMap((book) => {
+    return acceptingFirst(sortBooks(books, sortBy)).flatMap((book) => {
       const match = matchBook(displayName(book), book.profile.name, book.songs, query);
       return match ? [{ book, match }] : [];
     });
@@ -246,6 +264,7 @@ export function SongbookSelectPage() {
                       <span className="lobby-record" aria-hidden="true" />
                       <div className="min-w-0 grow">
                         <h3 className="text-lg font-bold text-[#382237] break-words leading-snug">{displayName(book)}</h3>
+                        {book.accepting && <span className="lobby-open-now">신청 접수 중</span>}
                         <p className="mt-1 text-xs text-[#73596b]">{book.songCount}곡
                           {book.lastUpdatedAt && ` · 최근 수정 ${formatDate(book.lastUpdatedAt)}`}</p>
                       </div>
@@ -261,9 +280,10 @@ export function SongbookSelectPage() {
                     )}
                   </Link>
                   {book.songCount > 0 && (
-                    <Link className="lobby-request" aria-label={`${displayName(book)} 신청곡 보내기`}
+                    <Link className="lobby-request" data-state={book.accepting === null ? "unknown" : book.accepting ? "open" : "closed"}
+                      aria-label={`${displayName(book)} ${book.accepting === false ? "접수 마감, 신청 화면 보기" : "신청곡 보내기"}`}
                       to={`/books/${book.profile.id}/request${match.search}`}>
-                      <Send size={15} aria-hidden />신청곡 보내기
+                      {book.accepting === false ? "지금은 접수 마감" : <><Send size={15} aria-hidden />신청곡 보내기</>}
                     </Link>
                   )}
                 </article>

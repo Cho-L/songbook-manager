@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { matchBook } from "../src/utils/lobbySearch";
+import { acceptingFirst, matchBook } from "../src/utils/lobbySearch";
 import type { Song } from "../src/types/song";
 
 const song: Song = {
@@ -30,4 +30,10 @@ test("특수문자가 있는 곡 검색어는 하나의 q로만 전달한다", (
   const title = "C++ & B#";
   const hit = matchBook("책", "별", [{ ...song, title }], title);
   assert.deepEqual([...new URLSearchParams(hit?.search)], [["q", title]]);
+});
+
+test("accepting books come first while each group keeps the chosen order",()=>{
+  const books=[["a",false],["b",true],["c",null],["d",true]].map(([id,accepting])=>({id,accepting:accepting as boolean|null}));
+  assert.deepEqual(acceptingFirst(books).map(b=>b.id),["b","d","a","c"]);
+  assert.deepEqual(books.map(b=>b.id),["a","b","c","d"]);
 });
