@@ -4,7 +4,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { BookOpen, LogIn, LogOut, ShieldCheck, ChevronRight, Music2, Send, Play } from "lucide-react";
 import { QuickSearch } from "../components/layout/QuickSearch";
 import { acceptingFirst, matchBook } from "../utils/lobbySearch";
-import type { Song } from "../types/song";
+import type { SongSummary } from "../types/song";
+import { DEFAULT_BOOK_DESIGN } from "../types/bookDesign";
 import type { Profile } from "../types/user";
 import { profileRepository } from "../services/profileRepository";
 import { songRepository } from "../services/songRepository";
@@ -18,7 +19,7 @@ import "./SongbookSelectPage.css";
 
 interface BookCardData {
   profile: Pick<Profile, "id" | "name" | "createdAt">;
-  songs: Song[];
+  songs: SongSummary[];
   songCount: number;
   accentColor: string;
   title: string | null;
@@ -96,13 +97,13 @@ export function SongbookSelectPage() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([profileRepository.listAdmins(), bookDesignRepository.unlistedOwnerIds()])
-      .then(async ([admins, unlisted]) => {
+    Promise.all([profileRepository.listAdmins(), bookDesignRepository.lobbyLooks()])
+      .then(async ([admins, looks]) => {
         const withDetails = await Promise.all(
-          admins.filter((profile) => !unlisted.has(profile.id)).map(async (profile) => {
-            const [songs, design, accepting] = await Promise.all([
-              songRepository.getByOwner(profile.id),
-              bookDesignRepository.get(profile.id),
+          admins.filter((profile) => looks.get(profile.id)?.isListed !== false).map(async (profile) => {
+            const design = looks.get(profile.id) ?? DEFAULT_BOOK_DESIGN;
+            const [songs, accepting] = await Promise.all([
+              songRepository.getSummaries(profile.id),
               checkAccepting(profile.id),
             ]);
             const lastUpdatedAt =
@@ -111,9 +112,7 @@ export function SongbookSelectPage() {
                 : null;
             return {
               profile,
-              // Keep the search fields only. Lyrics, notes and chords can be large.
-              songs: songs.map(({ id, ownerId, title, artist, tags, composer, lyricist, genre, titleAliases, artistAliases, favorite, createdAt, updatedAt }) =>
-                ({ id, ownerId, title, artist, tags, composer, lyricist, genre, titleAliases, artistAliases, favorite, createdAt, updatedAt })),
+              songs,
               songCount: songs.length,
               accentColor: design.accentColor,
               title: design.title,

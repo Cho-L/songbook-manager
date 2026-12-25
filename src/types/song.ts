@@ -22,6 +22,12 @@ export interface Song {
   updatedAt: string; // ISO 8601
 }
 
+/** 첫 화면 목록과 검색에만 쓰는 곡 정보. 가사·코드·메모는 크고 필요 없어서 받지 않는다. */
+export type SongSummary = Pick<
+  Song,
+  "id" | "title" | "artist" | "composer" | "lyricist" | "genre" | "tags" | "titleAliases" | "artistAliases" | "updatedAt"
+>;
+
 // 폼 입력값: Song에서 서버/시스템이 채우는 필드를 뺀 사용자 입력 부분
 export type SongFormInput = Omit<
   Song,

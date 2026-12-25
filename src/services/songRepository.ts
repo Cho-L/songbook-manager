@@ -1,5 +1,5 @@
 import type { MetadataPatch } from "../utils/songMetadata";
-import type { Song, SongFormInput } from "../types/song";
+import type { Song, SongFormInput, SongSummary } from "../types/song";
 import { sampleSongs } from "../data/sampleSongs";
 import { supabase, isSupabaseConfigured } from "./supabaseClient";
 import { isMrEmpty, type MrSetResult } from "../utils/mrBatch";
@@ -14,6 +14,8 @@ import { isMrEmpty, type MrSetResult } from "../utils/mrBatch";
  */
 export interface SongRepository {
   getByOwner(ownerId: string): Promise<Song[]>;
+  /** 첫 화면 목록용. 가사처럼 큰 값은 받지 않는다. */
+  getSummaries(ownerId: string): Promise<SongSummary[]>;
   add(input: SongFormInput, ownerId: string): Promise<Song>;
   update(id: string, input: SongFormInput): Promise<Song | null>;
   fillMetadata(song: Song, patch: MetadataPatch): Promise<boolean>;
@@ -68,6 +70,10 @@ export class LocalSongRepository implements SongRepository {
   async getByOwner(ownerId: string): Promise<Song[]> {
     const all = this.ensureSeeded();
     return all.filter((s) => s.ownerId === ownerId);
+  }
+
+  async getSummaries(ownerId: string): Promise<SongSummary[]> {
+    return this.getByOwner(ownerId);
   }
 
   async add(input: SongFormInput, ownerId: string): Promise<Song> {
@@ -167,6 +173,9 @@ interface SongRow {
   updated_at: string;
 }
 
+const SUMMARY_COLUMNS = "id,title,artist,composer,lyricist,genre,tags,title_aliases,artist_aliases,updated_at";
+type SummaryRow = Pick<SongRow, "id" | "title" | "artist" | "composer" | "lyricist" | "genre" | "tags" | "title_aliases" | "artist_aliases" | "updated_at">;
+
 function rowToSong(row: SongRow): Song {
   return {
     id: row.id,
@@ -249,6 +258,30 @@ export class SupabaseSongRepository implements SongRepository {
 
     if (error) throw error;
     return (data as SongRow[]).map(rowToSong);
+  }
+
+  async getSummaries(ownerId: string): Promise<SongSummary[]> {
+    const { data, error } = await this.client()
+      .from("songs")
+      .select(SUMMARY_COLUMNS)
+      .eq("owner_id", ownerId)
+      .order("created_at", { ascending: false });
+
+    // 별칭 열이 없는 이전 DB에서는 원래 방식으로 받는다.
+    if (error?.code === "42703") return this.getByOwner(ownerId);
+    if (error) throw error;
+    return (data as SummaryRow[]).map((row) => ({
+      id: row.id,
+      title: row.title,
+      artist: row.artist,
+      composer: row.composer ?? undefined,
+      lyricist: row.lyricist ?? undefined,
+      genre: row.genre ?? undefined,
+      tags: row.tags ?? [],
+      titleAliases: row.title_aliases?.length ? row.title_aliases : undefined,
+      artistAliases: row.artist_aliases?.length ? row.artist_aliases : undefined,
+      updatedAt: row.updated_at,
+    }));
   }
 
   async add(input: SongFormInput, ownerId: string): Promise<Song> {

@@ -20,6 +20,9 @@ interface BookDesignRow {
   is_listed?: boolean;
 }
 
+export type LobbyLook = Pick<BookDesign, "accentColor" | "title" | "description" | "isListed">;
+type LobbyLookRow = Pick<BookDesignRow, "accent_color" | "title" | "description" | "is_listed"> & { owner_id: string };
+
 function rowToDesign(row: BookDesignRow): BookDesign {
   return {
     preset: row.preset as BookDesign["preset"],
@@ -76,23 +79,21 @@ export const bookDesignRepository = {
     return data ? rowToDesign(data as BookDesignRow) : DEFAULT_BOOK_DESIGN;
   },
 
-  /** 첫 화면 목록에서 숨긴 노래책의 소유자 id. 다른 조회와 섞지 않아야 열이 없는 서버에서도 목록이 열린다. */
-  async unlistedOwnerIds(): Promise<Set<string>> {
+  /** 첫 화면에 필요한 디자인만 모든 노래책에서 한 번에 받는다. 저장한 적 없는 노래책은 결과에 없다. */
+  async lobbyLooks(): Promise<Map<string, LobbyLook>> {
     if (!isSupabaseConfigured || !supabase) {
-      const keys = Object.keys(localStorage).filter((key) => key.startsWith(LOCAL_KEY_PREFIX));
-      return new Set(keys.filter((key) => {
-        try {
-          return JSON.parse(localStorage.getItem(key) ?? "{}").isListed === false;
-        } catch {
-          return false;
-        }
-      }).map((key) => key.slice(LOCAL_KEY_PREFIX.length)));
+      const ids = Object.keys(localStorage).filter((key) => key.startsWith(LOCAL_KEY_PREFIX)).map((key) => key.slice(LOCAL_KEY_PREFIX.length));
+      return new Map(await Promise.all(ids.map(async (id) => [id, await bookDesignRepository.get(id)] as const)));
     }
-    const { data, error } = await supabase.from("book_designs").select("owner_id").eq("is_listed", false);
-    // 마이그레이션 전에는 숨긴 노래책이 있을 수 없다. 그 밖의 오류는 숨긴 노래책이 드러나지 않게 알린다.
-    if (error?.code === "42703") return new Set();
+    const base = "owner_id,accent_color,title,description";
+    let { data, error }: { data: LobbyLookRow[] | null; error: { code?: string } | null } =
+      await supabase.from("book_designs").select(`${base},is_listed`);
+    // 목록 설정 열이 없는 이전 DB에는 숨긴 노래책이 있을 수 없다. 그 밖의 오류는 숨긴 노래책이 드러나지 않게 알린다.
+    if (error?.code === "42703") ({ data, error } = await supabase.from("book_designs").select(base));
     if (error) throw error;
-    return new Set(data.map((row) => row.owner_id as string));
+    return new Map((data ?? []).map((row) => [row.owner_id, {
+      accentColor: row.accent_color, title: row.title, description: row.description, isListed: row.is_listed !== false,
+    }]));
   },
 
   async update(ownerId: string, patch: Partial<BookDesign>): Promise<BookDesign> {
