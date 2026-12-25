@@ -6,9 +6,11 @@ ChatGPT, Claude 등 어떤 도구로 이어서 작업하더라도 먼저 읽는 
 
 ## 지금 상태
 
-- 기준: `main`의 #109. 비밀번호 재설정(#104), 첫 화면 공개 설정(#105), 접수 상태와 버튼 정렬(#106), 첫 화면 데이터 줄이기(#107), 업데이트 팝업 제거(#108), 노래책 링크 미리보기(#109)까지 운영에 배포됐습니다.
-- 검토 대기: `feature/onboarding-songs` 브랜치. 병합 여부는 GitHub PR에서 확인하세요.
-  - 곡 목록 붙여넣기. 글을 읽는 규칙은 `src/utils/pasteSongs.ts`에 있습니다. 새 형식을 지원할 때는 `tests/pasteSongs.test.ts`에 예시부터 추가하세요.
+- 기준: `main`의 #110. 비밀번호 재설정(#104), 첫 화면 공개 설정(#105), 접수 상태와 버튼 정렬(#106), 첫 화면 데이터 줄이기(#107), 업데이트 팝업 제거(#108), 노래책 링크 미리보기(#109), 곡 목록 붙여넣기(#110)까지 운영에 배포됐습니다.
+- 검토 대기: `fix/lyrics-search` 브랜치. 병합 여부는 GitHub PR에서 확인하세요.
+  - 자동 가사 찾기 개선. 원인과 규칙은 [lyrics-common-recording.md](lyrics-common-recording.md)
+- 2026-12-25에 `main`에 이미 반영된 옛 PR 31개를 닫았습니다. #46은 위 브랜치가 대신합니다. #2와 #8은 문서와 테스트만 있고 `main`에 없습니다.
+- 곡 목록 붙여넣기의 규칙은 `src/utils/pasteSongs.ts`에 있습니다. 새 형식을 지원할 때는 `tests/pasteSongs.test.ts`에 예시부터 추가하세요.
 - 노래책 링크 미리보기의 동작과 주의점은 [book-preview.md](book-preview.md)에 있습니다.
 - 지켜야 할 결정
   - 업데이트 소식은 저절로 열지 않습니다. 다시 온 사람에게 버튼의 점으로만 알립니다. 시청자의 신청을 가리지 않기 위한 결정이므로 되돌리지 마세요.
@@ -32,7 +34,7 @@ ChatGPT, Claude 등 어떤 도구로 이어서 작업하더라도 먼저 읽는 
 
 ```sh
 git fetch origin
-git switch feature/onboarding-songs   # PR이 모두 병합됐다면 main에서 새 브랜치를 만드세요
+git switch fix/lyrics-search   # PR이 모두 병합됐다면 main에서 새 브랜치를 만드세요
 npm ci
 npm run typecheck && npm run lint && npm run build
 npx --yes tsx@4.20.6 --test tests/*.test.ts

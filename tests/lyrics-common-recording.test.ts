@@ -47,6 +47,15 @@ test("unclear cases still ask the person", async () => {
     [record(korean, 180), record(other, 200)],
   ]) assert.equal((await serve(records).run()).entry.outcome, "needs-choice");
 });
+test("a Korean title written inside the provider title's brackets is recognised", async () => {
+  const { entry } = await serve([record(korean, 200, 10, "Virtual Song (가상곡)"), record(korean, 200, 10, "Virtual Song (가상곡)")]).run();
+  assert.equal(entry.outcome, "synced");
+  for (const title of ["Virtual Song (가상곡 Live)", "Virtual Song (다른곡)"]) {
+    assert.notEqual((await serve([record(korean, 200, 10, title)]).run()).entry.outcome, "synced");
+  }
+  const cover = { ...record(korean, 200, 10, "Virtual Song (가상곡)"), artistName: "모르는사람" };
+  assert.notEqual((await serve([cover]).run()).entry.outcome, "synced");
+});
 test("a live or remixed copy is never picked for the original", async () => {
   const { entry } = await serve([...Array.from({ length: 6 }, () => record(korean, 240, 25, "가상곡 (Live)")), record(korean, 200), record(korean, 201)]).run();
   assert.equal(entry.candidate?.duration! < 210, true);
