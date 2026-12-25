@@ -45,6 +45,7 @@ import { useRequesterName } from "../hooks/useRequesterName";
 import { useAccountLiveKey } from "../hooks/useAccountLiveKey";
 import { anchorOffset, formatOffsetSec } from "../lyrics/lyricOffset";
 import { useLyricOffset } from "../hooks/useLyricOffset";
+import { useLyricTranslation } from "../hooks/useLyricTranslation";
 import { useAutoLyrics } from "../hooks/useAutoLyrics";
 import { AutoLyricsBar } from "../components/song/AutoLyricsBar";
 import { buildLiveLyrics, buildLiveQueue, toLiveSong, type LiveStateInput } from "../utils/liveBroadcast";
@@ -98,7 +99,8 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
   const [showPlaybackSettings, setShowPlaybackSettings] = useState(false);
   const [transposeSteps, setTransposeSteps] = useState(0);
 
-  const lyricLines = useMemo(() => parseLyrics(song?.lyrics), [song?.lyrics]);
+  const savedLines = useMemo(() => parseLyrics(song?.lyrics), [song?.lyrics]);
+  const { lines: lyricLines, control: translation } = useLyricTranslation(song?.id, savedLines);
   const isSynced = hasTimestamps(lyricLines) && Boolean(song?.youtubeVideoId);
   const isInPlaylist = Boolean(playlistId) && playlistSongIds.length > 0;
 
@@ -688,7 +690,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
           <AutoLyricsBar auto={auto} currentTime={currentTime} mrDuration={duration} />
         </div>
 
-          <StageLyrics key={song.id} lines={lyricLines} index={currentLineIndex} synced={isSynced}
+          <StageLyrics key={song.id} lines={lyricLines} index={currentLineIndex} synced={isSynced} translation={translation}
             font={`${LYRICS_SCALE_CLASS[lyricsIndex]} ${LYRICS_FONT_FAMILY_CLASS[preferences.fontFamily] ?? ""}`}
             color={hasLowTextContrast(preferences.lyricsColor, preferences.backgroundColor) ? "var(--book-chrome-text)" : preferences.lyricsColor}
             anchor={anchorMode ? { index: anchorIdx, select: setAnchorIdx } : undefined} />
