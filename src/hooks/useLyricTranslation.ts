@@ -6,7 +6,7 @@ import { canTranslate, translateLyrics } from "../services/lyricsTranslation";
 
 export function describeProgress(progress: TranslateProgress | { stage: "ai" } | null): string {
   if (!progress) return "번역기를 준비하고 있어요.";
-  if (progress.stage === "ai") return "가사 전체를 읽고 번역하고 있어요. 조금 걸릴 수 있어요.";
+  if (progress.stage === "ai") return "가사를 번역하고 있어요. 조금 걸릴 수 있어요.";
   return progress.stage === "download" ? `번역기를 내려받고 있어요. ${progress.percent}% (처음 한 번만)` : `뜻을 채우고 있어요. ${progress.done}/${progress.total}줄`;
 }
 export const describeTranslationError = (error: unknown) => error instanceof TranslationError ? error.message : "번역하지 못했어요. 잠시 뒤 다시 해 주세요.";
@@ -37,7 +37,9 @@ export function useLyricTranslation(songId: string | undefined, source: LyricLin
     try {
       const count = await translateLyrics(source.map((line) => line.text), missing, (text, translation) => { translations = { ...translations, [text]: translation }; },
         { bookId, signal: active.signal, onProgress: (progress) => update({ message: describeProgress(progress) }) });
-      update({ message: count ? "자동 번역이라 틀린 곳이 있을 수 있어요. OBS에서 번역을 켜 두었다면 방송에도 나가요." : "번역할 수 있는 줄이 없었어요." });
+      const remaining = missing.some(text => !translations[text.trim()]);
+      const hint = remaining ? "빈 줄이 남아 있어요. 뜻 채우기를 다시 누르면 이어서 번역해요. " : "";
+      update({ message: count ? hint + "자동 번역이라 틀린 곳이 있을 수 있어요. OBS에서 번역을 켜 두었다면 방송에도 나가요." : "번역할 수 있는 줄이 없었어요." });
       return count > 0;
     } catch (error) {
       if (!isAbort(error)) update({ message: describeTranslationError(error) });
