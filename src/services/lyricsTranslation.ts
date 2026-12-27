@@ -26,10 +26,20 @@ async function sessionToken() {
 }
 
 /** 번역할 줄을 원래 순서대로 한 번씩만 담는다. 문맥을 알 수 있도록 이미 뜻이 있는 줄도 함께 보낸다. */
-export function linesForAi(texts: string[]): string[] {
+export function linesForAi(texts: string[], wanted: string[] = texts): string[] {
   const lines = [...new Set(texts.map((text) => text.replace(/\s+/gu, " ").trim()))].filter((text) => translatableLang(text) && text.length <= MAX_LINE);
+  if (lines.length <= MAX_LINES && lines.join("").length <= MAX_CHARS) return lines;
+  // 긴 곡은 클릭 한 번에 한 묶음만 요청한다. 앞에서 채운 줄 때문에 뒷줄이 밀리지 않게 한다.
+  const missing = new Set(wanted.map(text => text.replace(/\s+/gu, " ").trim()));
+  const batch: string[] = [];
   let chars = 0;
-  return lines.slice(0, MAX_LINES).filter((line) => (chars += line.length) <= MAX_CHARS);
+  for (const line of lines) {
+    if (!missing.has(line)) continue;
+    if (batch.length === MAX_LINES || chars + line.length > MAX_CHARS) break;
+    batch.push(line);
+    chars += line.length;
+  }
+  return batch;
 }
 
 /**
@@ -45,7 +55,10 @@ export async function translateLyrics(all: string[], wanted: string[], onLine: (
     aiPausedUntil = now() + RETRY_AFTER_MS;
     return new TranslationError(factory ? `${message} 한 번 더 누르면 브라우저 번역기로 채워요. 말투는 조금 딱딱해요.` : message);
   };
-  const lines = linesForAi(all);
+  if (!wanted.length) return 0;
+  const lines = linesForAi(all, wanted);
+  const included = new Set(lines);
+  if (!wanted.some(text => included.has(text.replace(/\s+/gu, " ").trim()))) throw new TranslationError("AI 번역은 한 줄에 300자까지 가능해요. 긴 줄을 나눠 주세요.");
   const token = await (opts.token ?? sessionToken)();
   if (!token) throw pause("로그인이 풀려서 번역하지 못했어요. 다시 로그인해 주세요.");
   let response: Response;

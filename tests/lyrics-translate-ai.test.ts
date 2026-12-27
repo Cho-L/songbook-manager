@@ -115,3 +115,25 @@ test("visitors use only the browser translator, and long songs stay within the l
   assert.equal(linesForAi(Array.from({ length: 200 }, (_, i) => `line ${i}`)).length, 120);
   assert.ok(linesForAi(Array.from({ length: 60 }, (_, i) => `${i} `.padEnd(290, "a"))).join("").length <= 6000);
 });
+
+test("long lyrics resume from untranslated lines after either request limit", async () => {
+  for (const [size, width] of [[121, 12], [31, 200]] as const) {
+    const all = Array.from({ length: size }, (_, i) => `example ${i}`.padEnd(width, "a"));
+    const first = post(() => Response.json({ translations: Array(size - 1).fill("뜻") }));
+    const { found } = await run(all, all, { send: first.send });
+    assert.equal(found.size, size - 1);
+    assert.equal(first.sent.length, 1);
+    const rest = all.filter(line => !found.has(line));
+    const next = post(() => Response.json({ translations: ["마지막"] }));
+    const result = await run(all, rest, { send: next.send });
+    assert.deepEqual(next.sent.map(request => request.lines), [rest]);
+    assert.equal(result.found.get(all[size - 1]), "마지막");
+  }
+});
+
+test("a remaining oversized line does not resend translated context", async () => {
+  const p = post(() => Response.json({ translations: ["뜻"] }));
+  const long = "example ".repeat(42).trim();
+  await assert.rejects(run(["example", long], [long], { send: p.send }), /300자/);
+  assert.equal(p.sent.length, 0);
+});

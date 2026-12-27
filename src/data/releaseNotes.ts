@@ -8,6 +8,14 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 32,
+    date: "2026-12-27",
+    title: "긴 가사도 이어서 번역할 수 있어요",
+    changes: [
+      { title: "남은 줄 뜻 채우기", description: "한 번에 120줄 또는 6,000자를 넘는 가사는 ‘뜻 채우기’를 다시 누르면 남은 줄부터 번역해요. 이미 채운 뜻은 그대로 남아요." },
+    ],
+  },
+  {
     version: 31,
     date: "2026-12-26",
     title: "가사 뜻이 더 자연스러워졌어요",

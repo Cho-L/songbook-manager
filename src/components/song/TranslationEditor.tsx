@@ -42,7 +42,8 @@ export function TranslationEditor({ raw, onChange, bookId }: { raw: string; onCh
       return translation ? [[row.index, translation] as const] : [];
     }));
     if (changes.size) now.onChange(editTranslations(now.raw, changes));
-    setMessage(changes.size ? `${note}${changes.size}줄을 채웠어요. 자동 번역이라 틀릴 수 있으니 훑어보고 저장해 주세요.` : note || "새로 채울 수 있는 줄이 없었어요.");
+    const hint = !note && changes.size < empty.length ? "남은 줄은 한 번 더 눌러 채워 주세요. " : "";
+    setMessage(changes.size ? `${note}${changes.size}줄을 채웠어요. ${hint}자동 번역이라 틀릴 수 있으니 훑어보고 저장해 주세요.` : note || "새로 채울 수 있는 줄이 없었어요.");
     setRunning(false);
   }
 
