@@ -1,3 +1,4 @@
+import { LivePoll } from "../components/LivePoll";
 import { SongMetadata } from "../components/song/SongMetadata";
 import { BookShare } from "../components/BookShare";
 import { FeaturedSongs } from "../components/BookBrand";
@@ -525,6 +526,7 @@ export function HomePage({
           <BookShare key={ownerId} id={ownerId} title={bookTitle} design={design} songs={songs}/>
         )}
       </Header>
+      {ownerId && songs.length > 0 && <LivePoll key={ownerId} book={ownerId} mode="banner" />}
 
       <SearchBar
         value={query}

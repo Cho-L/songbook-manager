@@ -4,7 +4,7 @@ import { getSongAliases, type SongAliases } from "../utils/songAliases";
 import { isExpired, readEntry } from "./cache";
 import { isAbort } from "./errors";
 import { AUTO_ACCEPT_MIN_ARTIST } from "./matching";
-import { isEntryValid } from "./pipeline";
+import { appliesToLyrics, buildResolvedLyrics, isEntryValid } from "./pipeline";
 import { normalizeText } from "./text";
 import { rememberedTitle, titleMemoryKey } from "./titleMemory";
 import type { ScoredCandidate, SyncEntry } from "./types";
@@ -30,23 +30,35 @@ export function songLyricsQuery(song: Song): SongLyricsQuery {
     known: remembered ? { ...aliases, titles: [remembered, ...aliases.titles] } : aliases, remembered };
 }
 
-/** ready: 싱크 가사 준비됨 · untimed: 시간 없는 가사 · choose: 후보 중에 골라야 함 · missing: 못 찾음 · todo: 아직 안 찾음 */
-export type LyricsReadiness = "ready" | "untimed" | "choose" | "missing" | "todo";
+/** ready: 전체 싱크 · partial: 일부 싱크 · untimed: 시간 없는 가사 · choose: 후보 중에 골라야 함 · missing: 못 찾음 · todo: 아직 안 찾음 */
+export type LyricsReadiness = "ready" | "partial" | "untimed" | "choose" | "missing" | "todo";
 
 export function entryReadiness(entry: SyncEntry): LyricsReadiness {
-  if (entry.outcome === "synced" || entry.outcome === "partial") return "ready";
+  if (entry.outcome === "partial") return "partial";
+  if (entry.outcome === "synced") return entry.lines.some(line => line.text.trim() && line.time === null) ? "partial" : "ready";
   if (entry.outcome === "needs-choice") return "choose";
   // 조회가 일부 실패한 "못 찾음"은 정말 없는지 알 수 없으므로 다시 찾는다.
   if (entry.outcome === "not-found") return entry.discovery?.failures ? "todo" : "missing";
   return "untimed";
 }
 
-export function songReadiness(song: Song, now = Date.now()): LyricsReadiness {
-  const query = songLyricsQuery(song);
-  if (hasTimestamps(parseLyrics(query.ownLyrics))) return "ready";
+/** 공연 화면과 같은 우선순위로 저장 가사와 유효한 브라우저 결과를 고른다. 네트워크 검색은 하지 않는다. */
+export function preparedLyrics(song: Song, now = Date.now()) {
+  const saved = parseLyrics(song.lyrics).filter(line => line.text.trim());
+  const result = (readiness: LyricsReadiness, lines = saved, local = false) => ({ readiness, lines, local });
+  if (hasTimestamps(saved)) return result(saved.every(line => line.time !== null) ? "ready" : "partial");
   const entry = readEntry(song.id);
-  if (!entry || !isEntryValid(entry, query) || isExpired(entry, now, query.aliasKey, query.remembered)) return "todo";
-  return entryReadiness(entry);
+  if (!entry) return result("todo");
+  const query = songLyricsQuery(song);
+  if (!isEntryValid(entry, query) || isExpired(entry, now, query.aliasKey, query.remembered)) return result("todo");
+  if (!appliesToLyrics(entry, query.ownLyrics)) return result(entry.outcome === "synced" || entry.outcome === "partial" ? "todo" : entryReadiness(entry));
+  const lines = parseLyrics(buildResolvedLyrics(entry, song.youtubeVideoId, query.ownLyrics)).filter(line => line.text.trim());
+  const state = entryReadiness(entry);
+  return result(state === "ready" && lines.some(line => line.time === null) ? "partial" : state, lines, true);
+}
+
+export function songReadiness(song: Song, now = Date.now()): LyricsReadiness {
+  return preparedLyrics(song, now).readiness;
 }
 
 export type PrepareStop = "finished" | "stopped" | "service" | "storage";

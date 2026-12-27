@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import type { NextAction } from "../hooks/useNextRequest";
 import { BarChart3 } from "lucide-react";
 import { supabase } from "../services/supabaseClient";
@@ -8,7 +8,7 @@ import "./LivePoll.css";
 
 type Poll = { id:string; closed:boolean; seconds:number; options:{title:string;artist:string;votes:number}[] };
 type Reply = {poll:Poll|null; result:string};
-type Mode = "owner"|"viewer"|"obs";
+type Mode = "banner"|"owner"|"viewer"|"obs";
 const key = (book:string) => "songbook:live-poll:"+book;
 
 function identity(book:string, id:string) {
@@ -103,7 +103,7 @@ export function LivePoll({book,mode,queue=[],nextAction,chatActive=false}:{
     }
   },[book,mode]);
 
-  const frequency = overlay ? 3000 : !owner && !poll ? 12000 : 5000;
+  const frequency = mode === "banner" ? 15000 : overlay ? 3000 : !owner && !poll ? 12000 : 5000;
   useEffect(()=>{
     const check = () => { if (overlay || !document.hidden) void sync(); };
     const first = setTimeout(check,0);
@@ -118,6 +118,23 @@ export function LivePoll({book,mode,queue=[],nextAction,chatActive=false}:{
     return ()=>clearInterval(timer);
   },[poll]);
 
+  const card = useRef<HTMLElement>(null);
+  const jumped = useRef(false);
+  useEffect(() => {
+    if (mode === "viewer" && poll && !jumped.current && location.hash === "#vote") {
+      jumped.current = true;
+      card.current?.focus();
+      card.current?.scrollIntoView({block:"center"});
+    }
+  }, [mode, poll]);
+
+  if (mode === "banner") {
+    if (!poll || failed || poll.closed || time <= 0) return null;
+    return <Link className="book-vote-link" to={`/books/${encodeURIComponent(book)}/request#vote`}>
+      <BarChart3 size={19} aria-hidden/> 다음 곡 투표 <span>{time}초 남음</span>
+      <strong>투표 보기 →</strong>
+    </Link>;
+  }
   if (!owner && !poll) return null;
   if (overlay && failed) return null;
   const available = queue.filter(r=>r.bookId===book && r.songId && r.status==="approved");
@@ -126,7 +143,7 @@ export function LivePoll({book,mode,queue=[],nextAction,chatActive=false}:{
   const top = Math.max(0,...(poll?.options.map(s=>s.votes) ?? []));
   const tie = poll?.options.filter(s=>s.votes===top).length !== 1;
   const canVote = mode==="viewer" && poll && !poll.closed && voted!==poll.id && time>0 && !failed;
-  return <section className={"poll-card poll-"+mode} aria-label="실시간 신청곡 투표">
+  return <section ref={card} id={mode === "viewer" ? "vote" : undefined} tabIndex={-1} className={"poll-card poll-"+mode} aria-label="실시간 신청곡 투표">
     <header><h2><BarChart3 size={20}/> 다음 곡 투표</h2>
       {poll && <b>{failed ? "연결 확인 중" : poll.closed ? "투표 종료" : time ? time+"초 남음" : "마감 확인 중"} · {total}표</b>}</header>
     {poll && <div className="poll-options">

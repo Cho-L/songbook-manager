@@ -244,7 +244,7 @@ function Setlist({ songs, loading: songsLoading, error }: Props) {
               {([["MR 등록", "mr"], ["가사 등록", "lyrics"], ["전체 가사 싱크", "synced"]] as const).map(([label,key]) =>
                 <div key={key}>{label}<strong>{checks.filter(row => row[key]).length}곡</strong></div>)}
               {checks.some(({song}) => followUps.has(song.id)) && <div>리허설에서 표시한 곡<strong>{checks.filter(({song}) => followUps.has(song.id)).length}곡</strong></div>}
-              <p>저장된 정보만 점검해요. 실제 재생과 싱크 타이밍은 직접 확인해 주세요.</p>
+              <p>이 브라우저에서 찾은 가사도 점검해요. 실제 재생과 싱크 타이밍은 직접 확인해 주세요.</p>
             </section>}
           </aside>
           <section className="setlist-body">

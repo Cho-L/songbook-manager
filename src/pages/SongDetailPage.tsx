@@ -1,3 +1,5 @@
+import { useBookQueue } from "../hooks/useBookQueue";
+import { songRequestAction } from "../utils/bookQueue";
 import { scrollToSection } from "../utils/scrollToSection";
 import { useCallback } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
@@ -36,6 +38,8 @@ export function SongDetailPage({ songs, onRemove, onUpdate }: SongDetailPageProp
   const { favoriteIds, toggle: toggleFavorite } = useFavorites(currentUser?.id);
   const song = songs.find((s) => s.id === id);
   // 소유자에게만 "자동 가사/싱크" 관리 패널을 보여준다 (후보 선택, 다시 찾기, 결과 지우기, 켜기/끄기). 화면에 보이는 저장된 가사는 바꾸지 않는다.
+  const queue = useBookQueue(song && song.ownerId === ownerId ? ownerId : undefined);
+  const requestAction = song && songRequestAction(queue, song);
   const isOwner = canManageBook(currentUser, ownerId);
   const isOwnerForAuto = isOwner && Boolean(song);
   const saveLyrics = useCallback(
@@ -203,13 +207,13 @@ export function SongDetailPage({ songs, onRemove, onUpdate }: SongDetailPageProp
             <Mic className="size-[18px]" aria-hidden="true" /> 노래 부르기
           </button>
 
-          {ownerId === song.ownerId && (
+          {requestAction && ownerId === song.ownerId && (
             <Link
-              to={{ pathname: `/books/${encodeURIComponent(song.ownerId)}/request`, search: new URLSearchParams({ song: song.id }).toString() }}
+              to={{ pathname: `/books/${encodeURIComponent(song.ownerId)}/request`, search: requestAction.canRequest ? new URLSearchParams({ song: song.id }).toString() : "" }}
               className="mt-3 flex min-h-11 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-medium hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
               style={{ backgroundColor: "var(--book-chrome-surface)", borderColor: "var(--book-chrome-border)", color: "var(--book-chrome-text)" }}
             >
-              <Send className="size-4" aria-hidden="true" /> 이 곡 신청하기
+              <Send className="size-4" aria-hidden="true" /> {requestAction.label}
             </Link>
           )}
 

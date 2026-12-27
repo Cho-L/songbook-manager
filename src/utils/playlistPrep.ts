@@ -1,20 +1,20 @@
 import type { Song } from "../types/song";
-import { parseLyrics } from "./lyrics";
+import { preparedLyrics } from "../lyrics/prepareBook";
 
 export function checkSong(song: Song) {
-  const lines = parseLyrics(song.lyrics).filter(line => line.text.trim());
+  const { lines, readiness, local } = preparedLyrics(song);
   const japanese = lines.filter(line => /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(line.text));
   const timed = lines.filter(line => line.time !== null).length;
   const mr = Boolean(song.youtubeVideoId?.trim());
   const lyrics = lines.length > 0;
-  const synced = lyrics && timed === lines.length;
-  const syncLabel = synced ? "싱크" : timed ? "일부 싱크" : "싱크 없음";
+  const synced = lyrics && readiness === "ready";
+  const syncLabel = (synced ? "싱크" : timed ? "일부 싱크" : "싱크 없음") + (local ? " · 이 브라우저" : "");
   const issues = [
     ...(!mr ? ["MR 없음"] : []),
     ...(!lyrics ? ["가사 없음"] : !synced ? [timed ? "일부만 싱크" : "가사 싱크 없음"] : []),
   ];
   return {
-    song, mr, lyrics, synced, syncLabel, issues,
+    song, mr, lyrics, synced, syncLabel, issues, local,
     missingPronunciation: japanese.some(line => !line.pron?.trim()),
     hasTranslation: lines.some(line => line.trans),
     hasPronunciation: lines.some(line => line.pron),

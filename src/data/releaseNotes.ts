@@ -8,6 +8,16 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 33,
+    date: "2026-12-27",
+    title: "방송 전에 자막을 확인하고, 노래책에서 바로 투표해요",
+    changes: [
+      { title: "가사 준비 상태", description: "전체 싱크와 일부 싱크를 구분해요. 방송 준비 화면에서도 이 브라우저에 보관된 가사를 확인할 수 있어요." },
+      { title: "번역 미리보기", description: "노래·공연 화면에서 새로 채운 뜻은 내 화면에만 먼저 보여요. ‘번역 적용’을 누르면 OBS 번역 설정에 따라 송출돼요." },
+      { title: "신청과 투표", description: "곡 상세에서 접수 마감과 대기 상태를 확인하세요. 투표 중에는 노래책 상단에 남은 시간과 바로가기가 나와요." },
+    ],
+  },
+  {
     version: 32,
     date: "2026-12-27",
     title: "긴 가사도 이어서 번역할 수 있어요",
