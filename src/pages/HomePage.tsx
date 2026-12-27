@@ -1,3 +1,4 @@
+import { FirstBroadcast, type FirstBroadcastHandle } from "../components/FirstBroadcast";
 import { LivePoll } from "../components/LivePoll";
 import { SongMetadata } from "../components/song/SongMetadata";
 import { BookShare } from "../components/BookShare";
@@ -127,7 +128,9 @@ export function HomePage({
   const hasMotion = design.stageMotion && isStageBackdrop(design.backdrop);
 
   const [bookOwner, setBookOwner] = useState<{ id: string; name: string | null }>();
-  const queue = useBookQueue(songs.length ? ownerId : undefined);
+  const ownBook = !!ownerId && currentUser?.id === ownerId;
+  const helper = useRef<FirstBroadcastHandle>(null);
+  const queue = useBookQueue(songs.length || ownBook ? ownerId : undefined);
   const statusOf = useMemo(() => songQueueStatus(queue), [queue]);
   const ownerName = bookOwner && bookOwner.id === ownerId ? bookOwner.name : null;
   const bookTitle = design.title || (ownerName ? `${ownerName}의 노래책` : "노래책");
@@ -495,6 +498,10 @@ export function HomePage({
           </div>}
           <div>
             <strong>일반</strong>
+            {ownBook && !loading && !error && <button type="button" onClick={() => {
+              setToolsOpen(false);
+              helper.current?.show();
+            }}><Mic size={16}/>첫 방송 준비</button>}
             {hasMotion && <button className="motion-toggle" type="button" onClick={() => setMotionPaused(paused => !paused)}>
               {motionPaused ? "배경 효과 켜기" : "배경 효과 끄기"}
             </button>}
@@ -527,6 +534,10 @@ export function HomePage({
         )}
       </Header>
       {ownerId && songs.length > 0 && <LivePoll key={ownerId} book={ownerId} mode="banner" />}
+
+      {ownBook && ownerId && !loading && !error && <FirstBroadcast ref={helper} key={ownerId} book={ownerId}
+        songs={songs} accepting={queue?.accepting} onPaste={() => setPasteOpen(true)}
+        preparing={preparing} onPrepare={() => setPreparing(true)} />}
 
       <SearchBar
         value={query}
