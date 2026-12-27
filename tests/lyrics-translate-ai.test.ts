@@ -6,7 +6,11 @@ import type { TranslatorFactory } from "../src/lyrics/translate.ts";
 
 const bookId = "10000000-0000-4000-8000-00000000000a";
 const lines = ["夜の歌", "a night song"];
-const auth = (async () => Response.json({ id: bookId })) as unknown as typeof fetch;
+// Cloudflare Workers의 fetch는 redirect: "error"를 받으면 요청하지 않고 TypeError를 던진다.
+const auth = (async (_: unknown, init?: RequestInit) => {
+  if (init?.redirect === "error") throw new TypeError("Invalid redirect value");
+  return Response.json({ id: bookId });
+}) as typeof fetch;
 const base = { SUPABASE_URL: "https://auth.invalid", SUPABASE_SERVICE_ROLE_KEY: "mock" };
 const ai = (answer: unknown) => { const calls: [string, Record<string, unknown>][] = [];
   return { calls, AI: { run: async (model: string, input: unknown) => { calls.push([model, input as Record<string, unknown>]); if (answer instanceof Error) throw answer; return answer; } } }; };
@@ -38,6 +42,12 @@ test("only the signed-in owner on this site can use it", async () => {
   assert.equal(await status(request(), base), 503);
   assert.equal(await status(request(undefined, { "content-length": "50000" })), 413);
   assert.equal(await status(request(), { ...env, TRANSLATE_LIMIT: { limit: async () => ({ success: false }) } }), 429);
+  assert.equal(model.calls.length, 0);
+});
+test("a redirected sign-in check is refused", async () => {
+  const model = ai({ response: "1. 밤" });
+  const moved = (async () => new Response(null, { status: 302, headers: { location: "https://other.invalid" } })) as unknown as typeof fetch;
+  assert.equal((await handleLyricsTranslate(request(), { ...base, AI: model.AI }, moved)).status, 403);
   assert.equal(model.calls.length, 0);
 });
 test("bad input never reaches the model", async () => {

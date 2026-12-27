@@ -6,9 +6,10 @@ ChatGPT, Claude 등 어떤 도구로 이어서 작업하더라도 먼저 읽는 
 
 ## 지금 상태
 
-- 기준: `main`의 #115. 비밀번호 재설정(#104), 첫 화면 공개 설정(#105), 접수 상태와 버튼 정렬(#106), 첫 화면 데이터 줄이기(#107), 업데이트 팝업 제거(#108), 노래책 링크 미리보기(#109), 곡 목록 붙여넣기(#110), 자동 가사 찾기 개선(#111), SOOP 연결 유지(#112), 싱크 가사 덜 놓치기(#113), 노래책 전체 가사 미리 찾기(#114), 가사 뜻 자동으로 채우기(#115)까지 운영에 배포됐습니다.
-- 검토 대기: `feat/natural-translation` 브랜치. 병합 여부는 GitHub PR에서 확인하세요.
-  - 가사 뜻을 문맥을 보는 AI로 번역하기. 동작은 [lyrics-translation.md](lyrics-translation.md). 배포 뒤 실제 호출과 말투를 확인해야 합니다.
+- 기준: `main`의 #116. 비밀번호 재설정(#104), 첫 화면 공개 설정(#105), 접수 상태와 버튼 정렬(#106), 첫 화면 데이터 줄이기(#107), 업데이트 팝업 제거(#108), 노래책 링크 미리보기(#109), 곡 목록 붙여넣기(#110), 자동 가사 찾기 개선(#111), SOOP 연결 유지(#112), 싱크 가사 덜 놓치기(#113), 노래책 전체 가사 미리 찾기(#114), 가사 뜻 자동으로 채우기(#115), 문맥을 보는 번역(#116)까지 운영에 배포됐습니다.
+- 검토 대기: `fix/translate-auth` 브랜치. 병합 여부는 GitHub PR에서 확인하세요.
+  - #116의 AI 번역과 "곡 정보 자동 채우기"가 로그인 확인에서 항상 실패하던 문제. Cloudflare Workers의 `fetch`는 `redirect: "error"`를 지원하지 않으므로 `"manual"`을 씁니다. Node 테스트로는 드러나지 않으니 서버 코드를 바꾸면 `wrangler dev`로도 확인하세요.
+- 가사 뜻을 문맥을 보는 AI로 번역하기. 동작은 [lyrics-translation.md](lyrics-translation.md). 배포 뒤 실제 호출과 말투를 확인해야 합니다.
 - 가사 미리 찾기의 동작은 [lyrics-prepare.md](lyrics-prepare.md). 수백 곡짜리 실제 노래책에서 끝까지 돌려보지 않았습니다.
 - #113 배포 뒤 실제 노래책에서 잰 자동 적용: 고칠 때 본 31곡은 17곡 → 26곡, 처음 보는 30곡은 22곡. 고른 가사가 노래와 맞는지는 듣고 확인하지 않았습니다. 남은 곡은 영어 제목으로만 등록된 한국 노래가 많습니다. iTunes 검색은 한국 스토어에서 6곡 모두 결과가 없어 쓰지 않습니다.
 - SOOP 연결 구조는 [soop-chat.md](soop-chat.md). #112는 실제 SOOP 방송에서 아직 확인하지 않았습니다.
@@ -44,7 +45,7 @@ ChatGPT, Claude 등 어떤 도구로 이어서 작업하더라도 먼저 읽는 
 
 ```sh
 git fetch origin
-git switch feat/natural-translation   # PR이 모두 병합됐다면 main에서 새 브랜치를 만드세요
+git switch fix/translate-auth   # PR이 모두 병합됐다면 main에서 새 브랜치를 만드세요
 npm ci
 npm run typecheck && npm run lint && npm run build
 npx --yes tsx@4.20.6 --test tests/*.test.ts
