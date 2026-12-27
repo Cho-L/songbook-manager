@@ -8,6 +8,14 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 34,
+    date: "2026-12-27",
+    title: "첫 방송 준비를 한곳에서 확인하세요",
+    changes: [
+      { title: "내 노래책 전용 도우미", description: "곡 등록부터 MR·가사, OBS 화면 확인, 신청곡 접수까지 다섯 단계를 확인해요. 숨긴 도우미는 내 노래책의 더보기에서 다시 열 수 있어요." },
+    ],
+  },
+  {
     version: 33,
     date: "2026-12-27",
     title: "방송 전에 자막을 확인하고, 노래책에서 바로 투표해요",
