@@ -87,10 +87,15 @@ export function StageLyrics({ lines, index, synced, font, color, anchor, transla
         )}
         {anchor && <span>시작할 줄 선택</span>}
       </div>
-      {translation && (translation.message || (translation.hasAuto && trans)) && (
+      {translation && (translation.pending || translation.message || (translation.hasAuto && trans)) && (
         <div className="stage-translation">
           <p role="status">{translation.message || "자동으로 번역한 뜻이 있어요."}</p>
-          {translation.hasAuto && !translation.running && <button type="button" onClick={translation.clear}>자동 번역 지우기</button>}
+          {translation.pending && <>
+            <strong>{trans ? "내 화면 미리보기 · 아직 OBS에 반영되지 않았어요" : "번역 표시를 켜고 내용을 확인해 주세요"}</strong>
+            <button type="button" disabled={translation.running || !trans} onClick={() => translation.review(true)}>번역 적용 · OBS 포함</button>
+            <button type="button" disabled={translation.running} onClick={() => translation.review(false)}>미리보기 취소</button>
+          </>}
+          {!translation.pending && translation.hasAuto && !translation.running && <button type="button" onClick={translation.clear}>자동 번역 지우기</button>}
         </div>
       )}
       <div ref={reader} className={`stage-reader ${font}`} style={{ color }} tabIndex={0} role="region" aria-label="가사 스크롤"

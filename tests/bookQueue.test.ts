@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { queueLabel, songQueueStatus } from "../src/utils/bookQueue.ts";
+import { queueLabel, songQueueStatus, songRequestAction } from "../src/utils/bookQueue.ts";
 import type { PublicQueue } from "../src/utils/songRequest.ts";
 
 const song = { id: "one", title: "무희", artist: "Vaundy" };
@@ -27,4 +27,15 @@ test("신청 상태는 곡 ID가 우선이며 예전 기록만 곡명과 가수�
   assert.equal(status({ id: "three", title: "다른 곡", artist: "가수" }), "queued");
   assert.equal(status({ id: "three", title: "다른 곡", artist: "다른 가수" }), null);
   assert.equal(songQueueStatus(null)(song), null);
+});
+
+test("곡 상세에서 접수 중이고 신청 이력이 없는 곡만 신청으로 연결한다", () => {
+  const free = { ...song, id: "free" };
+  assert.equal(songRequestAction(queue, free).canRequest, true);
+  for (const q of [null, undefined, { ...queue, accepting: false }]) {
+    assert.equal(songRequestAction(q, free).canRequest, false);
+  }
+  assert.match(songRequestAction(queue, song).label, /재생 중/);
+  assert.match(songRequestAction(queue, { ...song, id: "two" }).label, /확인 대기/);
+  assert.match(songRequestAction(queue, { id: "three", title: "다른 곡", artist: "가수" }).label, /재생 대기/);
 });

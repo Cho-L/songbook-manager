@@ -100,7 +100,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
   const [transposeSteps, setTransposeSteps] = useState(0);
 
   const savedLines = useMemo(() => parseLyrics(song?.lyrics), [song?.lyrics]);
-  const { lines: lyricLines, control: translation } = useLyricTranslation(song?.id, savedLines, currentUser && currentUser.id === ownerId ? ownerId : undefined);
+  const { lines: lyricLines, previewLines, control: translation } = useLyricTranslation(song?.id, savedLines, currentUser && currentUser.id === ownerId ? ownerId : undefined);
   const isSynced = hasTimestamps(lyricLines) && Boolean(song?.youtubeVideoId);
   const isInPlaylist = Boolean(playlistId) && playlistSongIds.length > 0;
 
@@ -690,7 +690,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
           <AutoLyricsBar auto={auto} currentTime={currentTime} mrDuration={duration} />
         </div>
 
-          <StageLyrics key={song.id} lines={lyricLines} index={currentLineIndex} synced={isSynced} translation={translation}
+          <StageLyrics key={song.id} lines={previewLines} index={currentLineIndex} synced={isSynced} translation={translation}
             font={`${LYRICS_SCALE_CLASS[lyricsIndex]} ${LYRICS_FONT_FAMILY_CLASS[preferences.fontFamily] ?? ""}`}
             color={hasLowTextContrast(preferences.lyricsColor, preferences.backgroundColor) ? "var(--book-chrome-text)" : preferences.lyricsColor}
             anchor={anchorMode ? { index: anchorIdx, select: setAnchorIdx } : undefined} />

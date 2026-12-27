@@ -34,3 +34,21 @@
 .poll-help { margin-top:1rem; border-top:1px solid #ffffff30; padding-top:.85rem; }
 .poll-help summary { cursor:pointer; font-weight:650; font-size:.92rem; color:#ffdf9d; }
 .poll-help b { color:#ffdf9d; white-space:nowrap; }
+
+.book-vote-link {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  flex-wrap: wrap;
+  padding: .75rem 1rem;
+  margin-block: .75rem;
+  border-radius: 1rem;
+  background: #30204f;
+  color: #fff;
+  border: 1px solid #a78bfa;
+  font-size: .94rem;
+  font-weight: 600;
+}
+.book-vote-link span { color: #e9d5ff; font-variant-numeric: tabular-nums; }
+.book-vote-link strong { margin-inline-start: auto; color: #fde68a; }
+.book-vote-link:hover strong, .book-vote-link:focus-visible strong { text-decoration: underline; }

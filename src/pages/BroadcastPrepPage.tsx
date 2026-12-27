@@ -17,7 +17,7 @@ import { PROFILE_NAME_MAX } from "../types/overlay";
 import { broadcastPrepPreferencesKey, deleteBroadcastPrepPreset, readBroadcastPrepPreferences, rememberBroadcastPrepRehearsal, removeRehearsalFollowUp, saveBroadcastPrepPreset, type BroadcastPrepPreset, type RecentRehearsal } from "../utils/broadcastPrepPreferences";
 import { toLiveSong, type LiveState } from "../utils/liveBroadcast";
 import { checkSong } from "../utils/playlistPrep";
-import { parseLyrics } from "../utils/lyrics";
+import { preparedLyrics } from "../lyrics/prepareBook";
 import { defaultStudioConfig, toStoredConfig, type StudioConfig } from "../utils/overlayStudio";
 import { searchSongs } from "../utils/search";
 
@@ -43,7 +43,8 @@ function PrepPreview({ song, config }: { song?: Song; config: StudioConfig }) {
     return () => observer.disconnect();
   }, []);
 
-  const savedLines = parseLyrics(song?.lyrics).filter((line) => line.text.trim());
+  const prepared = song && preparedLyrics(song);
+  const savedLines = prepared?.lines ?? [];
   const lines = savedLines.length ? savedLines : SAMPLE_LINES;
   const live: LiveState = {
     v: 1, ts: 0, bookId: "preview", mode: "song",
@@ -80,7 +81,7 @@ function PrepPreview({ song, config }: { song?: Song; config: StudioConfig }) {
         )}
       </div>
       <p className="mt-2 text-xs leading-relaxed text-[#b7accb]">
-        {savedLines.length ? "선택한 곡의 저장된 가사" : "샘플 가사"}로 보는 미리보기예요.
+        {prepared?.local ? "이 브라우저에서 찾은 가사" : savedLines.length ? "곡에 저장된 가사" : "샘플 가사"}로 보는 미리보기예요.
       </p>
     </>
   );
@@ -441,7 +442,7 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
             </section>
           )}
           {!checks.length ? (
-            <p className="mt-2 text-sm text-[#c5b7d6]">곡을 고르면 저장된 MR·가사·발음 상태를 확인할 수 있어요.</p>
+            <p className="mt-2 text-sm text-[#c5b7d6]">곡을 고르면 MR·가사·발음 상태를 확인할 수 있어요.</p>
           ) : (
             <>
               <p className="mt-2 text-sm text-[#c5b7d6]">

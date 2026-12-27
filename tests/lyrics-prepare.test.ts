@@ -1,3 +1,4 @@
+import { checkSong } from "../src/utils/playlistPrep.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { confirmedTitleAlias, entryReadiness, prepareSongs, songLyricsQuery, songReadiness } from "../src/lyrics/prepareBook.ts";
@@ -26,6 +27,9 @@ test("saved timed lyrics and valid earlier results are not searched again", asyn
   assert.equal(songReadiness(target), "todo");
   writeEntry({ ...found, aliasKey: q.aliasKey });
   assert.equal(songReadiness(target), "ready");
+  assert.equal(checkSong(target).local, true);
+  assert.equal(checkSong(target).synced, true);
+  assert.equal(checkSong({ ...target, title: "수정한 곡" }).local, false);
   assert.equal(songReadiness({ ...target, title: "다른 제목" }), "todo");
 });
 test("a miss caused by a failed request is not reported as missing", () => {
@@ -83,4 +87,13 @@ test("adding an alias keeps other fields and stops at ten", async () => {
   assert.equal(await repo.addTitleAlias(saved.id, "열한 번째"), false);
   assert.equal((await read()).titleAliases?.length, 10);
   await assert.rejects(repo.addTitleAlias("none", "x"));
+});
+
+test("일부 줄만 시간이 있으면 미리 찾기와 방송 준비 모두 일부 싱크다", () => {
+  const partial = song("partial", { lyrics: "[00:01.00]첫 줄\n둘째 줄" });
+  assert.equal(songReadiness(partial), "partial");
+  assert.equal(checkSong(partial).synced, false);
+  assert.equal(checkSong(partial).syncLabel, "일부 싱크");
+  assert.equal(entryReadiness(entry("partial")), "partial");
+  assert.equal(entryReadiness(entry("synced", { lines: [{ time: null, text: "둘째 줄", matched: false }] })), "partial");
 });

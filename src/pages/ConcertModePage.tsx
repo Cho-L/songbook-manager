@@ -225,7 +225,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
   }, [goPrev, goNext, exitConcert, focusLyrics, song, finished]);
 
   const savedLines = useMemo(() => parseLyrics(song?.lyrics), [song?.lyrics]);
-  const { lines: lyricLines, control: translation } = useLyricTranslation(song?.id, savedLines, currentUser && currentUser.id === ownerId ? ownerId : undefined);
+  const { lines: lyricLines, previewLines, control: translation } = useLyricTranslation(song?.id, savedLines, currentUser && currentUser.id === ownerId ? ownerId : undefined);
   const isSynced = hasTimestamps(lyricLines) && Boolean(song?.youtubeVideoId);
 
   const playerContainerId = song
@@ -593,7 +593,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
         </div>
         <div className="stage-main">
           <AutoLyricsBar auto={auto} currentTime={currentTime} mrDuration={duration} />
-          <StageLyrics key={playerContainerId} lines={lyricLines} index={currentLineIndex} synced={isSynced} translation={translation}
+          <StageLyrics key={playerContainerId} lines={previewLines} index={currentLineIndex} synced={isSynced} translation={translation}
             font={`${CONCERT_LYRICS_SCALE[focusLyrics ? focusIndex : lyricsIndex]} ${LYRICS_FONT_FAMILY_CLASS[preferences.fontFamily] ?? ""}`}
             color={hasLowTextContrast(design.textColor, design.backgroundColor) ? CHROME_TEXT : design.textColor} />
         </div>

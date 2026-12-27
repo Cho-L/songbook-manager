@@ -44,7 +44,7 @@ export function PrepareLyricsDialog({ songs, onClose }: { songs: Song[]; onClose
 
   const groups = useMemo(() => {
     const of = (...wanted: State[]) => songs.filter((song) => wanted.includes(states.get(song.id) ?? "todo"));
-    return { ready: of("ready"), untimed: of("untimed"), choose: of("choose"), missing: of("missing"), left: of("todo", "failed") };
+    return { ready: of("ready"), partial: of("partial"), untimed: of("untimed"), choose: of("choose"), missing: of("missing"), left: of("todo", "failed") };
   }, [songs, states]);
   const mark = (song: Song, state: State) => setStates((previous) => new Map(previous).set(song.id, state));
   const minutes = Math.max(1, Math.round(groups.left.length * SECONDS_PER_SONG / 60));
@@ -112,10 +112,10 @@ export function PrepareLyricsDialog({ songs, onClose }: { songs: Song[]; onClose
       <div className="paste-body">
         <p>방송 전에 싱크 가사를 미리 찾아둬요. 찾은 가사는 이 브라우저에만 보관해요.</p>
         <div className="prepare-count">
-          <p><strong>{groups.ready.length}</strong> / {songs.length}곡 준비됨</p>
+          <p><strong>{groups.ready.length}</strong> / {songs.length}곡 전체 싱크</p>
           <progress max={songs.length || 1} value={done} aria-label="찾아본 곡" />
           <p className="prepare-detail">
-            {[groups.choose.length && `골라야 함 ${groups.choose.length}`, groups.untimed.length && `싱크 없음 ${groups.untimed.length}`,
+            {[groups.partial.length && `일부 싱크 ${groups.partial.length}`, groups.choose.length && `골라야 함 ${groups.choose.length}`, groups.untimed.length && `싱크 없음 ${groups.untimed.length}`,
               groups.missing.length && `못 찾음 ${groups.missing.length}`, groups.left.length && `아직 ${groups.left.length}`].filter(Boolean).join(" · ") || "모든 곡이 준비됐어요."}
           </p>
         </div>
@@ -131,13 +131,13 @@ export function PrepareLyricsDialog({ songs, onClose }: { songs: Song[]; onClose
             </ul>
           </section>
         )}
-        {groups.missing.length + groups.untimed.length > 0 && (
+        {groups.partial.length + groups.missing.length + groups.untimed.length > 0 && (
           <details className="prepare-more">
-            <summary>직접 넣어야 하는 곡 {groups.missing.length + groups.untimed.length}</summary>
+            <summary>가사 확인이 필요한 곡 {groups.partial.length + groups.missing.length + groups.untimed.length}</summary>
             <ul className="prepare-list">
-              {[...groups.untimed, ...groups.missing].map((song) => (
+              {[...groups.partial, ...groups.untimed, ...groups.missing].map((song) => (
                 <li key={song.id}><Link to={`/books/${song.ownerId}/songs/${song.id}/edit`}>
-                  <span>{song.title}<small>{song.artist}</small></span><span>{states.get(song.id) === "untimed" ? "싱크 없음" : "못 찾음"}</span>
+                  <span>{song.title}<small>{song.artist}</small></span><span>{states.get(song.id) === "partial" ? "일부 싱크" : states.get(song.id) === "untimed" ? "싱크 없음" : "못 찾음"}</span>
                 </Link></li>
               ))}
             </ul>

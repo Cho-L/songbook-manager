@@ -234,7 +234,7 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
     );
     return (
       <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs" data-testid="song-prep">
-        {!prep.issues.length && <span className="inline-flex items-center gap-1 font-semibold"><Check size={14}/>공연 준비 완료</span>}
+        {!prep.issues.length && <span className="inline-flex items-center gap-1 font-semibold"><Check size={14}/>공연 준비 완료{prep.local && " · 이 브라우저"}</span>}
         {!prep.mr && fix("MR 없음", "/edit#mr")}
         {!prep.synced && fix(!prep.lyrics ? "가사 없음" : prep.syncLabel, "#lyrics")}
         {prep.missingPronunciation && fix("한글 발음 추가 (선택)", "#lyrics")}
