@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>송북매니저 · 방송 분석 시안</title>
+<style>
+*{box-sizing:border-box}
+body{min-height:100vh;background:radial-gradient(ellipse at 85% 0,#2b203e,transparent 52%),#11101b;color:#faf7ff;font:15px/1.6 'Noto Sans KR','Noto Sans CJK KR',sans-serif;margin:0;word-break:keep-all}
+main{max-width:1110px;margin:auto;padding:34px 24px}
+header,nav,.row,li,.pick{display:flex;align-items:center;justify-content:space-between;gap:14px}
+header{border-bottom:1px solid #3c354f;padding-bottom:20px;color:#dbc7ff;font-weight:700;letter-spacing:.04em}
+small,p,footer{color:#c1bcd6;font-size:13px;margin:0}
+header small{border:1px solid #665883;padding:4px 10px;border-radius:30px}
+h1,h2,h3{margin:0;letter-spacing:-.045em}
+h1{font-size:30px}h2{font-size:19px}h3{font-size:23px}
+nav{margin:24px 0;flex-wrap:wrap}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid #514563;border-radius:10px;padding:9px 15px;background:#29243b}
+button[aria-pressed=true],.pick button{background:#d4bcff;color:#241839;font-weight:700;border-color:transparent}
+button:focus-visible{outline:3px solid #71f4df;outline-offset:3px}
+.metrics,.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+article,.pick{border:1px solid #433856;background:#201d2eee;padding:20px 24px;border-radius:19px}
+.metrics b{font-size:30px;display:block;font-variant-numeric:tabular-nums}
+.metrics b span{font-size:15px;color:#d2c9e9;margin-left:4px}
+.grid{grid-template-columns:1.1fr 1fr;margin:14px 0}
+.chart{display:flex;gap:10px;align-items:flex-end;margin:18px 0 8px;min-height:155px;border-bottom:1px solid #504263}
+.bar{flex:1;display:grid;justify-items:center;gap:5px;min-width:0;font-size:13px}
+.bar i{display:block;width:min(36px,80%);background:linear-gradient(#c1a2ff,#7452ae);border-radius:7px 7px 0 0}
+.bar:last-child i{background:linear-gradient(#94f5d9,#43867b)}
+ol{margin:8px 0 0;padding:0}
+li{border-top:1px solid #3a344b;padding:8px 0;justify-content:start}
+li b{color:#c1a2ff}li span{margin-left:auto}li small{margin-left:8px}
+.pick{background:linear-gradient(110deg,#39295a,#262138);flex-wrap:wrap}
+.pick strong{color:#9cebd8;font-size:13px}
+footer{margin-top:15px}
+#plan{color:#abf3db;margin-top:8px}
+@media(max-width:670px){main{padding:18px 12px}.grid{grid-template-columns:1fr}.metrics{gap:5px}.metrics article{padding:12px 9px}.metrics b{font-size:22px}.metrics small{font-size:12px}article,.pick{padding:15px}.chart{gap:4px}header{font-size:13px}li small{display:block;margin:0}}
+</style>
+<main>
+<header><span>◖▥◗　송북매니저　/　통계</span><small>시안 · 예시 데이터</small></header>
+<nav><div><h1>방송 돌아보기</h1><p id="scope"></p></div>
+<div><button id="week">최근 7일</button> <button id="month">이번 달</button></div></nav>
+<section class="metrics" id="metrics" aria-live="polite"></section>
+<section class="grid">
+<article><h2>방송별 선곡 횟수</h2><p>첫 재생과 직접 추가 기준 · 최근 7편</p><div class="chart" id="chart"></div><p id="comparison"></p></article>
+<article><h2>시청자가 많이 신청한 곡</h2><p>승인·재생·완료한 신청 기준 · 관리자 등록 제외</p><ol id="rank"></ol></article>
+</section>
+<section class="pick"><div><strong>다음 방송에 다시 어때요?</strong><h3>여름의 끝에서　<small>모래빛</small></h3>
+<p>12월 3일 이후 보관한 6편에서 한 번도 선곡하지 않았어요.</p></div>
+<button id="add" aria-pressed="false">＋ 다음 방송 후보에 담기</button></section>
+<div role="status" id="plan"></div>
+<footer>보관한 선곡은 이 브라우저 기준이에요. 신청 순위는 노래책 전체에 남은 최근 500건 안에서 집계해요. 이 시안의 후보 목록은 새로고침하면 초기화돼요.</footer>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+const sessions=[[3,9,8],[8,14,12],[13,10,8],[17,16,15],[22,12,11],[25,15,13],[28,18,16]];
+const titles=[['별빛 정류장','은유',14,6],['한낮의 달','소은',11,2],['낮잠','오후 셋',9,5],['파도 우체국','모래빛',8,3],['처음 걷는 길','은유',7,1]];
+function render(week){
+  el('week').setAttribute('aria-pressed',String(week));
+  el('month').setAttribute('aria-pressed',String(!week));
+  el('scope').textContent='2026. 12. '+(week?'22':'01')+' – 12. 28　·　한국 시간';
+  const rows=sessions.filter(([d])=>!week||d>=22);
+  const latest=rows.at(-1),prev=rows.at(-2);
+  el('metrics').innerHTML=[['보관한 방송',rows.length,'편'],['총 선곡',rows.reduce((n,r)=>n+r[1],0),'회'],['서로 다른 곡',week?32:60,'곡']].map(([label,n,unit])=>'<article><small>'+label+'</small><b>'+n+'<span>'+unit+'</span></b></article>').join('');
+  el('chart').innerHTML=rows.map(([d,n])=>'<div class="bar">'+n+'<i style="height:'+n*6+'px"></i><small>12/'+d+'</small></div>').join('');
+  el('comparison').textContent='최근 방송에서 서로 다른 곡을 '+latest[2]+'곡 골랐어요. 직전 방송보다 '+(latest[2]-prev[2])+'곡 늘었어요.';
+  const index=week?3:2;
+  el('rank').innerHTML=[...titles].sort((a,b)=>b[index]-a[index]).map((r,i)=>'<li><b>0'+(i+1)+'</b><div>'+r[0]+'<small>'+r[1]+'</small></div><span>'+r[index]+'건</span></li>').join('');
+}
+el('week').onclick=()=>render(true);
+el('month').onclick=()=>render(false);
+el('add').onclick=()=>{
+  const on=el('add').getAttribute('aria-pressed')!=='true';
+  el('add').setAttribute('aria-pressed',String(on));
+  el('add').textContent=on?'✓ 담았어요 · 빼기':'＋ 다음 방송 후보에 담기';
+  el('plan').textContent=on?'다음 방송 후보 1곡　·　여름의 끝에서 — 모래빛':'';
+};
+render(false);
+</script>
+</html>
