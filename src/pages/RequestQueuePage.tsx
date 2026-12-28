@@ -1,3 +1,4 @@
+import { editSettings, sameSettings, type SettingsEdit } from "../utils/requestDraft";
 import { PerformanceGuide } from "../components/PerformanceGuide";
 import { ReservationBar } from "../components/NextRequest";
 import { useNextRequest } from "../hooks/useNextRequest";
@@ -9,7 +10,7 @@ import { RequestInsights } from "../components/RequestInsights";
 import { ChzzkRequests } from "../components/ChzzkRequests";
 import { SoopRequests } from "../components/SoopRequests";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import "./RequestQueuePage.css";
 import { Wheel } from "./RequestWheelPage";
 import { Vote, Disc3, LayoutList, List, Type, ChartNoAxesColumn, AudioLines, ListMusic, Settings2, Monitor, Inbox, ArrowDown, ArrowUp, Check, ChevronLeft, Copy, Play, RefreshCw, SkipForward, X } from "lucide-react";
@@ -95,23 +96,39 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
   }
   const { design } = useBookDesign(ownerId);
   const repo = useMemo(() => getAdminRequestRepository(), []);
-  const [panel, setPanel] = useState<Panel>(() => {
-    const params = new URLSearchParams(window.location.search);
-    return params.has("chzzk") ? "settings" : panels.find(([id])=>id===params.get("panel"))?.[0] ?? "queue";
-  });
+  const [params, setParams] = useSearchParams();
+  const panel: Panel = params.has("chzzk") ? "settings" : panels.find(([id])=>id===params.get("panel"))?.[0] ?? "queue";
   const [wheelOpened, setWheelOpened] = useState(panel==="wheel");
   const [chzzk, setChzzk] = useState("");
   const [soop, setSoop] = useState("");
   function openPanel(next: Panel) {
     if (next === "wheel") setWheelOpened(true);
-    setPanel(next);
+    if (panel !== next) {
+      const query = new URLSearchParams(params);
+      query.delete("chzzk");
+      if (next === "queue") query.delete("panel");
+      else query.set("panel",next);
+      setParams(query);
+    }
     window.scrollTo({ top: 0, behavior: "instant" });
   }
   const [filter, setFilter] = useState<RequestSource | "all">("all");
   const loadId = useRef<symbol | null>(null);
   const [rows, setRows] = useState<SongRequest[]>([]);
   const [settings, setSettings] = useState<RequestSettings | null>(null);
-  const [draft, setDraft] = useState<RequestSettings | null>(null);
+  const [edit, setEdit] = useState<SettingsEdit | null>(null);
+  const draft = edit?.value ?? settings;
+  const conflict = !!(settings && edit && !sameSettings(settings,edit.base));
+  const dirty = !!edit;
+  function changeSettings(changes:Partial<RequestSettings>) {
+    if (settings && !busyRef.current) setEdit(prev=>editSettings(settings,prev,changes));
+  }
+  useEffect(()=>{
+    if (!dirty) return;
+    function warn(event:BeforeUnloadEvent) { event.preventDefault(); event.returnValue = true; }
+    window.addEventListener("beforeunload",warn);
+    return ()=>window.removeEventListener("beforeunload",warn);
+  },[dirty]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
@@ -141,7 +158,7 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
       if (loadId.current !== id) return;
       setRows(list);
       setSettings(s);
-      setDraft((d) => d ?? s);
+      setEdit(prev=>prev && sameSettings(prev.value,s) ? null : prev);
       setError(null);
       setOkAt(Date.now());
       // OBS 대기열 화면이 읽는 것과 같은 공개 대기열을 읽어 반영 상태를 비교한다 (실패해도 관리 기능에는 영향 없음)
@@ -272,7 +289,6 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
     if (started) navigate(songPath(r));
   }
 
-  const dirty = settings && draft && (settings.accepting !== draft.accepting || settings.maxQueue !== draft.maxQueue || settings.perUserMax !== draft.perUserMax);
   const url = `${window.location.origin}/books/${ownerId}/request`;
   const obsUrl = ownerId ? buildQueueOverlayUrl(window.location.origin, ownerId, qo) : "";
   const muted = { color: "var(--book-chrome-muted, rgba(255,255,255,0.55))" } as const;
@@ -318,11 +334,12 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
             </span>
             {chzzk && <span data-live={chzzk === "접수 중"}>치지직 <b>{chzzk}</b></span>}
             {soop && <span data-live={soop === "접수 중"}>SOOP <b>{soop}</b></span>}
+            <span className="desk-status-link">접수 설정 <Settings2 size={14} aria-hidden/></span>
           </button>
         </div>
         <nav aria-label="신청곡 관리" className="desk-tabs">
           {panels.map(([id, label, Icon]) => (
-            <button type="button" key={id} aria-pressed={panel === id} onClick={() => openPanel(id)}>
+            <button type="button" key={id} aria-current={panel===id ? "page" : undefined} aria-pressed={panel === id} onClick={() => openPanel(id)}>
               <Icon aria-hidden size={17} />{label}
               {id === "queue" && okAt && !error && <b aria-label={`재생 대기 ${approvedIds.length}곡`}>{approvedIds.length}</b>}
               {id === "settings" && dirty && <small>미저장</small>}
@@ -337,7 +354,7 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
           </div>
         )}
         <ReservationBar action={nextAction} ids={approvedIds} />
-        {wheelOpened && ownerId && <div hidden={panel !== "wheel"}>
+        {(wheelOpened || panel === "wheel") && ownerId && <div hidden={panel !== "wheel"}>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-bold text-lg">신청곡 룰렛</h2>
             <Link className={smallBtn} style={box} to={`/books/${ownerId}/request-wheel`} target="_blank" rel="noopener noreferrer">
@@ -356,43 +373,61 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
         )}
 
         <div hidden={panel !== "settings"}>
+          <div className="desk-config-grid">
           <section id="request-settings" className="rounded-xl border p-4 mb-6" style={box} aria-labelledby="req-set">
             <h2 id="req-set" className="text-lg font-bold mb-2">신청 조건</h2>
-            <label className="flex items-center gap-2 text-[14px] min-h-[40px]">
+            <label className="desk-toggle">
               <input
                 type="checkbox"
                 data-testid="accepting-toggle"
                 checked={draft?.accepting ?? false}
-                disabled={!draft}
-                onChange={(e) => setDraft((d) => (d ? { ...d, accepting: e.target.checked } : d))}
+                disabled={!draft || busy}
+                onChange={(e) => changeSettings({ accepting: e.target.checked })}
                 className="h-4 w-4 accent-[var(--book-accent,#fbbf24)]"
               />
-              시청자 신청곡 받기 (꺼져 있으면 신청할 수 없어요)
+              <span>시청자 신청곡 받기</span><b>{draft?.accepting ? "켜짐" : "꺼짐"}</b>
             </label>
             <div className="grid grid-cols-2 gap-3 mt-2">
               <label className="text-[12px]" style={muted}>
                 대기열 최대 곡 수
-                <input type="number" min={1} max={200} data-testid="max-queue" value={draft?.maxQueue ?? 30} onChange={(e) => setDraft((d) => (d ? { ...d, maxQueue: Number(e.target.value) } : d))} className="book-input w-full mt-1 rounded-lg border px-3 py-2 text-[13px] outline-none" style={{ ...box, color: "var(--book-chrome-text)" }} />
+                <input type="number" min={1} max={200} disabled={!draft || busy} data-testid="max-queue" value={draft?.maxQueue ?? 30} onChange={(e) => changeSettings({ maxQueue: Number(e.target.value) })} className="book-input w-full mt-1 rounded-lg border px-3 py-2 text-[13px] outline-none" style={{ ...box, color: "var(--book-chrome-text)" }} />
               </label>
               <label className="text-[12px]" style={muted}>
                 1인당 동시 신청 수
-                <input type="number" min={1} max={10} data-testid="per-user-max" value={draft?.perUserMax ?? 2} onChange={(e) => setDraft((d) => (d ? { ...d, perUserMax: Number(e.target.value) } : d))} className="book-input w-full mt-1 rounded-lg border px-3 py-2 text-[13px] outline-none" style={{ ...box, color: "var(--book-chrome-text)" }} />
+                <input type="number" min={1} max={10} disabled={!draft || busy} data-testid="per-user-max" value={draft?.perUserMax ?? 2} onChange={(e) => changeSettings({ perUserMax: Number(e.target.value) })} className="book-input w-full mt-1 rounded-lg border px-3 py-2 text-[13px] outline-none" style={{ ...box, color: "var(--book-chrome-text)" }} />
               </label>
             </div>
             <div className="flex flex-wrap items-center gap-2 mt-3">
               <button
                 type="button"
                 data-testid="save-settings"
-                disabled={!dirty || busy}
-                onClick={() => ownerId && draft && void act(async () => { const n = normalizeSettings(draft); await repo.saveSettings(ownerId, n); setDraft(n); }, "접수 설정을 저장했어요.")}
+                disabled={!dirty || busy || conflict || !!error}
+                onClick={() => ownerId && edit && void act(async () => {
+                  const latest = await repo.getSettings(ownerId);
+                  if (!sameSettings(edit.base, latest)) {
+                    setSettings(latest);
+                    throw new Error("다른 화면에서 설정이 변경됐어요. 최신 설정을 확인하세요.");
+                  }
+                  const next = normalizeSettings(edit.value);
+                  await repo.saveSettings(ownerId,next);
+                  setSettings(next);
+                  setEdit(null);
+                }, "접수 설정을 저장했어요.")}
                 className="rounded-lg px-3 min-h-[40px] text-[13px] font-semibold disabled:opacity-40"
                 style={{ backgroundColor: "var(--book-accent,#fbbf24)", color: "var(--book-accent-foreground)" }}
               >
                 설정 저장
               </button>
-              {dirty && <span className="text-xs font-medium" role="status">저장하면 새 설정이 적용돼요.</span>}
+              {dirty && <button type="button" className={smallBtn} disabled={busy} onClick={()=>setEdit(null)}>{conflict ? "최신 설정 불러오기" : "변경 취소"}</button>}
+              {conflict && settings ? <p className="desk-conflict" role="alert">
+                다른 화면에서 설정을 바꿨어요. 현재 접수 {settings.accepting ? "켜짐" : "꺼짐"} · 최대 {settings.maxQueue}곡 · 1인 {settings.perUserMax}곡입니다. 최신 설정을 불러오면 작성 중인 변경은 사라져요.
+              </p> : dirty && <span className="text-xs font-medium" role="status">저장해야 적용돼요.</span>}
               <span className="text-[12px]" style={muted}>같은 곡 중복·도배(20초 간격, 1시간 10회)는 서버가 자동으로 막아요.</span>
             </div>
+          </section>
+          <section className="desk-share rounded-xl border p-4 mb-6" style={box}>
+            <h2 className="text-lg font-bold">시청자 신청 주소</h2>
+            <p className="text-sm mt-2" style={muted}>방송 설명란이나 채팅 공지에 공유하세요. 로그인 없이 신청할 수 있어요.</p>
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <input readOnly aria-label="시청자 신청 주소" data-testid="request-url" value={url} onFocus={(e) => e.currentTarget.select()} className="book-input flex-1 min-w-[12rem] rounded-lg border px-3 py-2 text-[12.5px] outline-none" style={{ ...box, color: "var(--book-chrome-text)" }} />
               <button
@@ -404,8 +439,9 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
                 {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} {copied ? "복사됨" : "주소 복사"}
               </button>
             </div>
-            <p className="text-[13px] mt-1.5" style={muted}>이 주소를 방송 설명란/채팅 공지에 올리세요. 시청자는 로그인 없이 신청할 수 있어요.</p>
+            <a className="desk-open-link" href={url} target="_blank" rel="noreferrer">시청자 화면 확인 ↗</a>
           </section>
+          </div>
 
           {(chzzk || soop) && <h2 className="mb-3 text-lg font-bold">채팅 연결</h2>}
           <div className="desk-chats">

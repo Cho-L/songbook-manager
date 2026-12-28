@@ -463,14 +463,17 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
 
       <header className="stage-heading">
         {chapterBook && <ChzzkRequests key={"chat-"+chapterBook} compact bookId={chapterBook}/> }
-        {chapterBook && <BroadcastChapters key={chapterBook} book={chapterBook} track={song} />}
-        {directBook && <RecordPerformance key={playerContainerId} bookId={directBook} onComplete={recorder.mark} />}
+
           <h1 className="text-2xl lg:text-3xl font-semibold font-serif break-words">
             {song.title}
           </h1>
           <p className="text-sm mt-0.5 mb-1 break-words" style={{ color: CHROME_MUTED }}>
             {song.artist}
           </p>
+        {(chapterBook || directBook) && <div className="stage-recording">
+        {chapterBook && <BroadcastChapters key={chapterBook} book={chapterBook} track={song} />}
+        {directBook && <RecordPerformance key={playerContainerId} bookId={directBook} onComplete={recorder.mark} />}
+        </div>}
           {rehearsal && ownerId && song.ownerId === ownerId && canManageBook(currentUser, ownerId) && (
             <div className="mt-3">
               <RehearsalFollowUpEditor key={`${ownerId}:${song.id}`} ownerId={ownerId} songId={song.id} backgroundColor={design.backgroundColor} />

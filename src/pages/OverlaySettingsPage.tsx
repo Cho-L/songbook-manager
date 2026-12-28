@@ -1,3 +1,4 @@
+import "./OverlaySteps.css";
 import { TrackControls } from "../components/overlay/TrackControls";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -817,9 +818,18 @@ export function OverlaySettingsPage() {
         </div>
       </details>
 
+      <nav className="obs-steps" aria-label="방송 오버레이 설정 단계">
+        {["디자인", "표시 정보", "URL 복사", "OBS 사용법", "연결 확인"].map((label,i)=>
+          <button key={label} type="button" aria-controls={"step"+(i+1)} onClick={()=>{
+            const title = document.getElementById("step"+(i+1));
+            title?.focus({preventScroll:true});
+            title?.scrollIntoView({block:"start"});
+          }}><span>{i+1}</span>{label}</button>)}
+      </nav>
+
       <div className="px-5 lg:px-8 lg:grid lg:grid-cols-[1fr_420px] lg:gap-10 lg:items-start">
         {/* 좌: 미리보기 (데스크톱에서는 스크롤해도 따라온다) */}
-        <div className="min-w-0 lg:sticky lg:top-4">
+        <div className="min-w-0 lg:sticky lg:top-20">
           <div className="flex items-center justify-between mb-2 gap-2 flex-wrap">
             <h2 className="text-[13px] font-medium">미리보기</h2>
             <span className="text-[12px]" style={muted} data-testid="overlay-live-status">
@@ -851,7 +861,7 @@ export function OverlaySettingsPage() {
         {/* 우: 단계별 설정 */}
         <div className="min-w-0 mt-8 lg:mt-0 flex flex-col gap-8">
           <section aria-labelledby="step1">
-            <div id="step1">
+            <div tabIndex={-1} className="obs-step-title" id="step1">
               <StepTitle n="1">오버레이 디자인 고르기</StepTitle>
             </div>
             <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="디자인">
@@ -885,7 +895,7 @@ export function OverlaySettingsPage() {
           </section>
 
           <section aria-labelledby="step2" className="flex flex-col gap-5">
-            <div id="step2">
+            <div tabIndex={-1} className="obs-step-title" id="step2">
               <StepTitle n="2">표시할 정보 고르기</StepTitle>
             </div>
             {settings.preset === "banner" && (
@@ -1250,7 +1260,7 @@ export function OverlaySettingsPage() {
           </section>
 
           <section aria-labelledby="step3">
-            <div id="step3">
+            <div tabIndex={-1} className="obs-step-title" id="step3">
               <StepTitle n="3">URL 복사하기</StepTitle>
             </div>
             <label htmlFor="overlay-url" className="text-[12px] font-medium block mb-1.5" style={muted}>
@@ -1305,7 +1315,7 @@ export function OverlaySettingsPage() {
           </section>
 
           <section aria-labelledby="step4" className="rounded-xl border p-4" style={chipStyle}>
-            <div id="step4">
+            <div tabIndex={-1} className="obs-step-title" id="step4">
               <StepTitle n="4">방송 오버레이 사용하기</StepTitle>
             </div>
             <ol className="list-decimal pl-5 text-[13px] leading-relaxed space-y-1" style={muted}>
@@ -1318,7 +1328,7 @@ export function OverlaySettingsPage() {
           </section>
 
           <section aria-labelledby="step5">
-            <div id="step5">
+            <div tabIndex={-1} className="obs-step-title" id="step5">
               <StepTitle n="5">연결 확인하고 방송 시작</StepTitle>
             </div>
             <div className="flex items-center justify-between gap-2 mb-3 text-[13px]">

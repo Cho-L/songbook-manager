@@ -8,6 +8,16 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 38,
+    date: "2026-12-28",
+    title: "신청곡 관리와 방송 화면을 정리했어요",
+    changes: [
+      { title: "신청곡 관리", description: "새로고침해도 보고 있던 탭이 열려요. 접수 조건을 수정하는 동안 다른 창에서 설정이 바뀌면 저장 전에 알려드려요." },
+      { title: "시청자 신청", description: "접수 상태를 확인할 수 없으면 신청을 잠시 멈춰요. 다시 시도를 눌러 최신 상태를 확인하세요." },
+      { title: "공연과 OBS", description: "곡명 아래에 방송 기록 버튼을 모았어요. 방송 오버레이 설정에서는 상단 메뉴로 원하는 단계까지 바로 이동할 수 있어요." },
+    ],
+  },
+  {
     version: 37,
     date: "2026-12-28",
     title: "채팅 연결과 신청곡 찾기가 더 편해졌어요",
