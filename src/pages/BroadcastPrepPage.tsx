@@ -1,4 +1,5 @@
 import { HistoryPicks } from "../components/HistoryPicks";
+import { SetlistBuilder } from "../components/SetlistBuilder";
 import { useAuth } from "../hooks/useAuth";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
@@ -103,6 +104,7 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
   const playlistId = params.get("playlist");
   const [mode, setMode] = useState<"song" | "playlist">(playlistId ? "playlist" : "song");
   const [showPicks, setShowPicks] = useState(false);
+  const [showSetlist, setShowSetlist] = useState(false);
   const [query, setQuery] = useState("");
   const [resultLimit, setResultLimit] = useState(RESULT_PAGE_SIZE);
   const search = useImeSafeInput(query, (value) => {
@@ -324,6 +326,19 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
               </button>
             ))}
           </div>
+          {ownsBook && !loading && !error && bookSongs.length > 0 && <>
+            <button type="button" aria-expanded={showSetlist} onClick={() => setShowSetlist(!showSetlist)}
+              className="mt-3 w-full rounded-xl border border-violet-300/25 bg-violet-400/10 px-3 py-3 text-sm font-semibold text-violet-100 hover:bg-violet-400/20">
+              {showSetlist ? "선곡표 접기" : "목 상태에 맞춰 선곡표 짜기"}
+            </button>
+            {showSetlist && <SetlistBuilder key={ownerId} bookId={ownerId} songs={bookSongs} onSaved={(playlist) => {
+              setPlaylists((list) => [...(list ?? []), playlist]);
+              setPlaylistsFailed(false);
+              selectRehearsal({ kind: "playlist", id: playlist.id });
+              setShowSetlist(false);
+              songPickerTitle.current?.focus();
+            }} />}
+          </>}
           {mode === "song" ? (
             <>
               {ownsBook && !loading && !error && bookSongs.length > 0 && <>

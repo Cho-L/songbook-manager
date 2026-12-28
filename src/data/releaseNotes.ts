@@ -8,6 +8,15 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 38,
+    date: "2026-12-29",
+    title: "목 상태에 맞춰 선곡표를 짜 보세요",
+    changes: [
+      { title: "목 상태 선곡표", description: "방송 준비에서 오늘 목 상태와 노래할 시간을 고르면 부를 순서를 짜요. 편한 곡으로 시작하고 힘든 곡은 사이를 띄우며, 최근 7일 안에 부른 곡은 되도록 빼요." },
+      { title: "곡별 목 부담", description: "편함·보통·힘듦을 직접 고칠 수 있어요. 이 표시는 지금 쓰는 브라우저에만 저장되고, 목 상태는 저장하지 않아요." },
+    ],
+  },
+  {
     version: 37,
     date: "2026-12-28",
     title: "채팅 연결과 신청곡 찾기가 더 편해졌어요",
