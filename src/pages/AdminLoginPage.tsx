@@ -1,3 +1,4 @@
+import { InfoLinks } from "./ServiceInfoPage";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ChevronLeft } from "lucide-react";
@@ -73,6 +74,7 @@ export function AdminLoginPage() {
         {mode === "signup" ? "방송에 쓸 노래책을 만들어요. 등록한 곡은 시청자가 검색하고 신청할 수 있어요." : "내 노래책과 방송 설정을 열어 보세요."}
       </p>
 
+      <InfoLinks/>
       <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
         {mode === "signup" && (
           <div>

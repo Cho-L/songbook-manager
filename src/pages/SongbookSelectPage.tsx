@@ -1,3 +1,4 @@
+import { InfoLinks } from "./ServiceInfoPage";
 import { listedBook } from "../utils/lobbyVisibility";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -309,6 +310,7 @@ export function SongbookSelectPage() {
             </div>
           )}
         </section>
+        <footer className="mt-8 text-[#513d4d]"><InfoLinks/></footer>
       </div>
     </div>
   );

@@ -34,12 +34,22 @@ const DEMO_PROFILE: Profile = {
   createdAt: new Date().toISOString(),
 };
 
+// Older installations can use the existing public columns until the migration is applied.
+async function directory(book?: string) {
+  const { data, error } = await supabase!.rpc("songbook_directory", { p_book: book ?? null });
+  if (error?.code === "PGRST202") return null;
+  if (error) throw error;
+  return data as Pick<ProfileRow, "id" | "name" | "created_at">[];
+}
+
 export const profileRepository = {
   /** 공개 노래책 선택 화면에 표시할 관리자(super_admin 포함) 목록 */
   async listAdmins(): Promise<Pick<Profile, "id" | "name" | "createdAt">[]> {
     if (!isSupabaseConfigured || !supabase) {
       return [DEMO_PROFILE];
     }
+    const entries = await directory();
+    if (entries) return entries.map(row => ({ id: row.id, name: row.name, createdAt: row.created_at }));
     const { data, error } = await supabase
       .from("profiles")
       .select("id,name,created_at")
@@ -54,6 +64,8 @@ export const profileRepository = {
     if (!isSupabaseConfigured || !supabase) {
       return id === DEMO_PROFILE.id ? DEMO_PROFILE.name : null;
     }
+    const entries = await directory(id);
+    if (entries) return entries[0]?.name ?? null;
     const { data, error } = await supabase.from("profiles").select("name").eq("id", id).maybeSingle();
     if (error) throw error;
     return data?.name ?? null;

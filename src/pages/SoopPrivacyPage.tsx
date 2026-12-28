@@ -1,9 +1,7 @@
 import { Link } from "react-router-dom";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 
-// Public build settings only. Do not commit personal contact details to the repository.
-const owner = import.meta.env.VITE_SOOP_PRIVACY_OWNER?.trim();
-const email = import.meta.env.VITE_SOOP_PRIVACY_EMAIL?.trim();
+import { PrivacyContact } from "./ServiceInfoPage";
 const sections = [
   ["채팅 연결과 신청 접수", [
     "방송인이 SOOP 로그인에 동의하면 인증 코드와 접근 토큰으로 본인 방송에 연결합니다. 방송인 ID와 연결 상태를 이용해 신청곡을 해당 노래책으로 보냅니다.",
@@ -47,10 +45,7 @@ export function SoopPrivacyPage() {
             </section>
           ))}
           <footer className="py-6">
-            {owner && email ? <>
-              <p className="font-semibold">운영자 및 개인정보 보호책임자 · {owner}</p>
-              <a className="mt-1 inline-block break-all underline" href={`mailto:${email}`}>{email}</a>
-            </> : <p>개인정보 문의처 등록을 준비하고 있습니다.</p>}
+            <PrivacyContact/>
             <p className="mt-3 text-sm">방침이 바뀌면 송북매니저 홈페이지에 변경 내용과 적용일을 안내합니다.</p>
           </footer>
         </div>

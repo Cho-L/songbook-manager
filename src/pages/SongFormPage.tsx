@@ -467,8 +467,9 @@ function SongEditor({ editingSong, songs, onAdd, onUpdate }: Pick<SongFormPagePr
 
               <div className="lg:grid lg:grid-cols-2 lg:gap-3 space-y-4 lg:space-y-0">
                 <div>
-                  <label htmlFor="editor-memo" className={labelCls}>메모</label>
-                  <textarea id="editor-memo" aria-label="메모"
+                  <label htmlFor="editor-memo" className={labelCls}>공개 메모 · 방문자에게 보여요</label>
+                  <p className="editor-hint" id="memo-privacy">연락처, 방송 키, 개인 기록을 넣지 마세요. 목록에서 숨긴 노래책도 링크로 볼 수 있어요.</p>
+                  <textarea id="editor-memo" aria-describedby="memo-privacy"
                     className={inputCls + " min-h-[70px]"}
                     value={form.memo}
                     onChange={(e) => setField("memo", e.target.value)}

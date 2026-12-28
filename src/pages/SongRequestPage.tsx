@@ -218,6 +218,7 @@ export function SongRequestPage({ songs, loading, error }: Props) {
               : closed ? <span data-testid="request-closed">지금은 신청을 받지 않아요. 접수가 열리면 신청할 수 있어요.</span>
               : "로그인 없이 신청할 수 있어요. 방송인이 승인하면 대기열에 올라가요."}
           </p>
+          <p className="mt-2 text-sm">닉네임은 방송 화면에 표시될 수 있어요. <Link to="/privacy" className="underline">개인정보처리방침</Link></p>
         </header>
         {ownerId && <LivePoll key={ownerId} mode="viewer" book={ownerId}/>}
         <div className="viewer-grid">

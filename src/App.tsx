@@ -1,5 +1,6 @@
 import { QuickGuidePage } from "./pages/QuickGuidePage";
 import { RequestWheelPage } from "./pages/RequestWheelPage";
+import { ServiceInfoPage } from "./pages/ServiceInfoPage";
 import { SoopPrivacyPage } from "./pages/SoopPrivacyPage";
 import { SoopStatusBar } from "./components/SoopStatusBar";
 import { PollOverlay } from "./components/LivePoll";
@@ -147,6 +148,8 @@ function AppShell() {
       <SoopStatusBar />
       <Routes>
         <Route path="/" element={<SongbookSelectPage />} />
+        <Route path="/privacy" element={<ServiceInfoPage type="privacy" />} />
+        <Route path="/terms" element={<ServiceInfoPage type="terms" />} />
         <Route path="/privacy/soop" element={<SoopPrivacyPage />} />
         <Route path="/guide" element={<QuickGuidePage />} />
         <Route path="/broadcast-demo" element={<BroadcastDemoPage />} />
