@@ -46,6 +46,8 @@ ChatGPT, Claude 등 어떤 도구로 이어서 작업하더라도 먼저 읽는 
 
 ## 이어서 시작하기
 
+- 시청자 요청 통합 검토 시 [화면별 요청 수와 복구 절차](viewer-refresh.md)를 확인한다. 운영 반영은 별도 승인 후 진행한다.
+
 ```sh
 git fetch origin
 git switch fix/translate-auth   # PR이 모두 병합됐다면 main에서 새 브랜치를 만드세요

@@ -130,7 +130,7 @@ export function HomePage({
   const [bookOwner, setBookOwner] = useState<{ id: string; name: string | null }>();
   const ownBook = !!ownerId && currentUser?.id === ownerId;
   const helper = useRef<FirstBroadcastHandle>(null);
-  const queue = useBookQueue(songs.length || ownBook ? ownerId : undefined);
+  const queue = useBookQueue(songs.length || ownBook ? ownerId : undefined, songs.length > 0);
   const statusOf = useMemo(() => songQueueStatus(queue), [queue]);
   const ownerName = bookOwner && bookOwner.id === ownerId ? bookOwner.name : null;
   const bookTitle = design.title || (ownerName ? `${ownerName}의 노래책` : "노래책");
@@ -533,7 +533,7 @@ export function HomePage({
           <BookShare key={ownerId} id={ownerId} title={bookTitle} design={design} songs={songs}/>
         )}
       </Header>
-      {ownerId && songs.length > 0 && <LivePoll key={ownerId} book={ownerId} mode="banner" />}
+      {ownerId && songs.length > 0 && queue !== undefined && <LivePoll snapshot={queue?.snapshot} key={ownerId} book={ownerId} mode="banner" />}
 
       {ownBook && ownerId && !loading && !error && <FirstBroadcast ref={helper} key={ownerId} book={ownerId}
         songs={songs} accepting={queue?.accepting} onPaste={() => setPasteOpen(true)}

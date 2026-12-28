@@ -1,3 +1,4 @@
+import { publicPoll } from "../utils/publicPoll";
 import { publicQueueSnapshot, SUBMIT_ERRORS, makeRequesterKey, parseSubmitBody, isUuid } from "../utils/songRequest";
 
 /**
@@ -98,7 +99,7 @@ function logFailure(stage: string, err: unknown, extra: Record<string, unknown> 
   );
 }
 
-export async function rpc(env: SongRequestEnv, fetchImpl: typeof fetch, name: string, args: Record<string, unknown>): Promise<unknown> {
+export async function rpc(env: SongRequestEnv, fetchImpl: typeof fetch, name: string, args: Record<string, unknown>, timeout = RPC_TIMEOUT_MS): Promise<unknown> {
   let endpoint: string;
   try {
     endpoint = `${new URL(env.SUPABASE_URL!.trim()).origin}/rest/v1/rpc/${name}`;
@@ -106,7 +107,7 @@ export async function rpc(env: SongRequestEnv, fetchImpl: typeof fetch, name: st
     throw new RpcError("config_url_invalid");
   }
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), RPC_TIMEOUT_MS);
+  const timer = setTimeout(() => ctrl.abort(), timeout);
   try {
     let res: Response;
     try {
@@ -161,8 +162,14 @@ export async function handleSongRequests(request: Request, env: SongRequestEnv, 
     const book = url.searchParams.get("book");
     if (!isUuid(book)) return fail("bad_request");
     try {
-      const data = await rpc(env, fetchImpl, "get_public_request_queue", { p_book_id: book });
-      return json(200, publicQueueSnapshot(data));
+      const queue = rpc(env, fetchImpl, "get_public_request_queue", { p_book_id: book });
+      if (url.searchParams.get("include") !== "poll") return json(200, publicQueueSnapshot(await queue));
+      // A slow or unavailable poll must not prevent reading the request queue.
+      const optionalPoll = rpc(env, fetchImpl, "live_poll", {
+        p_book: book, p_id: null, p_choice: null, p_voter: null, p_network: null,
+      }, 2500).then(raw => publicPoll((raw as { poll?: unknown } | null)?.poll)).catch(() => undefined);
+      const [data, poll] = await Promise.all([queue, optionalPoll]);
+      return json(200, { ...publicQueueSnapshot(data), poll });
     } catch (e) {
       logFailure("get_queue", e);
       return fail("server_error", {}, e instanceof RpcError ? e.reason : "unexpected");

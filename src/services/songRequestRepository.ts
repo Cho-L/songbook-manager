@@ -1,3 +1,4 @@
+import { publicPoll, type PollSnapshot } from "../utils/publicPoll";
 import { STATS_LIMIT, type StatRow } from "../utils/requestStats";
 import { supabase, isSupabaseConfigured } from "./supabaseClient";
 import { LocalSongRepository } from "./songRepository";
@@ -26,8 +27,10 @@ import {
  */
 export type SubmitResult = { ok: true; id?: string; position?: number } | { ok: false; code: string; message: string };
 
+export type ViewerQueueState = PublicQueue & { snapshot?: PollSnapshot };
+
 export interface PublicRequestClient {
-  getQueue(bookId: string, signal?: AbortSignal): Promise<PublicQueue>;
+  getQueue(bookId: string, signal?: AbortSignal, includePoll?: boolean): Promise<ViewerQueueState>;
   submit(input: SubmitInput): Promise<SubmitResult>;
 }
 
@@ -72,11 +75,14 @@ export interface AdminRequestRepository {
 // ================================================================ 공개 클라이언트
 
 class HttpPublicClient implements PublicRequestClient {
-  async getQueue(bookId: string, signal?: AbortSignal): Promise<PublicQueue> {
-    const res = await fetch(`/api/song-requests?book=${encodeURIComponent(bookId)}`, { signal });
+  async getQueue(bookId: string, signal?: AbortSignal, includePoll = false): Promise<ViewerQueueState> {
+    const started = performance.now();
+    const res = await fetch(`/api/song-requests?book=${encodeURIComponent(bookId)}${includePoll ? "&include=poll" : ""}`, { signal: AbortSignal.any([AbortSignal.timeout(10000), ...(signal ? [signal] : [])]) });
     const data = await res.json().catch(() => null);
     if (!res.ok || !data || typeof data !== "object") throw new Error("신청 현황을 불러오지 못했어요.");
-    return publicQueueSnapshot(data);
+    const queue = publicQueueSnapshot(data);
+    const poll = includePoll ? publicPoll(data.poll) : undefined;
+    return poll === undefined ? queue : { ...queue, snapshot: { book: bookId, started, poll } };
   }
 
   async submit(input: SubmitInput & { website?: string }): Promise<SubmitResult> {

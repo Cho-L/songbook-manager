@@ -186,3 +186,36 @@ test("public queue projects song data only, even when the upstream response cont
     queue: ["playing", "approved"].map(status => ({songId: SONG, title: "Song", artist: "Artist", status})),
   });
 });
+
+test("combined queue and poll select public fields only and never cast a ballot", async () => {
+  const { calls, fetchImpl } = stub({ queue: [{ title:"a",artist:"b",status:"approved",requesterName:"private" }],
+    poll:{id:SONG,closed:false,seconds:25,privateKey:"private",options:[
+      { title:"a",artist:"b",votes:2,requesterName:"private" },{title:"c",artist:"d",votes:1}] } });
+  const response = await handleSongRequests(new Request(`https://app.invalid/api/song-requests?book=${BOOK}&include=poll`),env,fetchImpl);
+  assert.equal(response.headers.get("Cache-Control"),"no-store");
+  const body = await response.json();
+  assert.equal(JSON.stringify(body).includes("private"),false);
+  assert.equal(body.queue.length,1);
+  assert.equal(body.poll.options[0].votes,2);
+  assert.equal(calls.length,2);
+  assert.deepEqual(calls.find(c=>c.url.endsWith("/live_poll"))?.args,
+    {p_book:BOOK,p_choice:null,p_id:null,p_voter:null,p_network:null});
+});
+
+test("idle poll is null, errors and malformed polls do not block the queue, plain GET uses one RPC", async () => {
+  const url = `https://app.invalid/api/song-requests?book=${BOOK}`;
+  const {calls,fetchImpl} = stub({queue:[],poll:null});
+  const plain = await handleSongRequests(new Request(url),env,fetchImpl);
+  assert.equal(calls.length,1);
+  assert.equal("poll" in await plain.json(),false);
+  for (const value of [null, "offline", {id:SONG,closed:false,seconds:-1,options:[]}]) {
+    const res = await handleSongRequests(new Request(url+"&include=poll"),env,async target => {
+      if (!String(target).endsWith("/live_poll")) return Response.json({queue:[],accepting:true});
+      if (value === "offline") throw new Error("unavailable");
+      return Response.json({poll:value});
+    });
+    const data = await res.json();
+    assert.equal(data.accepting,true);
+    assert.equal(data.poll,value === null ? null : undefined);
+  }
+});

@@ -1,3 +1,4 @@
+import { viewerRefreshMs } from "../utils/publicPoll";
 import { ViewerQueue } from "../components/ViewerQueue";
 import { LivePoll } from "../components/LivePoll";
 import { songQueueStatus } from "../utils/bookQueue";
@@ -12,8 +13,8 @@ import { findChatRequestSongs, searchSongs } from "../utils/search";
 import { QuickSearch } from "../components/layout/QuickSearch";
 import { profileRepository } from "../services/profileRepository";
 import "./SongRequestPage.css";
-import { getPublicRequestClient, type SubmitResult } from "../services/songRequestRepository";
-import { NAME_MAX, type PublicQueue } from "../utils/songRequest";
+import { getPublicRequestClient, type SubmitResult, type ViewerQueueState } from "../services/songRequestRepository";
+import { NAME_MAX } from "../utils/songRequest";
 
 const NAME_KEY = "songbook:requester-name";
 const PAGE_SIZE = 30;
@@ -23,7 +24,6 @@ const SORTS: { id: ReqSort; label: string }[] = [
   { id: "artist", label: "가수순" },
   { id: "recent", label: "최근 추가" },
 ];
-const POLL_MS = 10000;
 
 interface Props {
   songs: Song[];
@@ -67,7 +67,7 @@ export function SongRequestPage({ songs, loading, error }: Props) {
     }).catch(() => {});
     return () => { current = false; };
   }, [ownerId, design.title]);
-  const [queue, setQueue] = useState<PublicQueue | null>(null);
+  const [queue, setQueue] = useState<ViewerQueueState | null>(null);
   const [queueError, setQueueError] = useState(false);
   const [msg, setMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -101,7 +101,7 @@ export function SongRequestPage({ songs, loading, error }: Props) {
     const controller = new AbortController();
     queueRequest.current = controller;
     try {
-      const latest = await client.getQueue(ownerId, controller.signal);
+      const latest = await client.getQueue(ownerId, controller.signal, true);
       if (controller.signal.aborted) return;
       setQueue(latest);
       setQueueError(false);
@@ -119,20 +119,28 @@ export function SongRequestPage({ songs, loading, error }: Props) {
     }
   }, [client, ownerId]);
 
+  const snapshot = !queueError && queue?.snapshot?.book === ownerId ? queue?.snapshot : undefined;
+  const refreshMs = viewerRefreshMs(snapshot);
   useEffect(() => {
-    const first = window.setTimeout(() => void loadQueue(), 0);
+    const first = window.setTimeout(() => { if (!document.hidden) void loadQueue(); }, 0);
+    return () => {
+      window.clearTimeout(first);
+      queueRequest.current?.abort();
+      queueRequest.current = null;
+    };
+  }, [loadQueue]);
+
+  useEffect(() => {
     const refresh = () => {
       if (document.visibilityState === "visible" && !queueRequest.current) void loadQueue();
     };
-    const id = window.setInterval(refresh, POLL_MS);
+    const id = window.setInterval(refresh, refreshMs);
     document.addEventListener("visibilitychange", refresh);
     return () => {
-      queueRequest.current?.abort();
       document.removeEventListener("visibilitychange", refresh);
-      window.clearTimeout(first);
       window.clearInterval(id);
     };
-  }, [loadQueue]);
+  }, [loadQueue, refreshMs]);
 
   // 검색어가 없어도 전체 노래책을 보여준다. 검색 중에는 검색 관련도 순서를 유지하고, 목록 보기에서만 정렬을 적용한다.
   const chatMatches = useMemo(() => findChatRequestSongs(bookSongs, query), [bookSongs, query]);
@@ -219,7 +227,7 @@ export function SongRequestPage({ songs, loading, error }: Props) {
               : "로그인 없이 신청할 수 있어요. 방송인이 승인하면 대기열에 올라가요."}
           </p>
         </header>
-        {ownerId && <LivePoll key={ownerId} mode="viewer" book={ownerId}/>}
+        {ownerId && (queue || queueError) && <LivePoll snapshot={snapshot} key={ownerId} mode="viewer" book={ownerId}/>}
         <div className="viewer-grid">
           <section className="viewer-catalog min-w-0" aria-label="신청곡 선택">
             <div className="viewer-panel mb-5 p-4 sm:p-5">
