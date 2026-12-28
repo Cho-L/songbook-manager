@@ -1,8 +1,9 @@
+import { BroadcastArchive } from "./BroadcastArchive";
 import { BroadcastReport } from "./BroadcastReport";
 import { reportRange } from "../utils/broadcastReport";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ListMusic } from "lucide-react";
+import { Archive, ListMusic } from "lucide-react";
 import { active, chapterHint, chapterKey, readSheet, saveSheet, type Sheet } from "../utils/broadcastChapters";
 import { markTrack } from "../services/markTrack";
 import "./BroadcastChapters.css";
@@ -19,6 +20,7 @@ export function BroadcastChapters({ book, track }: { book:string; track?:Track }
   const [now,setNow] = useState(Date.now);
   const dialog = useRef<HTMLDialogElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
+  const [vault,setVault] = useState(false);
   const [report,setReport] = useState(false);
   const [message,setMessage] = useState("");
   const running = sheet && active(sheet,now);
@@ -45,15 +47,30 @@ export function BroadcastChapters({ book, track }: { book:string; track?:Track }
       setMessage("");
     } catch { setMessage("저장하지 못했어요. 창을 닫기 전에 내용을 복사하세요."); }
   }
+  function openVault() {
+    setSheet(load(book));
+    setVault(true);
+    setReport(false);
+    setMessage("");
+    if (!dialog.current?.open) dialog.current?.showModal();
+    dialog.current?.scrollTo(0,0);
+  }
+  const heading = vault ? "방송 기록 보관함" : report ? "방송 종료 리포트" : "방송 챕터";
   const lines = sheet?.lines ?? [];
   return <>
     <button type="button" className="chapter-launch" data-live={!!running}
       onClick={()=>{setNow(Date.now()); setSheet(load(book)); setMessage(""); dialog.current?.showModal();}}>
       <ListMusic size={16}/>{running ? "챕터 기록 중" : "방송 챕터"}
     </button>
-    {createPortal(<dialog className="chapter-window" data-report={report} onClose={()=>setReport(false)} ref={dialog} aria-label={report ? "방송 종료 리포트" : "방송 챕터"}
+    {!track && <button type="button" className="chapter-launch ml-2" onClick={openVault}><Archive size={16}/>방송 기록 보관함</button>}
+    {createPortal(<dialog className="chapter-window" data-report={report || vault} onClose={()=>{setReport(false);setVault(false);}} ref={dialog} aria-label={heading}
       onKeyDown={e=>e.stopPropagation()}>
-      <header><h2>{report ? "방송 종료 리포트" : "방송 챕터"}</h2><button type="button" onClick={()=>dialog.current?.close()}>닫기</button></header>
+      <header><h2>{heading}</h2><button type="button" onClick={()=>dialog.current?.close()}>닫기</button></header>
+      {vault ? <>
+        <button type="button" onClick={()=>setVault(false)}>← 방송 챕터</button>
+        <BroadcastArchive key={book} book={book} sheet={sheet}/>
+      </> : <>
+      {!running && <button type="button" onClick={openVault}>{sheet?.tracks?.length ? "보관함에 선곡 저장하기" : "방송 기록 보관함"}</button>}
       {report && sheet && !running && reportRange(sheet) ? <>
         <button type="button" onClick={()=>setReport(false)}>← 챕터로 돌아가기</button>
         <BroadcastReport key={sheet.start} sheet={sheet} book={book}/>
@@ -79,11 +96,12 @@ export function BroadcastChapters({ book, track }: { book:string; track?:Track }
             try { await navigator.clipboard.writeText(lines.join("\n")); setMessage("챕터 목록을 복사했어요."); }
             catch { field.current?.select(); setMessage("선택된 내용을 직접 복사하세요."); }
           }}>목록 복사</button>
-          {!running && <button type="button" onClick={()=>{if (window.confirm("이 방송 챕터를 삭제할까요? 삭제하면 복구할 수 없어요.")) write(null);}}>기록 삭제</button>}
+          {!running && <button type="button" onClick={()=>{if (window.confirm("현재 챕터와 리포트를 삭제할까요? 따로 저장한 보관함 기록만 남아요. 삭제한 챕터는 복구할 수 없어요.")) write(null);}}>기록 삭제</button>}
         </footer>
       </>}
       <div role="status">{message}</div>
-      <small>이 브라우저에 한 방송을 최대 12시간 기록해요. 챕터에서 지운 곡도 리포트에 남아요. 기록 삭제 시 둘 다 지워져요. 신청곡 대기열의 통계 탭에서도 열 수 있어요.</small>
+      <small>이 브라우저에 한 방송을 최대 12시간 기록해요. 챕터에서 지운 곡도 리포트에 남아요. 다음 방송 전에는 선곡을 보관함에 따로 저장하고 현재 기록을 삭제하세요. 편집한 챕터는 먼저 복사하세요.</small>
+      </>}
     </dialog>, document.body)}
   </>;
 }
