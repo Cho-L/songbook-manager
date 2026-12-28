@@ -8,6 +8,15 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 37,
+    date: "2026-12-28",
+    title: "채팅 연결과 신청곡 찾기가 더 편해졌어요",
+    changes: [
+      { title: "연결 복구", description: "일시적인 오류가 나면 다시 연결을 시도해요. SOOP을 켠 채 치지직에 로그인할 때는 새 탭을 열어요. 끊긴 동안 보낸 신청은 빠질 수 있어요." },
+      { title: "채팅 신청", description: "!신청밤편지, !신청 아이유 밤편지, !신청 밤편지 아이유를 지원해요. 제목이 정확히 일치하는 곡을 먼저 찾고, 동명곡은 !신청 제목 / 가수로 구분해요." },
+    ],
+  },
+  {
     version: 36,
     date: "2026-12-28",
     title: "지난 방송의 선곡을 다시 찾아보세요",

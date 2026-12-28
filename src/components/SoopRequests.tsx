@@ -8,6 +8,8 @@ export function SoopRequests({ onStatus, bookId, accepting, onQueued }: { onStat
   const connection = useSyncExternalStore(soopConnection.subscribe, soopConnection.get);
   const mine = connection.book === bookId;
   const state = mine ? connection.state : none;
+  const [configError,setConfigError] = useState(false);
+  const [attempt,retry] = useState(0);
   const [configured, setClientId] = useState("");
   const clientId = configured || (mine ? connection.clientId : "");
   const notifyQueued = useRef(onQueued);
@@ -18,15 +20,16 @@ export function SoopRequests({ onStatus, bookId, accepting, onQueued }: { onStat
     let active = true;
     void soopApi(bookId, "config").then((result) => {
       if (active && result.clientId) setClientId(result.clientId);
-    }).catch(() => {});
+    }).catch(() => { if (active) setConfigError(true); });
     // 연결은 끊지 않는다. 재생 화면으로 옮겨도 채팅 신청을 계속 받아야 한다.
     return () => { active = false; };
-  }, [bookId]);
+  }, [bookId,attempt]);
 
-  const summary = !clientId ? "" : state.checking ? "연결 확인 중" : state.busy ? "처리 중" : !state.channelId ?
+  const summary = !clientId ? (configError ? "확인 필요" : "") : state.checking ? "연결 확인 중" : state.busy ? "처리 중" : !state.channelId ?
     (state.notice ? "재연결 필요" : "미연결") : accepting && state.enabled ? "접수 중" : "연결 · 꺼짐";
   useEffect(() => { onStatus(summary); }, [onStatus, summary]);
-  if (!clientId) return null;
+  if (!clientId) return configError ? <p role="alert">SOOP 연결 설정을 확인하지 못했어요.{" "}
+    <button className="underline" onClick={()=>{setConfigError(false);retry(n=>n+1);}}>다시 확인</button></p> : null;
   const button = "rounded-lg border border-current px-3 min-h-10 font-medium disabled:opacity-50";
   const live = state.channelId && accepting && state.enabled;
   const label = state.checking ? "연결 확인 중" : state.busy ? (state.channelId ? "처리 중" : "연결 중")
@@ -42,14 +45,15 @@ export function SoopRequests({ onStatus, bookId, accepting, onQueued }: { onStat
         </span>
       </div>
       {state.channelId && <p className="break-all">연결 채널 · {state.channelId}</p>}
-      <p><strong>!신청 곡제목</strong>으로 한 곡이 정해지면 승인 없이 재생 대기열에 들어가요. 재생은 직접 시작해요.</p>
+      <p><strong>!신청 곡제목</strong>으로 한 곡이 정해지면 승인 없이 재생 대기열에 들어가요. 동명곡은 <strong>!신청 제목 / 가수</strong>로 구분해요.</p>
       <p>투표 중에는 <strong>!투표 1</strong>처럼 후보 번호를 보내세요.</p>
-      <p style={{ color: "var(--book-chrome-muted)" }}>재생이나 공연 화면으로 옮겨도 연결이 유지돼요. 이 탭을 닫거나 새로고침하면 다시 연결해야 해요. 치지직도 함께 쓰면 치지직을 먼저 연결하세요.{" "}
+      <p style={{ color: "var(--book-chrome-muted)" }}>재생이나 공연 화면으로 옮겨도 연결이 유지돼요. 이 탭을 닫거나 새로고침하면 다시 연결해야 해요. 치지직 인증은 새 탭에서 진행할 수 있어요.{" "}
         <a className="underline" href="/privacy/soop" target="_blank" rel="noreferrer">SOOP 개인정보 처리 안내</a>
       </p>
       <div aria-live="polite" className="space-y-1 empty:hidden">
         {state.channelId && !accepting && <p>접수 설정에서 ‘시청자 신청곡 받기’를 켜고 저장해 주세요.{state.enabled && " SOOP 접수도 다시 시작돼요."}</p>}
-        {state.notice && <p>{state.channelId && "최근 채팅 · "}{state.notice}</p>}
+        {state.notice && <p>{state.notice}</p>}
+        {state.lastResult && <p>최근 처리 {state.lastAt && new Date(state.lastAt).toLocaleTimeString("ko-KR")} · {state.lastResult}</p>}
       </div>
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
         {state.channelId && <button className={button} disabled={state.busy || (!accepting && !state.enabled)}

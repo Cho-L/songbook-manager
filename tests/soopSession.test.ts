@@ -154,11 +154,11 @@ test("SOOP ignores out-of-order feedback and does not replay uncertain submissio
   older.resolve(Response.json({ kind: "approved" }));
   await flush();
   assert.equal(f.queued(), 1);
-  assert.match(f.state().notice!, /찾지 못했어요/);
+  assert.match(f.state().lastResult!, /찾지 못했어요/);
   f.replies.set("submit", async () => { throw new TypeError("network failure"); });
   f.submit();
   await flush();
-  assert.match(f.state().notice!, /재생 대기열과 확인 대기/);
+  assert.match(f.state().lastResult!, /재생 대기열과 확인 대기/);
   assert.equal(f.state().enabled, true);
   assert.equal(f.calls.filter(action => action === "submit").length, 3);
 });
@@ -171,7 +171,7 @@ test("SOOP refreshes the queue on direct approval and leaves legacy submissions 
     f.submit();
     await flush();
     assert.equal(f.queued(), 1);
-    assert.match(f.state().notice!, kind === "approved" ? /재생 대기열에 바로/ : /확인 대기/);
+    assert.match(f.state().lastResult!, kind === "approved" ? /재생 대기열에 바로/ : /확인 대기/);
   }
 });
 
@@ -192,4 +192,22 @@ test("SOOP connection outlives the screen that opened it and ends when the accou
   assert.deepEqual(soopConnection.get(), { book: "", clientId: "", state: {} });
   await flush();
   assert.ok(f.calls.includes("disconnect"));
+});
+
+test("SOOP survives repeated transient status failures until confirmation or lease expiry", async t=>{
+  const f = fixture(t);
+  await f.enable();
+  f.replies.set("heartbeat",async()=>new Response(null,{status:503}));
+  f.resume();
+  await flush();
+  f.browser.dispatchEvent(new Event("online"));
+  await flush();
+  assert.equal(f.state().checking,true);
+  assert.equal(f.state().enabled,true);
+  assert.equal(f.calls.includes("disconnect"),false);
+  f.replies.delete("heartbeat");
+  f.resume();
+  await flush();
+  assert.equal(f.state().checking,false);
+  assert.equal(f.calls.includes("submit"),false);
 });

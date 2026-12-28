@@ -83,6 +83,7 @@ export class SoopBridge {
         headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: authorization },
         signal: AbortSignal.timeout(8000),
       });
+      if (auth.status === 429 || auth.status >= 500) return json(502, {});
       if (!auth.ok || (await auth.json()).id !== bookId) return json(403, {});
       if (action === "config") return json(200, { clientId: env.SOOP_CLIENT_ID });
       if (action === "exchange") return await this.exchange(bookId, body.code);

@@ -1,3 +1,4 @@
+import { requestQuery } from "../utils/chatCommand";
 import { parseChatVote } from "../utils/chatVote";
 // Run only inside the dedicated SOOP frame. One frame owns one SDK session.
 interface SoopSdk {
@@ -34,7 +35,7 @@ export async function connectSoopChat(
   clientId: string,
   accessToken: string,
   onRequest: (event: RequestEvent) => void,
-  onClosed: () => void,
+  onClosed: (retryable: boolean) => void,
   loader: () => Promise<Constructor> = loadSdk,
 ): Promise<{ channelId: string; close: () => void }> {
   if (!clientId.trim() || !accessToken.trim()) throw new Error("soop_credentials_missing");
@@ -55,10 +56,10 @@ export async function connectSoopChat(
       // The SDK may already have torn down the socket.
     }
   }
-  function interruptedBySdk() {
+  function interruptedBySdk(retryable = false) {
     if (closed) return;
     close();
-    if (active) onClosed();
+    if (active) onClosed(retryable);
     else fail();
   }
   const timer = setTimeout(interruptedBySdk, 20_000);
@@ -66,8 +67,8 @@ export async function connectSoopChat(
     const ChatSDK = await Promise.race([loader(), interrupted]);
     sdk = new ChatSDK(clientId);
     sdk.init?.();
-    sdk.handleChatClosed(interruptedBySdk);
-    sdk.handleError(interruptedBySdk);
+    sdk.handleChatClosed(() => interruptedBySdk());
+    sdk.handleError(() => interruptedBySdk(true));
     // The current SDK resolves connect() before the socket joins the room.
     const ready = new Promise<void>((resolve) => sdk!.handleReady(() => resolve()));
     sdk.handleMessageReceived((action, data) => {
@@ -80,7 +81,7 @@ export async function connectSoopChat(
         || typeof message !== "string" || (userStatus as { isGuest?: boolean })?.isGuest) return;
       const command = message.normalize("NFKC").trim();
       const vote = parseChatVote(command);
-      if (command.length > 300 || (!vote && !/^!신청\s+\S/u.test(command))) return;
+      if (command.length > 300 || (!vote && !requestQuery(command))) return;
       onRequest({ senderId: userId.trim(), nickname: vote ? "투표" : userNickname.trim(), message: command, receivedAt: Date.now() });
     });
     sdk.setAuth(accessToken);

@@ -38,14 +38,14 @@ test("chat requests match partial titles, artist aliases and individual song ali
   assert.deepEqual(findChatRequestSongs(songs, "!신청 커스텀")?.map((s) => s.id), ["5"]);
 });
 
-test("chat requests preserve ambiguity between versions and ignore matches on unrelated fields", () => {
+test("chat requests prefer exact titles over versions and ignore matches on unrelated fields", () => {
   const catalog = [
     ...songs,
     mk("live", "밤편지 (Live)", "아이유"),
     mk("cover", "밤편지 (커버)", "다른 가수"),
     mk("tag", "다른 곡", "다른 가수", { tags: ["밤편지"] }),
   ];
-  assert.deepEqual(findChatRequestSongs(catalog, "!신청 밤편지")?.map((s) => s.id), ["2", "live", "cover"]);
+  assert.deepEqual(findChatRequestSongs(catalog, "!신청 밤편지")?.map((s) => s.id), ["2"]);
   assert.deepEqual(findChatRequestSongs(catalog, "!신청 밤편 / 아이유")?.map((s) => s.id), ["2", "live"]);
   assert.deepEqual(findChatRequestSongs(catalog, "!신청 밤편지 live")?.map((s) => s.id), ["live"]);
   assert.deepEqual(findChatRequestSongs(catalog, "!신청 아이유"), []);
@@ -58,4 +58,16 @@ test("chat requests can use a literal slash in a song title", () => {
   const slash = [mk("slash", "A/B", "가수")];
   assert.equal(findChatRequestSongs(slash, "!신청 A/B")?.[0]?.id, "slash");
   assert.equal(findChatRequestSongs(slash, "!신청 A/B / 가수")?.[0]?.id, "slash");
+});
+
+test("chat supports compact requests and both artist orders without guessing between artists",()=>{
+  const catalog = [...songs,mk("other","밤편지","다른 가수"),mk("ver","밤편지 Live","아이유")];
+  const matches = (text:string)=>findChatRequestSongs(catalog,text)?.map(s=>s.id);
+  assert.deepEqual(matches("！신청밤편지"),["2","other"]);
+  for (const input of ["아이유 밤편지","밤편지 아이유","IU 밤편지","밤편지 / IU"]) {
+    assert.deepEqual(matches("!신청 "+input),["2"]);
+  }
+  assert.deepEqual(matches("!신청 다른 가수 밤편지"),["other"]);
+  assert.equal(matches("!신청취소"),undefined);
+  assert.equal(matches("일반 !신청 밤편지"),undefined);
 });

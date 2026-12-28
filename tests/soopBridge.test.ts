@@ -155,3 +155,14 @@ test("SOOP rejects a delayed message from before re-enable even with a fresh con
   assert.deepEqual(writes, []);
   assert.deepEqual(await control("submit", { ...next, ...event() }), { kind: "approved" });
 });
+
+test("temporary account service failure is not a permission revocation",async()=>{
+  for(const status of [429,503,401,403]){
+    const bridge=new SoopBridge({},env,async()=>new Response(null,{status}));
+    const result=await bridge.fetch(new Request(origin+"/api/soop/heartbeat?book="+a,{
+      method:"POST",headers:{Origin:origin,Authorization:"Bearer fixture","Content-Type":"application/json"},
+      body:JSON.stringify({connectionId:"fixture"}),
+    }));
+    assert.equal(result.status,status===429||status>=500 ? 502:403);
+  }
+});

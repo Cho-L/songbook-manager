@@ -1,3 +1,4 @@
+import { ChzzkRequests } from "../components/ChzzkRequests";
 import { BroadcastChapters } from "../components/BroadcastChapters";
 import { markTrack } from "../services/markTrack";
 import { FONT_SIZE_ORDER, CHORDS_SCALE_CLASS, LYRICS_SCALE_CLASS, LYRICS_FONT_FAMILY_CLASS } from "../utils/readingStyle";
@@ -327,6 +328,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
       </div>
 
       <header className="stage-heading">
+        {chapterBook && <ChzzkRequests key={"chat-"+chapterBook} compact bookId={chapterBook}/> }
         {chapterBook && <BroadcastChapters key={chapterBook} book={chapterBook} track={song} />}
         {directBook && <RecordPerformance key={playerContainerId} bookId={directBook} onComplete={recorder.mark} />}
         {rehearsal && <p className={`mb-2 text-sm font-medium ${tones.strong}`}>리허설 · OBS 송출 꺼짐</p>}

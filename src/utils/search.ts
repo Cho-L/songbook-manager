@@ -1,3 +1,4 @@
+import { requestQuery } from "./chatCommand";
 import type { Song, SongSummary } from "../types/song";
 import { getSongAliases } from "./songAliases";
 import { isChoseongQuery, normalizeForSearch, splitTitleArtistQuery, toChoseong } from "./searchNormalize";
@@ -35,10 +36,8 @@ const has = (fields: string[], q: string) => fields.some((f) => f.includes(q));
 
 /** Chat requests only match song titles and their aliases. The caller decides how to handle multiple matches. */
 export function findChatRequestSongs(songs: Song[], message: string): Song[] | null {
-  const command = /^!신청(?:\s+|$)/u.exec(message.normalize("NFKC").trim());
-  if (!command) return null;
-
-  const query = command.input.slice(command[0].length);
+  const query = requestQuery(message);
+  if (query === null) return null;
   const wholeTitle = normalize(query);
   if (!wholeTitle) return [];
   const separator = query.lastIndexOf("/");
@@ -51,10 +50,31 @@ export function findChatRequestSongs(songs: Song[], message: string): Song[] | n
   const artist = separator < 0 ? "" : normalize(query.slice(separator + 1));
   if (!title || (separator >= 0 && !artist)) return [];
 
-  return songs.filter((song) => {
-    const fields = indexOf(song);
-    return has(fields.titles, title) && (!artist || has(fields.artists, artist));
-  });
+  const candidates = songs.filter(song => !artist || has(indexOf(song).artists, artist));
+  const exact = candidates.filter(song => indexOf(song).titles.includes(title));
+  if (exact.length) {
+    const byArtist = artist && exact.filter(song => indexOf(song).artists.includes(artist));
+    return byArtist && byArtist.length ? byArtist : exact;
+  }
+  // Without a slash, split only on an exact artist or artist alias. Keep ties.
+  if (separator < 0 && /\s/u.test(query)) {
+    const words = query.split(/\s+/u).map(normalize).filter(Boolean);
+    const pairs = new Map<string, Set<string>>();
+    for (let i=1; i<words.length; i++) {
+      const a = words.slice(0,i).join("");
+      const b = words.slice(i).join("");
+      for (const [name,part] of [[a,b],[b,a]]) {
+        if (!pairs.has(name)) pairs.set(name,new Set());
+        pairs.get(name)!.add(part);
+      }
+    }
+    const combined = songs.filter(song => {
+      const fields = indexOf(song);
+      return fields.artists.some(name => fields.titles.some(t=>pairs.get(name)?.has(t)));
+    });
+    if (combined.length) return combined;
+  }
+  return candidates.filter(song => has(indexOf(song).titles,title));
 }
 
 /**
