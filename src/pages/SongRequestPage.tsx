@@ -15,7 +15,7 @@ import "./SongRequestPage.css";
 import { getPublicRequestClient, type SubmitResult } from "../services/songRequestRepository";
 import { NAME_MAX, type PublicQueue } from "../utils/songRequest";
 
-const NAME_KEY = "songbook:requester-name";
+const LEGACY_NAME_KEY = "songbook:requester-name";
 const PAGE_SIZE = 30;
 type ReqSort = "title" | "artist" | "recent";
 const SORTS: { id: ReqSort; label: string }[] = [
@@ -47,13 +47,36 @@ export function SongRequestPage({ songs, loading, error }: Props) {
   const showSearch = !selectedSong && (requestedSongId === null || !loading);
   const { design } = useBookDesign(ownerId, true);
   const client = useMemo(() => getPublicRequestClient(), []);
-  const [name, setName] = useState(() => {
-    try {
-      return localStorage.getItem(NAME_KEY) ?? "";
-    } catch {
-      return "";
-    }
+  // The route is keyed by ownerId. Never prefill the old site-wide nickname.
+  const nameKey = LEGACY_NAME_KEY + ":" + ownerId;
+  const [savedName, setSavedName] = useState(() => {
+    try { return localStorage.getItem(nameKey) ?? ""; } catch { return ""; }
   });
+  const [name, setName] = useState(savedName);
+  const [legacyName, setLegacyName] = useState(() => {
+    try { return localStorage.getItem(LEGACY_NAME_KEY) !== null; } catch { return false; }
+  });
+  const [storageNotice, setStorageNotice] = useState("");
+  function changeSavedName(action: "save" | "forget" | "legacy") {
+    try {
+      if (action === "legacy") {
+        localStorage.removeItem(LEGACY_NAME_KEY);
+        setLegacyName(false);
+        setStorageNotice("이 브라우저의 이전 공통 닉네임을 지웠어요.");
+      } else if (action === "forget") {
+        localStorage.removeItem(nameKey);
+        if (name === savedName) setName("");
+        setSavedName("");
+        setStorageNotice("저장한 닉네임을 지웠어요. 이미 보낸 신청에는 영향이 없어요.");
+      } else if (name.trim() && ownerId) {
+        localStorage.setItem(nameKey, name.trim());
+        setSavedName(name.trim());
+        setStorageNotice("이 브라우저에서 이 노래책을 열면 자동으로 입력돼요.");
+      }
+    } catch {
+      setStorageNotice("브라우저 저장소를 변경하지 못했어요. 저장 없이 신청할 수 있어요.");
+    }
+  }
   const [query, setQuery] = useState(() => searchParams.get("q") ?? "");
   const [sort, setSort] = useState<ReqSort>("title");
   const [shown, setShown] = useState(PAGE_SIZE);
@@ -184,11 +207,6 @@ export function SongRequestPage({ songs, loading, error }: Props) {
       setBusyId(null);
     }
     if (result.ok) {
-      try {
-        localStorage.setItem(NAME_KEY, trimmed);
-      } catch {
-        /* 저장 실패는 무시 */
-      }
       setSentIds((s) => new Set(s).add(song.id));
       setMsg({ kind: "ok", text: `"${song.title}" 신청을 보냈어요. 방송인이 승인하면 대기열에 올라가요.` });
       void loadQueue();
@@ -218,6 +236,7 @@ export function SongRequestPage({ songs, loading, error }: Props) {
               : closed ? <span data-testid="request-closed">지금은 신청을 받지 않아요. 접수가 열리면 신청할 수 있어요.</span>
               : "로그인 없이 신청할 수 있어요. 방송인이 승인하면 대기열에 올라가요."}
           </p>
+          <p className="mt-2 text-sm">닉네임은 방송 화면에 표시될 수 있어요. <Link to="/privacy" className="underline">개인정보처리방침</Link></p>
         </header>
         {ownerId && <LivePoll key={ownerId} mode="viewer" book={ownerId}/>}
         <div className="viewer-grid">
@@ -228,10 +247,19 @@ export function SongRequestPage({ songs, loading, error }: Props) {
                   <label className="font-semibold" htmlFor="req-name">신청자 닉네임</label>
                   <p className="viewer-muted mt-1 text-xs leading-relaxed" id="name-note">닉네임은 방송인 관리 화면과 방송에 표시될 수 있어요. 공개 대기열에는 표시되지 않아요.</p>
                 </div>
-                <input id="req-name" ref={nameRef} data-testid="request-name" value={name} maxLength={NAME_MAX}
-                  aria-describedby="name-note" onChange={(e) => setName(e.target.value)} placeholder="방송에 표시할 이름"
+                <input autoComplete="off" id="req-name" ref={nameRef} data-testid="request-name" value={name} maxLength={NAME_MAX}
+                  aria-describedby="name-note" onChange={(e) => { setName(e.target.value); setStorageNotice(""); }} placeholder="방송에 표시할 이름"
                   className="book-input viewer-name w-full rounded-xl border px-4 py-3 text-sm" />
               </div>
+              <div className="mt-2 flex flex-wrap gap-x-4 text-sm">
+                <button type="button" className="min-h-10 underline disabled:opacity-60"
+                  disabled={!name.trim() || name.trim() === savedName} onClick={() => changeSavedName("save")}>
+                  {savedName && savedName === name.trim() ? "이 노래책에 저장됨" : "이 기기에서 이 노래책에만 저장"}
+                </button>
+                {savedName && <button type="button" className="min-h-10 underline" onClick={() => changeSavedName("forget")}>저장한 닉네임 지우기</button>}
+                {legacyName && <button type="button" className="min-h-10 underline" onClick={() => changeSavedName("legacy")}>이전 공통 닉네임 지우기</button>}
+              </div>
+              <p role="status" className="viewer-muted text-xs">{storageNotice}</p>
               <input ref={honeypotRef} name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" data-testid="request-website"
                 style={{ position: "absolute", left: "-9999px", width: 1, height: 1, opacity: 0 }} />
             </div>
