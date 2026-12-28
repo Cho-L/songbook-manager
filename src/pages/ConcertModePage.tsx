@@ -1,3 +1,4 @@
+import { ChzzkRequests } from "../components/ChzzkRequests";
 import { BroadcastChapters } from "../components/BroadcastChapters";
 import { markTrack } from "../services/markTrack";
 import { RecordPerformance } from "../components/song/RecordPerformance";
@@ -461,6 +462,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
       </div>
 
       <header className="stage-heading">
+        {chapterBook && <ChzzkRequests key={"chat-"+chapterBook} compact bookId={chapterBook}/> }
         {chapterBook && <BroadcastChapters key={chapterBook} book={chapterBook} track={song} />}
         {directBook && <RecordPerformance key={playerContainerId} bookId={directBook} onComplete={recorder.mark} />}
           <h1 className="text-2xl lg:text-3xl font-semibold font-serif break-words">

@@ -132,3 +132,13 @@ test("SOOP forwards only valid vote commands without the viewer nickname", async
   assert.equal(requests[0].message, "!투표 2");
   assert.equal(requests[0].nickname, "투표");
 });
+
+test("compact song commands pass through the SOOP SDK but control commands do not",async()=>{
+  const {sdk,connect,requests}=fixture();
+  const session=await connect();
+  for (const message of ["!신청취소","!신청목록","!신청취소!","!신청별"]) {
+    sdk.message("MESSAGE",{...request,message});
+  }
+  assert.deepEqual(requests.map(r=>r.message),["!신청별"]);
+  session.close();
+});

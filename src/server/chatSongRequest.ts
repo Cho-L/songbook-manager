@@ -1,3 +1,4 @@
+import { requestQuery } from "../utils/chatCommand";
 import { parseChatVote } from "../utils/chatVote";
 import type { Song } from "../types/song";
 import { findChatRequestSongs } from "../utils/search";
@@ -28,7 +29,7 @@ type IntakeResult =
   | { kind: "rejected"; code: string };
 
 const channelKey = (platform: ChatPlatform, channelId: string) => JSON.stringify([platform, channelId]);
-const requestCommand = /^!신청(?:\s|$)/u;
+
 
 /**
  * Consume normalized events from a platform adapter after it verifies the broadcaster session.
@@ -52,7 +53,7 @@ export function createChatSongRequestIntake(
   return async (event: ChatEvent): Promise<IntakeResult> => {
     const message = event.message.normalize("NFKC").trim();
     const choice = parseChatVote(message);
-    if (!choice && !requestCommand.test(message)) return { kind: "ignored" };
+    if (message.length > 300 || (!choice && !requestQuery(message))) return { kind: "ignored" };
     const bookId = bookByChannel.get(channelKey(event.platform, event.channelId));
     if (!bookId) return { kind: "unlinked" };
     const name = cleanRequesterName(event.nickname);

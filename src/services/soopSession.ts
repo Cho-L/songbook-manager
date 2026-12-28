@@ -35,6 +35,8 @@ export interface SoopState {
   enabled?: boolean;
   checking?: boolean;
   notice?: string;
+  lastAt?: number;
+  lastResult?: string;
 }
 
 export function startSoop(book: string, clientId: string, update: (state: SoopState) => void, onQueued: () => void) {
@@ -49,7 +51,9 @@ export function startSoop(book: string, clientId: string, update: (state: SoopSt
   let stopped = false;
   let lastConfirmed = 0;
   let heartbeatId = "";
-  let retrying = false;
+  let failures = 0;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  let sdkRecovering = false;
   let latestRequest = 0;
   let enabledAt = 0;
   const current = (id: string) => !stopped && connectionId === id && !state.busy;
@@ -73,6 +77,7 @@ export function startSoop(book: string, clientId: string, update: (state: SoopSt
     document.removeEventListener("visibilitychange", resume);
     window.removeEventListener("online", resume);
     clearInterval(heartbeat);
+    clearTimeout(retryTimer);
     clearInterval(checkPopup);
     window.removeEventListener("message", authorize);
     window.removeEventListener("message", attach);
@@ -109,12 +114,14 @@ export function startSoop(book: string, clientId: string, update: (state: SoopSt
       if (!current(id)) return;
       lastConfirmed = sent;
       if (expired()) return;
-      if (retrying) show({ ...state, checking:false, notice: "SOOP 연결을 다시 확인했어요." });
-      retrying = false;
+      clearTimeout(retryTimer);
+      if (failures && !sdkRecovering) show({ ...state, checking:false, notice: "SOOP 연결을 다시 확인했어요." });
+      failures = 0;
     } catch (error) {
       if (!current(id)) return;
-      if (!transient(error) || retrying) return fail();
-      retrying = true;
+      if (!transient(error)) return fail();
+      clearTimeout(retryTimer);
+      retryTimer = setTimeout(checkConnection, [5000,15000,30000][Math.min(failures++,2)]);
       show({ ...state, checking:true, notice: "SOOP 연결을 다시 확인하고 있어요. 일부 신청이 누락될 수 있어요." });
     } finally {
       if (heartbeatId === id) heartbeatId = "";
@@ -162,6 +169,17 @@ export function startSoop(book: string, clientId: string, update: (state: SoopSt
     port.onmessage = ({ data }) => {
       if (stopped) return;
       if (data.type === "closed") return fail();
+      if (data.type === "recovering" && state.channelId) {
+        sdkRecovering = true;
+        show({ ...state, checking:true, notice:"SOOP 채팅을 다시 연결하고 있어요. 이 동안의 신청은 누락될 수 있어요." });
+      }
+      if (data.type === "restored" && state.channelId) {
+        if (expired() || data.channelId !== state.channelId) return fail();
+        sdkRecovering = false;
+        show({ ...state, checking:true, notice:"SOOP 접수 상태를 확인하고 있어요." });
+        failures ||= 1;
+        void checkConnection();
+      }
       if (data.type === "ready" && !binding) {
         binding = true;
         const channelId = data.channelId;
@@ -171,7 +189,7 @@ export function startSoop(book: string, clientId: string, update: (state: SoopSt
           show({ channelId, enabled: false });
         }).catch(fail);
       }
-      if (data.type === "request" && state.enabled && !state.busy) {
+      if (data.type === "request" && !sdkRecovering && state.enabled && !state.busy) {
         const id = connectionId;
         const { senderId, nickname, message, receivedAt } = data.request;
         if (expired() || receivedAt < enabledAt) return;
@@ -182,11 +200,11 @@ export function startSoop(book: string, clientId: string, update: (state: SoopSt
           if (!current(id) || expired()) return;
           if (result.kind === "approved") onQueued();
           if (sequence !== latestRequest) return;
-          show({ ...state, notice: chatFeedback(result.code ?? result.kind) });
+          show({ ...state, lastAt: Date.now(), lastResult: chatFeedback(result.code ?? result.kind) });
         }).catch((error) => {
           if (!current(id)) return;
           if (!transient(error)) return fail();
-          if (sequence === latestRequest) show({ ...state, notice: chatFeedback("server_error") });
+          if (sequence === latestRequest) show({ ...state, lastAt: Date.now(), lastResult: chatFeedback("server_error") });
         });
       }
     };
@@ -208,7 +226,7 @@ export function startSoop(book: string, clientId: string, update: (state: SoopSt
         connectionId = result.connectionId;
         if (expired()) return;
         enabledAt = Date.now();
-        show({ channelId: state.channelId, enabled });
+        show({ channelId: state.channelId, enabled, ...(sdkRecovering || failures ? { checking: true } : {}) });
       } catch { fail(); }
     },
   };

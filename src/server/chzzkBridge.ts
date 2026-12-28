@@ -1,8 +1,9 @@
+import { requestQuery } from "../utils/chatCommand";
 import { parseChatVote } from "../utils/chatVote";
 import { readBookSongs } from "./readBookSongs";
 import { isUuid } from "../utils/songRequest";
 import { createChatSongRequestIntake } from "./chatSongRequest";
-import { createChzzkAuthorizationAttempt, createChzzkReadApi, subscribeVerifiedChat, type ChzzkProbeSocket } from "./chzzkApi";
+import { ChzzkApiError, createChzzkAuthorizationAttempt, createChzzkReadApi, subscribeVerifiedChat, type ChzzkProbeSocket } from "./chzzkApi";
 import { openChzzkSocket } from "./chzzkSocket";
 import { json, type SongRequestEnv } from "./songRequestHandler";
 
@@ -19,6 +20,12 @@ interface Connection {
   channelName: string;
   enabledAt: number;
   last: string;
+  lastAt?: number;
+  retry?: ReturnType<typeof setTimeout>;
+  recovering?: boolean;
+  candidate?: ChzzkProbeSocket;
+  failures: number;
+  stable?: ReturnType<typeof setTimeout>;
   expires: ReturnType<typeof setTimeout>;
 }
 interface Login {
@@ -102,13 +109,15 @@ export class ChzzkBridge {
         this.stop(bookId, current);
         return json(200, { connected: false });
       }
+      if (current.recovering && action === "enable") return json(409, {});
+      current.lastAt = undefined;
       current.accepting = action === "enable";
       current.enabledAt = Date.now();
       current.connectionId = crypto.randomUUID();
       current.last = "";
     }
     const { channelId, channelName, connectionId, accepting, last } = current;
-    return json(200, { connected: true, channelId, channelName, connectionId, accepting, last });
+    return json(200, { connected: true, channelId, channelName, connectionId, accepting, last, lastAt: current.lastAt, recovering: !!current.recovering });
   }
 
   private cancelLogin(bookId: string) {
@@ -145,7 +154,7 @@ export class ChzzkBridge {
       return await subscribeVerifiedChat(api, candidate, channel.id, () => {
         if (this.logins.get(state) !== login || this.connections.has(bookId)) return redirect("expired");
         if ([...this.connections.values()].some((entry) => entry.channelId === channel.id)) return redirect("taken");
-        this.listen(bookId, channel.id, channel.name, candidate);
+        this.listen(bookId, channel.id, channel.name, candidate, api);
         socket = undefined;
         return redirect("connected");
       });
@@ -162,41 +171,104 @@ export class ChzzkBridge {
     if (this.connections.get(bookId) !== connection) return;
     this.connections.delete(bookId);
     clearTimeout(connection.expires);
+    clearTimeout(connection.retry);
+    clearTimeout(connection.stable);
+    connection.candidate?.close();
     connection.socket.close();
   }
 
-  private listen(bookId: string, channelId: string, channelName: string, socket: ChzzkProbeSocket) {
+  private listen(bookId: string, channelId: string, channelName: string, socket: ChzzkProbeSocket,
+    api: ReturnType<typeof createChzzkReadApi>) {
     const stop = () => this.stop(bookId, connection);
     const connection: Connection = {
-      channelId, channelName, socket, accepting: false, enabledAt: 0,
+      channelId, channelName, socket, accepting: false, enabledAt: 0, failures: 0,
       connectionId: crypto.randomUUID(), last: "", expires: setTimeout(stop, 12 * 3600_000),
     };
     this.connections.set(bookId, connection);
-    socket.on("disconnect", stop);
-    socket.on("SYSTEM", (raw) => {
-      const event = parseEvent(raw);
-      if (event?.type === "revoked" || event?.type === "unsubscribed") stop();
-    });
+    const current = () => this.connections.get(bookId) === connection;
+    // Reuse only this in-memory grant within the original lifetime. No chat replay.
+    const retry = () => {
+      if (!current()) return;
+      const delay = [2000, 5000, 15000][connection.failures++];
+      if (!delay) return stop();
+      connection.retry = setTimeout(async () => {
+        if (!current()) return;
+        let candidate: ChzzkProbeSocket | undefined;
+        try {
+          const channel = await api.authenticatedChannel();
+          if (!current() || channel.id !== channelId) return stop();
+          const session = await api.createChatSession();
+          if (!current()) return;
+          candidate = await this.connect(session, this.request);
+          if (!current()) return;
+          connection.candidate = candidate;
+          const next = candidate;
+          next.on("SYSTEM", raw => {
+            const type = parseEvent(raw)?.type;
+            if (connection.candidate === next && (type === "revoked" || type === "unsubscribed")) stop();
+          });
+          await subscribeVerifiedChat(api, next, channelId, () => {
+            if (!current()) return;
+            connection.candidate = undefined;
+            connection.socket = next;
+            connection.recovering = false;
+            connection.enabledAt = Date.now();
+            connection.stable = setTimeout(() => { connection.failures = 0; }, 60000);
+            attach(next);
+            candidate = undefined;
+          });
+        } catch (error) {
+          if (error instanceof ChzzkApiError && [401,403].includes(error.status)) stop();
+          else retry();
+        } finally {
+          connection.candidate = undefined;
+          candidate?.close();
+        }
+      }, delay);
+    };
+    const attach = (live: ChzzkProbeSocket) => {
+      const valid = () => current() && connection.socket === live && !connection.recovering;
+      live.on("disconnect", () => {
+        if (!valid()) return;
+        clearTimeout(connection.stable);
+        connection.recovering = true;
+        connection.connectionId = crypto.randomUUID();
+        retry();
+      });
+      live.on("SYSTEM", (raw) => {
+        const type = parseEvent(raw)?.type;
+        if (current() && connection.socket === live && (type === "revoked" || type === "unsubscribed")) stop();
+      });
+      this.receive(bookId, connection, live, valid);
+    };
+    attach(socket);
+  }
 
+  private receive(bookId: string, connection: Connection, socket: ChzzkProbeSocket, valid: () => boolean) {
+    const { channelId } = connection;
+    const feedback = (code: string) => {
+      connection.last = code;
+      connection.lastAt = Date.now();
+    };
     let queue = Promise.resolve();
     let backlog = 0;
     socket.on("CHAT", (raw) => {
-      if (!connection.accepting || this.connections.get(bookId) !== connection) return;
+      if (!connection.accepting || !valid()) return;
       const event = parseEvent(raw);
       if (!event || event.channelId !== channelId || typeof event.content !== "string") return;
       const message = event.content.normalize("NFKC").trim();
       const vote = parseChatVote(message);
-      if (message.length > 300 || (!vote && !/^!신청\s+\S/u.test(message))) return;
+      if (message.length > 300 || (!vote && !requestQuery(message))) return;
       const senderId = event.senderChannelId;
       const nickname = vote ? "투표" : parseEvent(event.profile)?.nickname;
       if (typeof senderId !== "string" || typeof nickname !== "string") return;
       if (backlog >= 30) {
-        connection.last = "busy";
+        feedback("busy");
         return;
       }
       if (typeof event.messageTime !== "number" || !Number.isSafeInteger(event.messageTime) ||
           event.messageTime < connection.enabledAt) {
-        connection.last = "stale_message";
+        feedback("stale_message");
         return;
       }
       const messageTime = Math.min(event.messageTime, Date.now());
@@ -210,9 +282,9 @@ export class ChzzkBridge {
         const submit = createChatSongRequestIntake([{ platform: "chzzk", channelId, bookId }], this.env,
           () => readBookSongs(bookId, this.env, guarded), guarded);
         const result = await submit({ platform: "chzzk", channelId, senderId, nickname, message, messageTime });
-        if (active()) connection.last = result.kind === "rejected" ? result.code : result.kind;
+        if (active()) feedback(result.kind === "rejected" ? result.code : result.kind);
       }).catch(() => {
-        if (active()) connection.last = "server_error";
+        if (active()) feedback("server_error");
       }).finally(() => { backlog--; });
     });
   }

@@ -183,3 +183,32 @@ test("CHZZK forwards votes only on the enabled channel with a scoped key", async
   assert.equal(writes[0].p_key, writes[1].p_key);
   assert.doesNotMatch(JSON.stringify(writes), /viewer|시청자|투표/);
 });
+
+test("CHZZK re-verifies the same channel, ignores the old socket and does not reopen after disconnect", async t=>{
+  const {control,link,sockets,writes} = setup();
+  await link(a,"one");
+  t.after(async()=>{await control(a,"disconnect");});
+  await control(a,"enable");
+  const old = sockets.get("one")!;
+  const status = async()=> (await control(a,"status")).json();
+  const before = await status();
+  old.emit("disconnect");
+  assert.equal((await status()).recovering,true);
+  old.emit("CHAT",chat);
+  assert.equal((await control(a,"enable",a,before.connectionId)).status,409);
+  for(let i=0;i<150 && (await status()).recovering;i++) await delay(25);
+  const restored = await status();
+  assert.equal(restored.recovering,false);
+  assert.equal(restored.accepting,true);
+  assert.notEqual(sockets.get("one"),old);
+  old.emit("CHAT",chat);
+  old.emit("disconnect");
+  sockets.get("one")!.emit("CHAT",{...chat,content:"!신청밤편지"});
+  for(let i=0;i<100&&!writes.length;i++) await delay(5);
+  assert.equal(writes.length,1);
+  assert.ok((await status()).lastAt);
+  sockets.get("one")!.emit("disconnect");
+  await control(a,"disconnect");
+  await delay(2100);
+  assert.equal((await status()).connected,false);
+});

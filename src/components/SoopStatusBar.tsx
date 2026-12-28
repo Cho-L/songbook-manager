@@ -16,7 +16,7 @@ export function SoopStatusBar() {
   return (
     <div className="flex min-h-10 items-center gap-2 bg-[#14161F] px-4 py-1 text-xs leading-snug text-[#F2F0EA]" data-testid="soop-status">
       <span aria-hidden className={`size-2 shrink-0 rounded-full ${live ? "bg-emerald-500" : lost ? "bg-red-500" : "bg-amber-400"}`} />
-      <span role="status" className="min-w-0">{label}</span>
+      <span role="status" className="min-w-0">{label}{live && state.lastResult && <> · {state.lastAt && new Date(state.lastAt).toLocaleTimeString("ko-KR")} {state.lastResult}</>}</span>
       {lost && <span className="ml-auto flex shrink-0 gap-2">
         <button type="button" className={button} onClick={() => soopConnection.connect(book, clientId)}>다시 연결</button>
         <button type="button" className={button} onClick={soopConnection.clear}>닫기</button>
