@@ -8,13 +8,22 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
-    version: 38,
-    date: "2026-12-28",
+    version: 39,
+    date: "2026-12-29",
     title: "신청곡 관리와 방송 화면을 정리했어요",
     changes: [
       { title: "신청곡 관리", description: "새로고침해도 보고 있던 탭이 열려요. 접수 조건을 수정하는 동안 다른 창에서 설정이 바뀌면 저장 전에 알려드려요." },
       { title: "시청자 신청", description: "접수 상태를 확인할 수 없으면 신청을 잠시 멈춰요. 다시 시도를 눌러 최신 상태를 확인하세요." },
       { title: "공연과 OBS", description: "곡명 아래에 방송 기록 버튼을 모았어요. 방송 오버레이 설정에서는 상단 메뉴로 원하는 단계까지 바로 이동할 수 있어요." },
+    ],
+  },
+  {
+    version: 38,
+    date: "2026-12-29",
+    title: "목 상태에 맞춰 선곡표를 짜 보세요",
+    changes: [
+      { title: "목 상태 선곡표", description: "방송 준비에서 오늘 목 상태와 노래할 시간을 고르면 부를 순서를 짜요. 편한 곡으로 시작하고 힘든 곡은 사이를 띄우며, 최근 7일 안에 부른 곡은 되도록 빼요." },
+      { title: "곡별 목 부담", description: "편함·보통·힘듦을 직접 고칠 수 있어요. 이 표시는 지금 쓰는 브라우저에만 저장되고, 목 상태는 저장하지 않아요." },
     ],
   },
   {
