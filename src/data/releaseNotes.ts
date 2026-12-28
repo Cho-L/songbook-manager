@@ -8,6 +8,15 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 36,
+    date: "2026-12-28",
+    title: "지난 방송의 선곡을 다시 찾아보세요",
+    changes: [
+      { title: "방송 기록 보관함", description: "신청곡 대기열 → 통계에서 종료한 방송을 직접 저장하세요. 이 브라우저에 노래책별로 최대 30편까지 보관해요." },
+      { title: "지난 선곡 검색", description: "곡명이나 가수로 방송을 찾고, 전체 선곡을 확인하거나 결산 카드를 다시 만들 수 있어요." },
+    ],
+  },
+  {
     version: 35,
     date: "2026-12-28",
     title: "노래책 공개 범위와 서비스 안내를 확인하세요",
