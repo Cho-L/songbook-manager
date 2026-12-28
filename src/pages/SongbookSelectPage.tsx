@@ -112,7 +112,6 @@ export function SongbookSelectPage() {
     Promise.all([profileRepository.listAdmins(), bookDesignRepository.lobbyLooks()])
       .then(async ([admins, looks]) => {
         const shown = admins.filter((profile) => looks.get(profile.id)?.isListed !== false);
-        const checks = new Map(shown.map((profile) => [profile.id, checkAccepting(profile.id)]));
         const withDetails = await Promise.all(
           shown.map(async (profile) => {
             const design = looks.get(profile.id) ?? DEFAULT_BOOK_DESIGN;
@@ -138,7 +137,7 @@ export function SongbookSelectPage() {
         setBooks(listed);
         setLoading(false);
         const shownAt = performance.now();
-        const checked = await Promise.all(listed.map(async (book) => ({ ...book, accepting: await checks.get(book.profile.id) })));
+        const checked = await Promise.all(listed.map(async (book) => ({ ...book, accepting: await checkAccepting(book.profile.id) })));
         if (!active) return;
         if (performance.now() - shownAt > REORDER_LIMIT_MS) setOpenFirst(false);
         setBooks(checked);

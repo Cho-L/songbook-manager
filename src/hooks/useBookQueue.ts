@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { getPublicRequestClient } from "../services/songRequestRepository";
-import type { PublicQueue } from "../utils/songRequest";
+import type { ViewerQueueState } from "../services/songRequestRepository";
 
 // undefined while checking, null after a failed check. Never show another book's state.
-export function useBookQueue(bookId?: string) {
-  const [snapshot, setSnapshot] = useState<{ bookId: string; queue: PublicQueue | null }>();
+export function useBookQueue(bookId?: string, includePoll = false) {
+  const [snapshot, setSnapshot] = useState<{ bookId: string; queue: ViewerQueueState | null }>();
   useEffect(() => {
     if (!bookId) return;
     const client = getPublicRequestClient();
@@ -15,7 +15,7 @@ export function useBookQueue(bookId?: string) {
       current = controller;
       const timeout = window.setTimeout(() => controller.abort(), 8000);
       try {
-        const queue = await client.getQueue(id, controller.signal);
+        const queue = await client.getQueue(id, controller.signal, includePoll);
         if (current === controller) setSnapshot({ bookId: id, queue });
       } catch {
         if (current === controller) setSnapshot({ bookId: id, queue: null });
@@ -34,6 +34,6 @@ export function useBookQueue(bookId?: string) {
       current?.abort();
       current = undefined;
     };
-  }, [bookId]);
+  }, [bookId, includePoll]);
   return snapshot && snapshot.bookId === bookId ? snapshot.queue : undefined;
 }

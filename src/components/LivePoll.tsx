@@ -1,3 +1,4 @@
+import type { PollSnapshot, PublicPoll as Poll } from "../utils/publicPoll";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import type { NextAction } from "../hooks/useNextRequest";
@@ -6,7 +7,6 @@ import { supabase } from "../services/supabaseClient";
 import { isUuid, type SongRequest } from "../utils/songRequest";
 import "./LivePoll.css";
 
-type Poll = { id:string; closed:boolean; seconds:number; options:{title:string;artist:string;votes:number}[] };
 type Reply = {poll:Poll|null; result:string};
 type Mode = "banner"|"owner"|"viewer"|"obs";
 const key = (book:string) => "songbook:live-poll:"+book;
@@ -30,8 +30,8 @@ async function request(book:string, signal:AbortSignal, ballot?:{id:string;choic
   return data;
 }
 
-export function LivePoll({book,mode,queue=[],nextAction,chatActive=false}:{
-  book:string; mode:Mode; queue?:SongRequest[]; nextAction?:NextAction; chatActive?:boolean;
+export function LivePoll({book,mode,snapshot,queue=[],nextAction,chatActive=false}:{
+  book:string; mode:Mode; snapshot?:PollSnapshot; queue?:SongRequest[]; nextAction?:NextAction; chatActive?:boolean;
 }) {
   const [poll,setPoll] = useState<Poll|null>();
   const [failed,setFailed] = useState(false);
@@ -42,18 +42,21 @@ export function LivePoll({book,mode,queue=[],nextAction,chatActive=false}:{
   const [voted,setVoted] = useState("");
   const [time,setTime] = useState(0);
   const active = useRef<AbortController|null>(null);
+  const lastAction = useRef(-1);
   const lastId = useRef<string|null>(null);
   const overlay = mode === "obs";
   const owner = mode === "owner";
   const obsUrl = location.origin+"/overlay/poll/"+encodeURIComponent(book);
 
-  const sync = useCallback(async (action?: "start"|"close"|"clear"|number, id?:string, candidates?:string[], seconds?:number) => {
+  const sync = useCallback(async (input?: "start"|"close"|"clear"|number|PollSnapshot, id?:string, candidates?:string[], seconds?:number) => {
+    const feed = typeof input === "object" ? input : undefined;
+    const action = typeof input === "object" ? undefined : input;
     if (active.current && !action) return;
     active.current?.abort();
     const controller = new AbortController();
     active.current = controller;
     const signal = controller.signal;
-    if (action) { setBusy(true); setNotice(""); }
+    if (action) { lastAction.current = performance.now(); setBusy(true); setNotice(""); }
     try {
       let ballot;
       if (typeof action === "number" && id) {
@@ -66,7 +69,7 @@ export function LivePoll({book,mode,queue=[],nextAction,chatActive=false}:{
         }).abortSignal(AbortSignal.any([signal,AbortSignal.timeout(10000)]));
         if (error) throw new Error("manage");
       }
-      const data = await request(book,signal,ballot);
+      const data = feed ? {poll:feed.poll, result:"snapshot"} : await request(book,signal,ballot);
       if (signal.aborted) return;
       const next = data.poll;
       if ((next?.id ?? null) !== lastId.current) {
@@ -84,7 +87,8 @@ export function LivePoll({book,mode,queue=[],nextAction,chatActive=false}:{
         } catch { /* Storage may be off. */ }
       }
       setPoll(next);
-      setTime(next?.seconds ?? 0);
+      const elapsed = feed ? Math.floor((performance.now() - feed.started) / 1000) : 0;
+      setTime(Math.max(0, (next?.seconds ?? 0) - elapsed));
       setFailed(false);
       if (ballot) {
         if (data.result === "accepted" || data.result === "duplicate") {
@@ -99,19 +103,39 @@ export function LivePoll({book,mode,queue=[],nextAction,chatActive=false}:{
         if (action) setNotice("처리 결과를 확인하지 못했어요. 연결과 브라우저 저장 설정을 확인해 주세요.");
       }
     } finally {
-      if (active.current === controller) { active.current = null; setBusy(false); }
+      if (active.current === controller) { if (action) lastAction.current = performance.now(); active.current = null; setBusy(false); }
     }
   },[book,mode]);
 
+  const combined = snapshot?.book === book && (mode === "viewer" || mode === "banner");
+  useEffect(() => {
+    if (!combined || !snapshot || snapshot.started <= lastAction.current) return;
+    const timer = setTimeout(() => {
+      if (snapshot.started > lastAction.current) void sync(snapshot);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [combined, snapshot, sync]);
+  useEffect(() => () => { active.current?.abort(); active.current = null; }, [book, mode]);
+
+  // Between 10s queue reads, refresh only the active vote to avoid doubling queue RPCs.
+  useEffect(() => {
+    if (!combined || mode !== "viewer" || !snapshot?.poll || snapshot.poll.closed) return;
+    const timer = setTimeout(() => {
+      if (!document.hidden) void sync();
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [combined, mode, snapshot, sync]);
+
   const frequency = mode === "banner" ? 15000 : overlay ? 3000 : !owner && !poll ? 12000 : 5000;
   useEffect(()=>{
+    if (combined) return;
     const check = () => { if (overlay || !document.hidden) void sync(); };
     const first = setTimeout(check,0);
     const interval = setInterval(check,frequency);
     document.addEventListener("visibilitychange",check);
-    return ()=>{ clearTimeout(first); clearInterval(interval); active.current?.abort(); active.current=null;
+    return ()=>{ clearTimeout(first); clearInterval(interval);
       document.removeEventListener("visibilitychange",check); };
-  },[sync,overlay,frequency]);
+  },[sync,overlay,frequency,combined]);
   useEffect(()=>{
     if (!poll || poll.closed) return;
     const timer = setInterval(()=>setTime(t=>Math.max(0,t-1)),1000);
