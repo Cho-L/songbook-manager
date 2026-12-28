@@ -27,6 +27,7 @@ jobs:
         run: |
           node tests/sql/song-requests-db.mjs
           node tests/sql/profile-privacy.test.mjs
+          node tests/sql/privacy-checks.test.mjs
           node tests/sql/song-requests-v2.test.mjs
           node tests/sql/song-aliases.test.mjs
           node tests/sql/overlay-configs.test.mjs

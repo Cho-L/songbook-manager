@@ -12,6 +12,7 @@ export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
     date: "2026-12-28",
     title: "노래책 공개 범위와 서비스 안내를 확인하세요",
     changes: [
+      { title: "신청자 닉네임", description: "원하는 노래책에만 닉네임을 저장할 수 있어요. 이전 공통 닉네임은 자동 입력되지 않으며 신청 화면에서 지울 수 있어요." },
       { title: "공개 메모", description: "곡에 적은 메모는 링크를 통해 방문한 사람에게도 보여요. 곡 편집 화면에서 공개 범위를 확인하세요." },
       { title: "이용 안내", description: "첫 화면 하단과 회원가입 화면에서 이용약관과 개인정보처리방침을 확인할 수 있어요." },
     ],
