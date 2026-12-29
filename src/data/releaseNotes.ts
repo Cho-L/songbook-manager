@@ -8,6 +8,15 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 43,
+    date: "2026-12-29",
+    title: "방송을 마치고 다음 선곡까지 준비하세요",
+    changes: [
+      { title: "방송 종료 리포트", description: "방송 챕터에서 기록 종료를 누르면 방송 시간과 선곡, 신청 내역이 바로 보여요." },
+      { title: "다음 방송 후보", description: "이 브라우저에 보관한 방송과 이번에 부른 가수를 바탕으로 최대 3곡을 추천해요. 원하는 곡만 골라 새 플레이리스트로 저장하세요." },
+    ],
+  },
+  {
     version: 42,
     date: "2026-12-29",
     title: "다른 앱으로 반주를 틀 때도 가사를 넘길 수 있어요",
