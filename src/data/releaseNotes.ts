@@ -8,6 +8,15 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 47,
+    date: "2026-12-29",
+    title: "지난 방송과 선곡을 비교하고 다음 곡을 골라 보세요",
+    changes: [
+      { title: "방송 종료 리포트", description: "직전 보관 방송과 겹치는 곡 수와 각 방송에서만 고른 곡 수를 보여드려요." },
+      { title: "추천 기준", description: "오래 쉰 곡, 자주 고른 곡, 이번 가수의 다른 곡 중 추천 결과가 달라지는 기준을 골라 보세요. 기준을 바꿔도 선택한 곡은 남아요." },
+    ],
+  },
+  {
     version: 46,
     date: "2026-12-29",
     title: "첫 곡부터 방송 마무리까지 더 간편해졌어요",
