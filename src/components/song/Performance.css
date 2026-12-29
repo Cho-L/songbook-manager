@@ -249,3 +249,15 @@
 .concert-stage[data-focus=true] .stage-main:has(.stage-reader p) .lyrics-tools:has(>details:not([open])) { display:none; }
 .stage-heading h1 { overflow-wrap:anywhere; }
 .stage-heading::before { bottom:auto; height:3.9rem; }
+
+.external-lyrics { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.55rem; padding:.75rem 1rem; border-radius:1rem; color:var(--stage-ink); background:var(--stage-soft); border:1px solid var(--stage-line); margin-bottom:.8rem; font-size:.88rem; word-break:keep-all; }
+.external-lyrics > div { display:flex; flex-wrap:wrap; align-items:center; gap:.45rem; }
+.external-lyrics small { width:100%; color:var(--stage-muted); font-size:.81rem; }
+.external-lyrics button { display:flex; align-items:center; justify-content:center; gap:.3rem; border-radius:.75rem; border:1px solid var(--stage-line); min-height:2.7rem; padding:.45rem .75rem; }
+.external-lyrics button:first-child { background:var(--book-accent); color:var(--book-accent-foreground); font-weight:700; }
+@media (max-width:480px) {
+  .external-lyrics { padding:.65rem; gap:.45rem; }
+  .external-lyrics > div:last-of-type { width:100%; gap:.3rem; }
+  .external-lyrics button { flex:auto; padding:.4rem .3rem; font-size:.8rem; }
+  .external-lyrics button svg { display:none; }
+}
