@@ -43,11 +43,11 @@ function acceptingState({ accepting }: BookCardData): keyof typeof ACCEPTING_LAB
 }
 
 /** 실패하거나 늦어도 노래책은 그대로 보여준다. */
-async function checkAccepting(bookId: string): Promise<boolean | null> {
+async function checkAccepting(bookId: string, parent: AbortSignal): Promise<boolean | null> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 2500);
   try {
-    return (await getPublicRequestClient().getQueue(bookId, controller.signal)).accepting;
+    return (await getPublicRequestClient().getQueue(bookId, AbortSignal.any([parent, controller.signal]))).accepting;
   } catch {
     return null;
   } finally {
@@ -101,16 +101,15 @@ function sortBooks(books: BookCardData[], sortBy: BookSortOption): BookCardData[
 export function SongbookSelectPage() {
   const navigate = useNavigate();
   const { profile: currentUser, loading: accountLoading, logout } = useAuth();
-  const [books, setBooks] = useState<BookCardData[]>([]);
+  const [{ books, sortBy }, setDirectory] = useState<{ books: BookCardData[]; sortBy: BookSortOption }>({
+    books: [], sortBy: "recentUpdate",
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [incomplete, setIncomplete] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState("");
-  const [sortBy, setSortBy] = useState<BookSortOption>("recentUpdate");
-  const [openFirst, setOpenFirst] = useState(true);
-
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
@@ -122,37 +121,47 @@ export function SongbookSelectPage() {
       .then(async ([admins, looks]) => {
         if (!active) return;
         setRetrying(false);
-        const shown = admins.filter((profile) => looks.get(profile.id)?.isListed !== false);
-        const { cards, incomplete } = await loadListedCards(
-          shown.map(async (profile) => {
+        const shown = admins.filter(profile => {
+          const design = looks.get(profile.id);
+          return design?.isListed !== false && listedBook(design?.title || profile.name);
+        });
+        let firstShown: number | undefined;
+        function updateCard(card: BookCardData) {
+          const now = performance.now();
+          firstShown ??= now;
+          const reorder = now - firstShown <= REORDER_LIMIT_MS;
+          setDirectory(current => {
+            const updated = card.accepting === undefined
+              ? [...current.books, card]
+              : current.books.map(item => item.profile.id === card.profile.id ? card : item);
+            return { ...current, books: reorder ? acceptingFirst(sortBooks(updated, current.sortBy)) : updated };
+          });
+        }
+        const { incomplete } = await loadListedCards(
+          shown.map(profile => async (): Promise<BookCardData | null> => {
             const design = looks.get(profile.id) ?? DEFAULT_BOOK_DESIGN;
-            const songs = await songRepository.getSummaries(profile.id);
-            const lastUpdatedAt =
-              songs.length > 0
-                ? songs.reduce((max, s) => (s.updatedAt > max ? s.updatedAt : max), songs[0].updatedAt)
-                : null;
+            const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]);
+            const songs = await songRepository.getSummaries(profile.id, signal);
+            if (!listedBook(design.title || profile.name, songs.length)) return null;
             return {
-              profile,
-              songs,
-              songCount: songs.length,
+              profile, songs, songCount: songs.length,
               accentColor: design.accentColor,
               title: design.title,
               description: design.description,
-              lastUpdatedAt,
+              lastUpdatedAt: songs.reduce((max, s) => s.updatedAt > max ? s.updatedAt : max, songs[0].updatedAt),
               accepting: undefined,
             };
-          })
+          }),
+          controller.signal,
+          card => {
+            if (!card) return;
+            updateCard(card);
+            void checkAccepting(card.profile.id, controller.signal).then(accepting => {
+              if (active) updateCard({ ...card, accepting });
+            });
+          },
         );
-        const listed = cards.filter(book => listedBook(book.title || book.profile.name, book.songCount));
-        if (!active) return;
-        setIncomplete(incomplete);
-        setBooks(listed);
-        setLoading(false);
-        const shownAt = performance.now();
-        const checked = await Promise.all(listed.map(async (book) => ({ ...book, accepting: await checkAccepting(book.profile.id) })));
-        if (!active) return;
-        if (performance.now() - shownAt > REORDER_LIMIT_MS) setOpenFirst(false);
-        setBooks(checked);
+        if (active) setIncomplete(incomplete);
       })
       .catch((cause) => {
         controller.abort();
@@ -168,12 +177,11 @@ export function SongbookSelectPage() {
   }, [attempt]);
 
   const visibleBooks = useMemo(() => {
-    const sorted = sortBooks(books, sortBy);
-    return (openFirst ? acceptingFirst(sorted) : sorted).flatMap((book) => {
+    return books.flatMap((book) => {
       const match = matchBook(displayName(book), book.profile.name, book.songs, query);
       return match ? [{ book, match }] : [];
     });
-  }, [books, query, sortBy, openFirst]);
+  }, [books, query]);
 
   return (
     <div className="karaoke-lobby min-h-screen">
@@ -247,14 +255,14 @@ export function SongbookSelectPage() {
         <section className="mt-6 sm:mt-7" aria-labelledby="lobby-books">
           <div className="lobby-tools">
             <h2 id="lobby-books">신청할 노래책 찾기</h2>
-            {!loading && !error && books.length > 0 && (
+            {!error && books.length > 0 && (
               <span>{query.trim() ? `검색 결과 ${visibleBooks.length}개` : `${books.length}개`}</span>
             )}
             <Link to="/guide"><BookOpen size={16} aria-hidden/>사용 가이드</Link>
             <UpdateNotice className="lobby-news"/>
           </div>
           <p className="text-sm text-[#6e5468]">시청자는 로그인 없이 방송인이나 곡을 검색하고 신청할 수 있어요.</p>
-          {loading && <p role="status" className="mt-5 text-sm text-[#6e5468]">{retrying ? "노래책 목록에 다시 연결하고 있어요…" : "불러오는 중..."}</p>}
+          {loading && !books.length && <p role="status" className="mt-5 text-sm text-[#6e5468]">{retrying ? "노래책 목록에 다시 연결하고 있어요…" : "불러오는 중..."}</p>}
           {(error || incomplete) && <p role="alert" className="mt-5 text-sm text-[#9e2c50]">
             {error ?? (books.length ? "일부 노래책을 불러오지 못했어요." : "노래책을 모두 확인하지 못했어요.")}{" "}
             <button className="underline" type="button" onClick={() => {
@@ -263,17 +271,17 @@ export function SongbookSelectPage() {
               setRetrying(false);
               setIncomplete(false);
               setLoading(true);
-              setOpenFirst(true);
+              setDirectory(current => ({ ...current, books: [] }));
               setAttempt(n => n + 1);
             }}>목록 다시 확인</button>
           </p>}
 
-          {!loading && !error && books.length > 0 && (
+          {!error && books.length > 0 && (
             <div className="lobby-controls mt-4 flex flex-wrap items-center gap-2.5">
               <div className="min-w-[12rem] grow">
                 <QuickSearch value={query} onChange={setQuery} label="노래책, 방송인, 곡 제목, 가수 검색" />
               </div>
-              <SortSelect value={sortBy} onChange={(value) => { setSortBy(value); setOpenFirst(true); }} options={BOOK_SORT_OPTIONS} ariaLabel="노래책 정렬 기준" />
+              <SortSelect value={sortBy} onChange={value => setDirectory(current => ({ sortBy: value, books: acceptingFirst(sortBooks(current.books, value)) }))} options={BOOK_SORT_OPTIONS} ariaLabel="노래책 정렬 기준" />
             </div>
           )}
 
@@ -297,7 +305,7 @@ export function SongbookSelectPage() {
           )}
 
           {/* 노래책 카드 그리드 */}
-          {!loading && !error && visibleBooks.length > 0 && (
+          {!error && visibleBooks.length > 0 && (
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
               {visibleBooks.map(({ book, match }) => (
                 <article key={book.profile.id} className="lobby-room flex min-w-0 flex-col"
@@ -333,6 +341,7 @@ export function SongbookSelectPage() {
               ))}
             </div>
           )}
+          {loading && books.length > 0 && <p role="status" className="mt-4 text-sm text-[#6e5468]">다른 노래책을 확인하고 있어요…</p>}
         </section>
         <footer className="mt-8 text-[#513d4d]"><InfoLinks/></footer>
       </div>

@@ -15,7 +15,7 @@ import { isMrEmpty, type MrSetResult } from "../utils/mrBatch";
 export interface SongRepository {
   getByOwner(ownerId: string): Promise<Song[]>;
   /** 첫 화면 목록용. 가사처럼 큰 값은 받지 않는다. */
-  getSummaries(ownerId: string): Promise<SongSummary[]>;
+  getSummaries(ownerId: string, signal?: AbortSignal): Promise<SongSummary[]>;
   add(input: SongFormInput, ownerId: string): Promise<Song>;
   /** 여러 곡을 한 번에 저장한다. 전부 저장되거나 전부 저장되지 않는다. 첫 곡이 "최근 등록순"의 맨 위에 온다. */
   addMany(inputs: SongFormInput[], ownerId: string): Promise<void>;
@@ -282,26 +282,28 @@ export class SupabaseSongRepository implements SongRepository {
     return supabase;
   }
 
-  async getByOwner(ownerId: string): Promise<Song[]> {
-    const { data, error } = await this.client()
+  async getByOwner(ownerId: string, signal?: AbortSignal): Promise<Song[]> {
+    const query = this.client()
       .from("songs")
       .select("*")
       .eq("owner_id", ownerId)
       .order("created_at", { ascending: false });
+    const { data, error } = await (signal ? query.abortSignal(signal) : query);
 
     if (error) throw error;
     return (data as SongRow[]).map(rowToSong);
   }
 
-  async getSummaries(ownerId: string): Promise<SongSummary[]> {
-    const { data, error } = await this.client()
+  async getSummaries(ownerId: string, signal?: AbortSignal): Promise<SongSummary[]> {
+    const query = this.client()
       .from("songs")
       .select(SUMMARY_COLUMNS)
       .eq("owner_id", ownerId)
       .order("created_at", { ascending: false });
+    const { data, error } = await (signal ? query.abortSignal(signal) : query);
 
     // 별칭 열이 없는 이전 DB에서는 원래 방식으로 받는다.
-    if (error?.code === "42703") return this.getByOwner(ownerId);
+    if (error?.code === "42703") return this.getByOwner(ownerId, signal);
     if (error) throw error;
     return (data as SummaryRow[]).map((row) => ({
       id: row.id,
