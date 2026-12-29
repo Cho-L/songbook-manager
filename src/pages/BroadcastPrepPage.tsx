@@ -1,3 +1,4 @@
+import { BroadcastChapters } from "../components/BroadcastChapters";
 import { HistoryPicks } from "../components/HistoryPicks";
 import { SetlistBuilder } from "../components/SetlistBuilder";
 import { useAuth } from "../hooks/useAuth";
@@ -183,11 +184,13 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
   const needsReview = checks.filter((entry) => entry.issues.length > 0);
   const previewSong = selectedSongs[0];
   const canRehearse = !loading && !error && Boolean(previewSong);
-  const rehearsalPath = canRehearse && previewSong
-    ? mode === "playlist" && currentPlaylistId
-      ? `${book}/playlists/${encodeURIComponent(currentPlaylistId)}/concert?rehearsal=1&${new URLSearchParams({ start: previewSong.id })}`
-      : `${book}/songs/${encodeURIComponent(previewSong.id)}/sing?rehearsal=1`
-    : null;
+  const stageBase = mode === "playlist" && currentPlaylistId
+    ? `${book}/playlists/${encodeURIComponent(currentPlaylistId)}/concert`
+    : `${book}/songs/${encodeURIComponent(previewSong?.id ?? "")}/sing`;
+  const start = mode === "playlist" && currentPlaylistId && previewSong
+    ? new URLSearchParams({ start: previewSong.id }).toString() : "";
+  const rehearsalPath = canRehearse ? stageBase + "?rehearsal=1" + (start ? "&" + start : "") : null;
+  const stagePath = canRehearse ? stageBase + (start ? "?" + start : "") : null;
   const matches = useMemo(() => searchSongs(bookSongs, query), [bookSongs, query]);
   const results = matches.slice(0, resultLimit);
   const previewConfig = activePreset?.config ?? (overlay && overlay !== "error" ? overlay : defaultStudioConfig("lyrics"));
@@ -413,6 +416,9 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
               리허설 시작 <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
           )}
+          {ownsBook && stagePath && previewSong && <div className="mt-3">
+            <BroadcastChapters key={ownerId} book={ownerId} songs={bookSongs} stage={{ path: stagePath, title: previewSong.title }}/>
+          </div>}
           {!!recentChoices.length && (
             <div className="mt-4 border-t border-white/10 pt-3">
               <h3 className="text-xs font-medium text-[#c5b7d6]">최근 사용</h3>

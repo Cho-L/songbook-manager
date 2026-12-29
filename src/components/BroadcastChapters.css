@@ -65,3 +65,5 @@ dialog.chapter-window[data-report=true] { width:min(56rem,94vw); }
 .next-show input { flex:none; width:1.15rem; height:1.15rem; accent-color:#ceabff; }
 .next-show button { margin-top:.45rem; min-height:2.8rem; }
 .next-show a { color:#c6ffe3; text-decoration:underline; }
+.chapter-option { display:flex; align-items:center; gap:.6rem; margin:1rem 0; cursor:pointer; }
+.chapter-option input { width:1.1rem; height:1.1rem; flex:none; accent-color:#bb98ff; }

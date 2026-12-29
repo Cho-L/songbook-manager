@@ -603,7 +603,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
         </div>
         <div className="stage-main">
           <AutoLyricsBar auto={auto} currentTime={currentTime} mrDuration={duration} />
-          {timer.available && <ExternalLyrics timer={timer}/>}
+          {timer.available && <ExternalLyrics timer={timer} onStart={chapterBook && song ? () => markTrack(chapterBook, song, Date.now(), "external") : undefined}/>}
           <StageLyrics key={playerContainerId} lines={previewLines} index={currentLineIndex} synced={isSynced} translation={translation}
             font={`${CONCERT_LYRICS_SCALE[focusLyrics ? focusIndex : lyricsIndex]} ${LYRICS_FONT_FAMILY_CLASS[preferences.fontFamily] ?? ""}`}
             color={hasLowTextContrast(design.textColor, design.backgroundColor) ? CHROME_TEXT : design.textColor} />

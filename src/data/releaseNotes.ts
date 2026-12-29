@@ -8,6 +8,16 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 46,
+    date: "2026-12-29",
+    title: "첫 곡부터 방송 마무리까지 더 간편해졌어요",
+    changes: [
+      { title: "본방 준비", description: "방송 준비에서 곡이나 플레이리스트를 선택하고 챕터 기록과 곡 열기를 한 번에 진행하세요. 실제 방송 송출은 OBS에서 시작해 주세요." },
+      { title: "외부 반주", description: "방송 챕터에서 자동 기록을 켜면 가사 시작을 누를 때 선곡이 기록돼요." },
+      { title: "방송 마무리", description: "‘종료하고 선곡 보관’을 누르면 이 브라우저에 선곡을 보관하고 리포트를 열어요. 편집한 챕터는 따로 복사해 주세요." },
+    ],
+  },
+  {
     version: 45,
     date: "2026-12-29",
     title: "준비된 노래책부터 바로 찾아보세요",

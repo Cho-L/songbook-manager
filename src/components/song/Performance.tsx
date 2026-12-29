@@ -127,7 +127,7 @@ export function StageLyrics({ lines, index, synced, font, color, anchor, transla
   );
 }
 
-export function ExternalLyrics({ timer }: { timer: ReturnType<typeof useExternalClock> }) {
+export function ExternalLyrics({ timer, onStart }: { timer: ReturnType<typeof useExternalClock>; onStart?: () => void }) {
   return <section className="external-lyrics" aria-label="외부 반주 가사 타이머">
     <div>
       <strong>외부 반주</strong>
@@ -136,7 +136,7 @@ export function ExternalLyrics({ timer }: { timer: ReturnType<typeof useExternal
         : <span>다른 앱에서 반주를 틀 때 함께 눌러 주세요.</span>}
     </div>
     <div>
-      <button type="button" onClick={() => timer.change("toggle")}>
+      <button type="button" onClick={() => { if (!timer.active) onStart?.(); timer.change("toggle"); }}>
         {timer.running ? <Pause size={15}/> : <Play size={15}/>}
         {!timer.active ? "가사 시작" : timer.running ? "가사 일시정지" : "가사 계속"}
       </button>

@@ -700,7 +700,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
           <AutoLyricsBar auto={auto} currentTime={currentTime} mrDuration={duration} />
         </div>
 
-          {timer.available && <ExternalLyrics timer={timer}/>}
+          {timer.available && <ExternalLyrics timer={timer} onStart={chapterBook && song ? () => markTrack(chapterBook, song, Date.now(), "external") : undefined}/>}
           <StageLyrics key={song.id} lines={previewLines} index={currentLineIndex} synced={isSynced} translation={translation}
             font={`${LYRICS_SCALE_CLASS[lyricsIndex]} ${LYRICS_FONT_FAMILY_CLASS[preferences.fontFamily] ?? ""}`}
             color={hasLowTextContrast(preferences.lyricsColor, preferences.backgroundColor) ? "var(--book-chrome-text)" : preferences.lyricsColor}
