@@ -273,3 +273,21 @@
   .book-tools .book-filters > .book-add:last-child:nth-child(odd) { grid-column:1/-1; }
   .book-file-tools .book-paste { width:100%; }
 }
+
+/* Keep the owner's first action visible above file management. */
+.personal-book .book-welcome {
+  margin:1rem clamp(.8rem,3vw,2rem); padding:clamp(1.6rem,5vw,3.2rem) 1rem;
+  background:radial-gradient(ellipse at top,color-mix(in srgb,var(--book-accent) 12%,transparent),transparent 75%),var(--book-chrome-surface);
+  border:1px solid var(--book-chrome-border); border-radius:1.3rem; backdrop-filter:blur(16px);
+  word-break:keep-all;
+}
+.book-welcome > p:first-of-type { font-weight:750; font-size:clamp(1.25rem,2vw,1.55rem); letter-spacing:-.035em; }
+.book-welcome > p + p { font-size:.92rem; max-width:19rem; text-wrap:balance; }
+.book-welcome button,.personal-book .book-file-tools button,.personal-book .book-add {
+  min-height:2.75rem; border-radius:.85rem; font-weight:650; padding-inline:1rem;
+}
+@media(max-width:450px) {
+  .book-welcome > div { width:100%; }
+  .book-welcome button { width:100%; justify-content:center; }
+}
+.personal-book:has(.first-show) #book-tools .restore-helper { display:none; }

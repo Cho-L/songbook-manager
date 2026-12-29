@@ -12,7 +12,6 @@ type Props = {
   book: string;
   songs: Song[];
   accepting?: boolean;
-  onPaste: () => void;
   onPrepare: () => void;
   preparing: boolean;
 };
@@ -24,12 +23,12 @@ function save(key: string, value: string) {
   try { localStorage.setItem(key, value); } catch { /* 이 탭에서는 계속 사용할 수 있다. */ }
 }
 
-export function FirstBroadcast({ref, book, songs, accepting, onPaste, onPrepare, preparing}: Props) {
+export function FirstBroadcast({ref, book, songs, accepting, onPrepare, preparing}: Props) {
   const key = "songbook:first-broadcast:" + book;
   const path = "/books/" + encodeURIComponent(book);
   const [view, setView] = useState<View>(() => {
     const value = read(key);
-    return value === "open" || value === "hidden" || value === "closed" ? value : songs.length ? "closed" : "open";
+    return value === "open" || value === "hidden" || value === "closed" ? value : "closed";
   });
   const [obs, setObs] = useState(() => read(key + ":obs") === "yes");
   const toggle = useRef<HTMLButtonElement>(null);
@@ -49,8 +48,7 @@ export function FirstBroadcast({ref, book, songs, accepting, onPaste, onPrepare,
   const target = setup?.target;
   const steps = [
     { name:"노래책 만들기", done:true, note:"방송인 전용 도우미예요." },
-    { name:"곡 등록", done:songs.length > 0, note:songs.length ? songs.length + "곡 등록됨" : "제목과 가수 목록을 붙여넣어도 돼요.",
-      action:<><Link to={path + "/songs/new"}>한 곡 추가</Link><button onClick={onPaste}>목록 붙여넣기</button></> },
+    { name:"곡 등록", done:songs.length > 0, note:songs.length ? songs.length + "곡 등록됨" : "아래에서 곡 목록을 붙여넣거나 한 곡씩 추가하세요." },
     { name:"MR과 가사 준비", done:!!setup?.ready,
       note:!target ? "곡을 등록하면 점검할 수 있어요." : setup?.ready ? target.title + " · MR 주소와 전체 싱크 있음" : "한 곡에 MR과 전체 싱크 가사를 준비하세요.",
       action:target && <>
@@ -67,9 +65,9 @@ export function FirstBroadcast({ref, book, songs, accepting, onPaste, onPrepare,
     { name:"신청곡 접수", done:accepting === true, note:accepting ? "현재 접수 중이에요." : accepting === false ? "현재 접수가 꺼져 있어요." : "접수 설정에서 상태를 확인하세요.",
       action:<Link to={path + "/requests?panel=settings"}>접수 설정</Link> },
   ];
-  return <section className="first-show" aria-label="첫 방송 준비 도우미">
+  return <section className="first-show" aria-label="처음 설정하기 도우미">
     <button className="first-toggle" ref={toggle} aria-expanded={view === "open"} onClick={() => change(view === "open" ? "closed" : "open")}>
-      <Mic2 size={18} aria-hidden/>첫 방송 준비
+      <Mic2 size={18} aria-hidden/>처음 설정하기
       {setup && <span>{count}/5 완료</span>}
       <ChevronDown size={17} aria-hidden/>
     </button>

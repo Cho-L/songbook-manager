@@ -1,4 +1,5 @@
 import { FONT_SIZE_ORDER, CHORDS_SCALE_CLASS, LYRICS_SCALE_CLASS, LYRICS_FONT_FAMILY_CLASS } from "../utils/readingStyle";
+import { ObsMenu } from "../components/ObsMenu";
 import { useNavigate } from "react-router-dom";
 import { ChevronLeft } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
@@ -193,7 +194,7 @@ export function SettingsPage() {
         <p>노래책 꾸미기는 방문자에게도 보여요. 곡별 가사와 MR은 곡 상세에서 수정하세요.</p>
         <div className="mt-3 flex flex-wrap gap-3">
           <button onClick={() => navigate(`/books/${currentUser.id}/design`)}>노래책 꾸미기</button>
-          <button onClick={() => navigate(`/books/${currentUser.id}/overlay-settings`)}>방송 오버레이</button>
+          <ObsMenu book={currentUser.id}/>
         </div>
       </section>
     </div>

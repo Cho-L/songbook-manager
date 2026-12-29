@@ -85,12 +85,12 @@ export function EmptyState({ query, onAddClick, onPasteClick, onClearFilters }: 
   }
   return (
     <EmptyNotice
-      className="py-20"
+      className={onAddClick ? "book-welcome" : "py-20"}
       icon={<Music2 className="h-5 w-5" strokeWidth={1.5} />}
-      title="아직 등록된 노래가 없어요"
+      title={onAddClick ? "첫 곡을 등록해 보세요" : "아직 등록된 노래가 없어요"}
       description={
         onAddClick
-          ? "부를 수 있는 곡 목록이 있다면 붙여넣어 한 번에 등록하세요. 가사와 MR은 나중에 채워도 돼요."
+          ? "제목과 가수만 있으면 시작할 수 있어요. 가사와 MR은 나중에 채워도 돼요."
           : "노래책 주인이 노래를 추가하면 이곳에 보여요."
       }
       action={
@@ -112,7 +112,7 @@ export function EmptyState({ query, onAddClick, onPasteClick, onClearFilters }: 
               className="flex min-h-11 items-center gap-1.5 rounded-full border text-[14px] font-medium px-4 transition-[filter] duration-150 hover:brightness-125 active:brightness-95"
               style={{ backgroundColor: CHROME_SURFACE, borderColor: "var(--book-chrome-border, rgba(255,255,255,0.12))", color: CHROME_TEXT }}
             >
-              <Plus className="h-4 w-4" aria-hidden /> 한 곡씩 추가
+              <Plus className="h-4 w-4" aria-hidden /> 한 곡 추가
             </button>
           </div>
         )

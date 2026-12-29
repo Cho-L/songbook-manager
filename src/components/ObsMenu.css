@@ -1,0 +1,18 @@
+.obs-picker {
+  margin:auto; width:min(34rem, 94vw); max-height:90dvh; overflow:auto; overscroll-behavior:contain;
+  border-radius:1.4rem; border:1px solid #484957; padding:clamp(1rem,4vw,1.6rem);
+  color:#faf9fe; background:radial-gradient(ellipse at top left,#312e47,transparent 56%),#181924;
+  box-shadow:0 1.6rem 6rem #0006;
+}
+.obs-picker::backdrop { background:#080914b8; backdrop-filter:blur(5px); }
+.obs-picker header { display:flex; align-items:center; justify-content:space-between; }
+.obs-picker h2 { font-size:1.35rem; font-weight:750; }
+.obs-picker button { display:grid; place-items:center; width:2.75rem; height:2.75rem; border-radius:50%; }
+.obs-picker p,.obs-picker small { display:block; color:#c8c6d9; font-size:.875rem; font-weight:400; }
+.obs-picker > div { display:grid; gap:.55rem; margin-top:1.2rem; }
+.obs-picker a { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:.85rem; padding:.85rem 1rem; border-radius:.95rem; background:#ffffff08; border:1px solid #ffffff24; font-weight:650; word-break:keep-all; }
+.obs-picker a > svg:first-child { color:#ffcf72; }
+.obs-picker a > svg:last-child { color:#b7b5ce; }
+.obs-picker a:last-child { margin-top:.4rem; background:transparent; }
+.obs-picker :is(a,button):hover { background:#ffffff14; }
+.obs-picker :is(a,button):focus-visible { outline:2px solid #ffcf72; outline-offset:2px; }

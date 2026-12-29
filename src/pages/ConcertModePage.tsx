@@ -470,9 +470,9 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
           <p className="text-sm mt-0.5 mb-1 break-words" style={{ color: CHROME_MUTED }}>
             {song.artist}
           </p>
-        {(chapterBook || directBook) && <div className="stage-recording">
-        {chapterBook && <BroadcastChapters key={chapterBook} book={chapterBook} track={song} />}
-        {directBook && <RecordPerformance key={playerContainerId} bookId={directBook} onComplete={recorder.mark} />}
+        {(chapterBook || directBook) && <div className="stage-recording" role="group" aria-label="방송 및 공연 기록">
+          {chapterBook && <BroadcastChapters key={chapterBook} book={chapterBook} track={song} />}
+          {directBook && <RecordPerformance key={playerContainerId} bookId={directBook} onComplete={recorder.mark} />}
         </div>}
           {rehearsal && ownerId && song.ownerId === ownerId && canManageBook(currentUser, ownerId) && (
             <div className="mt-3">

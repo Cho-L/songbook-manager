@@ -117,7 +117,11 @@ export function OverlayStudioPage() {
   });
   const pendingPreset = useRef(initialPreset);
   const [draftPresetName, setDraftPresetName] = useState<string | null>(null);
-  const [kind, setKind] = useState<OverlayKind>(() => initialPreset || new URLSearchParams(search).get("kind") === "lyrics" ? "lyrics" : "queue");
+  const [kind, setKind] = useState<OverlayKind>(() => {
+    const requested = new URLSearchParams(search).get("kind");
+    if (initialPreset || requested === "lyrics") return "lyrics";
+    return requested === "song" ? "song" : "queue";
+  });
   const [draft, setDraft] = useState<StudioConfig>(() => initialPreset?.config ?? defaultStudioConfig(kind));
   const [savedJson, setSavedJson] = useState<string>("");
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
