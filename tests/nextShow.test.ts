@@ -35,3 +35,28 @@ test("without an archive match only known artists from this show", () => {
 test("empty shows do not suggest tracks from history", () => {
   assert.deepEqual(nextShow("book", show(100), [show(20,song("a"))], [song("a")]).picks, []);
 });
+
+test("compare distinct title and artist pairs against the last completed archive only", () => {
+  const a = song("a"), b = song("b");
+  const result = nextShow("book", show(100,a,a,b), [
+    show(10,b), show(90,song("alias","Ａ","BAND"),a,song("c","b","Other")), show(95,b), show(100,a,b)
+  ], []);
+  assert.deepEqual([result.unique,result.previous,result.repeated], [2,2,1]);
+  assert.equal(nextShow("book",current,[],[]).repeated,null);
+});
+
+test("count appearances once per recording and break frequency ties by longest absence", () => {
+  const a = song("a"), b = song("b"), c = song("c"), d = song("d");
+  const result = nextShow("book", current, [
+    show(10,a,b,c,d), show(30,b,c,d), show(50,a,d), show(80,c,c,song("x"),song("x"))
+  ], [a,b,c,d,song("x")]);
+  assert.deepEqual(result.frequent.map(p=>[p.song.id,p.count]), [["d",3],["c",3],["b",2]]);
+});
+
+test("recommend unrecorded songs by this artist first without suggesting ambiguous songs", () => {
+  const a = song("a"), b = song("b"), c = song("c","c","Other");
+  const result = nextShow("book",current,[show(10,a,c)], [a,b,c,song("ab"),song("d"),song("e","D")]);
+  assert.deepEqual(result.artist.map(p=>p.song.id),["b","a"]);
+  assert.deepEqual(result.frequent,[]);
+  assert.deepEqual(nextShow("book",show(100),[show(10,a),show(30,a)],[a]).frequent,[]);
+});
