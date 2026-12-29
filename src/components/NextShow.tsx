@@ -36,7 +36,7 @@ export function NextShow({book, sheet, songs}: {book: string; sheet: Sheet; song
     {saved ? <div role="status">플레이리스트로 저장했어요. <Link to={`/books/${book}/playlists/${saved.id}`}>다음 방송 후보 열기 ↗</Link></div>
       : picks.length ? <>
         <h3>다음 방송에 어때요?</h3>
-        <p>이번에 빠진 곡 중 보관 기록에서 오래 쉰 곡부터 골랐어요. 원하는 곡만 선택하세요.</p>
+        <p>{previous !== null && "보관 기록에서 오래 쉬었던 곡을 먼저 보여드려요. "}다음에 부를 곡만 선택하세요.</p>
         {picks.map(({song,reason}) => <label key={song.id}>
           <input type="checkbox" disabled={busy} checked={selected.includes(song.id)}
             onChange={e => setSelected(e.target.checked ? [...selected, song.id] : selected.filter(id => id !== song.id))}/>

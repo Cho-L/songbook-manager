@@ -27,7 +27,7 @@ export function nextShow(book: string, current: Recording, archive: Recording[],
   const picks = [...catalog].flatMap(([id, song]) => {
     if (!song || played.has(id)) return [];
     const gap = last.get(id);
-    if (gap) return [{song, rank: gap, reason: gap === 1 ? "지난 보관 방송에서 선곡" : `최근 방송 ${gap}편에서 쉬었어요`}];
+    if (gap) return [{song, rank: gap, reason: gap === 1 ? "지난 보관 방송에서 선곡" : `이번 방송 포함 최근 기록 ${gap}편에 없어요`}];
     if (artists.has(normalize(song.artist))) return [{song, rank: 0, reason: "이번 방송 가수의 다른 곡"}];
     return [];
   }).sort((a,b) => b.rank - a.rank || a.song.title.localeCompare(b.song.title, "ko"));
@@ -35,6 +35,6 @@ export function nextShow(book: string, current: Recording, archive: Recording[],
   return {
     unique: played.size,
     previous: previous ? new Set(previous.tracks.map(key)).size : null,
-    picks: picks.slice(0, 3),
+    picks: played.size ? picks.slice(0, 3) : [],
   };
 }

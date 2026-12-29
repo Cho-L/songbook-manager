@@ -29,11 +29,13 @@ export function BroadcastReport({book,sheet,songs}:{book:string;sheet:Sheet;song
   const card = useMemo(()=>rows===undefined ? null : broadcastReport(sheet,rows),[sheet,rows]);
 
   return <section className="broadcast-report">
-    {songs && <NextShow book={book} sheet={sheet} songs={songs}/>}
     {!card ? <p role="status">이번 방송의 신청곡을 확인하고 있어요…</p> : <>
     <p>{card.period} · {card.scope}</p>
     <dl>{card.metrics?.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
     {rows===null && <button type="button" onClick={()=>{setRows(undefined);retry(n=>n+1);}}>신청 기록 다시 확인</button>}
+    </>}
+    {songs && <NextShow book={book} sheet={sheet} songs={songs}/>}
+    {card && <>
     {card.total>0 && <>
       <h3>많이 신청한 곡</h3>
       <ol>{card.top.map((song,i)=><li key={i}><span>{song.title} · {song.artist}</span><b>{song.count}건</b></li>)}</ol>
