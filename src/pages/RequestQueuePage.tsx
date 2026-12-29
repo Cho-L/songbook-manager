@@ -120,6 +120,7 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
   const draft = edit?.value ?? settings;
   const conflict = !!(settings && edit && !sameSettings(settings,edit.base));
   const dirty = !!edit;
+  const busyRef = useRef(false);
   function changeSettings(changes:Partial<RequestSettings>) {
     if (settings && !busyRef.current) setEdit(prev=>editSettings(settings,prev,changes));
   }
@@ -131,7 +132,6 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
   },[dirty]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const busyRef = useRef(false);
   const [copied, setCopied] = useState(false);
   const [qo, setQo] = useState<QueueOverlaySettings>(DEFAULT_QUEUE_OVERLAY);
   const [qoCopied, setQoCopied] = useState(false);
