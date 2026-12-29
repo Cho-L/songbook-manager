@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { channelUrl, cleanBrand, featuredSongs } from "../src/utils/bookBrand.ts";
+import { channelUrl, cleanBrand, movePick, featuredSongs } from "../src/utils/bookBrand.ts";
 import type { Song } from "../src/types/song.ts";
 
 test("채널 주소만 허용하고 공유 매개변수와 해시를 제거한다", () => {
@@ -24,4 +24,13 @@ test("기본값, 외부 이미지 및 비공개 필드 제거, 대표곡 중복�
   assert.deepEqual(brand, { links: {}, picks: ["b", "missing", "a"] });
   const songs = [{id:"a"}, {id:"b"}] as Song[];
   assert.deepEqual(featuredSongs(songs, brand.picks), [songs[1], songs[0]]);
+});
+
+test("reorder featured songs without mutating the saved order or wrapping around", () => {
+  const picks = ["a","b","c"];
+  assert.deepEqual(movePick(picks,1,-1),["b","a","c"]);
+  assert.deepEqual(movePick(picks,1,1),["a","c","b"]);
+  assert.equal(movePick(picks,0,-1),picks);
+  assert.equal(movePick(picks,2,1),picks);
+  assert.deepEqual(picks,["a","b","c"]);
 });

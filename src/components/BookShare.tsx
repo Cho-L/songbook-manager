@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Copy, Download, Share2, X } from "lucide-react";
 import { isStageBackdrop, STAGE_THEMES, type BookDesign, type StageBackdrop } from "../types/bookDesign";
 import type { Song } from "../types/song";
-import { publicBookUrl, publicCard, type PublicCard } from "../utils/bookShare";
+import { cardStyle, publicBookUrl, publicCard, type CardStyle, type PublicCard } from "../utils/bookShare";
 import "./BookShare.css";
 
 type Format = "square" | "portrait" | "qr";
@@ -16,8 +16,8 @@ function supportsFile(file: File) {
   }
 }
 
-function Artwork({ data, url, request, theme, format }: {
-  data: PublicCard; url: string; request: boolean; theme: Theme; format: Format;
+function Artwork({ data, url, request, theme, format, style }: {
+  data: PublicCard; url: string; request: boolean; theme: Theme; format: Format; style?: CardStyle;
 }) {
   const [result, setResult] = useState<{ src: string; file: File } | null>();
   const [message, setMessage] = useState("");
@@ -27,7 +27,7 @@ function Artwork({ data, url, request, theme, format }: {
     let src: string | undefined;
     void import("../utils/shareArtwork").then(async ({ makeCard, makeQr }) => {
       if (!active) return;
-      const blob = await (qr ? makeQr(url) : makeCard(data, url, request, format === "portrait", theme));
+      const blob = await (qr ? makeQr(url) : makeCard(data, url, request, format === "portrait", theme, style));
       if (!active) return;
       const file = new File([blob], "songbook-" + (request ? "request-" : "") + format + ".png", { type: "image/png" });
       src = URL.createObjectURL(file);
@@ -37,7 +37,7 @@ function Artwork({ data, url, request, theme, format }: {
       active = false;
       if (src) URL.revokeObjectURL(src);
     };
-  }, [data, url, request, theme, format, qr]);
+  }, [data, url, request, theme, format, qr, style]);
 
   if (!result) return <p role="status">{result === null ? "이미지를 만들지 못했어요. 링크를 복사하거나 다른 형식을 골라 주세요." : "이미지 준비 중…"}</p>;
   const { src, file } = result;
@@ -57,11 +57,12 @@ function Artwork({ data, url, request, theme, format }: {
   </>;
 }
 
-function ShareDialog({ id, data, backdrop, close }: {
-  id: string; data: PublicCard; backdrop: BookDesign["backdrop"]; close: () => void;
+function ShareDialog({ id, data, backdrop, style, close }: {
+  id: string; data: PublicCard; style: CardStyle; backdrop: BookDesign["backdrop"]; close: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const address = useRef<HTMLTextAreaElement>(null);
+  const [personal, setPersonal] = useState(true);
   const [caption, setCaption] = useState(false);
   const [request, setRequest] = useState(false);
   const [format, setFormat] = useState<Format>("portrait");
@@ -115,6 +116,13 @@ function ShareDialog({ id, data, backdrop, close }: {
             onClick={() => setFormat(value)}>{["세로 4:5","정사각 1:1","QR만"][i]}</button>)}
         </div>
         {format !== "qr" && <>
+          <h3>카드 스타일</h3>
+          <div className="share-buttons">
+            <button aria-pressed={personal} onClick={() => setPersonal(true)}>
+              <span aria-hidden className="share-swatch" style={{background:style.bg, color:style.accent}}/>노래책 색상·글꼴
+            </button>
+            <button aria-pressed={!personal} onClick={() => setPersonal(false)}>기본 스타일</button>
+          </div>
           <h3>카드 배경</h3>
           <div className="share-themes">
             {data.banner && <button aria-label="내 배너" aria-pressed={theme === "banner"} onClick={() => setTheme("banner")}><img src={data.banner} alt=""/></button>}
@@ -127,7 +135,7 @@ function ShareDialog({ id, data, backdrop, close }: {
         </>}
       </div>
       <div className="share-art">
-        <Artwork key={[url,theme,format].join("|")} data={data} url={url} request={request} theme={theme} format={format}/>
+        <Artwork key={[url,theme,format,personal].join("|")} style={personal ? style : undefined} data={data} url={url} request={request} theme={theme} format={format}/>
       </div>
     </div>
   </dialog>;
@@ -136,12 +144,15 @@ function ShareDialog({ id, data, backdrop, close }: {
 export function BookShare({ id, title, design, songs }: {
   id: string; title: string; design: BookDesign; songs: Song[];
 }) {
-  const [data, setData] = useState<PublicCard>();
+  const [snapshot, setSnapshot] = useState<{data: PublicCard; style: CardStyle}>();
+  function open() {
+    setSnapshot({ data: publicCard(title, design, songs), style: cardStyle(design) });
+  }
   if (!publicBookUrl(window.location.origin, id, false)) return null;
   return <>
-    <button className="share-open" onClick={() => setData(publicCard(title, design, songs))} aria-haspopup="dialog">
+    <button className="share-open" onClick={open} aria-haspopup="dialog">
       <Share2 size={16} aria-hidden/>공유
     </button>
-    {data && <ShareDialog id={id} backdrop={design.backdrop} data={data} close={() => setData(undefined)}/>}
+    {snapshot && <ShareDialog id={id} backdrop={design.backdrop} {...snapshot} close={() => setSnapshot(undefined)}/>}
   </>;
 }

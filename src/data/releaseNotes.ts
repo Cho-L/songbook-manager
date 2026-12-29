@@ -8,6 +8,15 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 48,
+    date: "2026-12-29",
+    title: "노래책과 홍보 카드에 내 스타일을 담아 보세요",
+    changes: [
+      { title: "대표곡 순서", description: "노래책 꾸미기에서 화살표로 대표곡 순서를 바꿔 보세요. 저장하면 노래책과 홍보 카드에 같은 순서로 보여요." },
+      { title: "홍보 카드", description: "공유를 누르면 노래책의 색상과 글꼴을 적용해요. 글자가 묻히면 색상을 자동으로 조절해요. 기존 카드도 기본 스타일에서 선택할 수 있어요." },
+    ],
+  },
+  {
     version: 47,
     date: "2026-12-29",
     title: "지난 방송과 선곡을 비교하고 다음 곡을 골라 보세요",

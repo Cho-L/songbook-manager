@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, ImagePlus, X } from "lucide-react";
+import { ArrowUpRight, ChevronUp, ChevronDown, ImagePlus, X } from "lucide-react";
 import type { Song } from "../types/song";
-import { channels, channelUrl, featuredSongs, preparePhoto, type BookBrand, type Photo } from "../utils/bookBrand";
+import { channels, channelUrl, featuredSongs, movePick, preparePhoto, type BookBrand, type Photo } from "../utils/bookBrand";
 import "./BookBrand.css";
 
 export function ChannelLinks({ brand }: { brand: BookBrand }) {
@@ -97,10 +97,22 @@ export function BrandEditor({ brand, songs, change, busy, onBusy }: {
     </details>
     <details>
       <summary>대표곡 선택 · {selected.length}/3</summary>
-      <p className="studio-note">고른 순서대로 노래책에 표시해요. 다시 추가하면 맨 뒤로 이동해요.</p>
-      {selected.map((s,i) => <button className="brand-choice" key={s.id} onClick={() => change({ ...brand, picks: brand.picks.filter(id => id !== s.id) })}>
-        <span>{i+1}. {s.title} · {s.artist}</span><X size={16}/><span className="sr-only">제거</span>
-      </button>)}
+      <p className="studio-note">위아래 화살표로 노래책과 홍보 카드에 표시할 순서를 정하세요.</p>
+      {selected.map((s,i) => <div className="brand-order" key={s.id}>
+        <span className="brand-record" aria-hidden>0{i+1}</span>
+        <span><strong>{s.title}</strong><small>{s.artist}</small></span>
+        {([-1,1] as const).map(offset => {
+          const Icon = offset === -1 ? ChevronUp : ChevronDown;
+          return <button type="button" key={offset} disabled={!selected[i + offset]}
+            aria-label={`${s.title} ${offset === -1 ? "위로" : "아래로"}`}
+            onClick={() => change({ ...brand, picks: movePick(selected.map(item => item.id), i, offset) })}>
+            <Icon size={18} aria-hidden/>
+          </button>;
+        })}
+        <button type="button" aria-label={s.title + " 대표곡에서 제거"} onClick={() => change({ ...brand, picks: selected.filter(item => item.id !== s.id).map(item => item.id) })}>
+          <X size={16} aria-hidden/>
+        </button>
+      </div>)}
       {!songs.length ? <p className="studio-note">곡을 등록하면 대표곡을 고를 수 있어요.</p> : selected.length < 3 && <>
         <input type="text" aria-label="대표곡 검색" placeholder="곡 제목이나 가수 검색" value={query} onChange={e => setQuery(e.target.value)}/>
         {matching.map(s => <button className="brand-choice" key={s.id} onClick={() => {

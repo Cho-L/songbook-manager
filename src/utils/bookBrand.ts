@@ -98,3 +98,11 @@ export async function preparePhoto(file: File, key: Photo) {
     source.close();
   }
 }
+
+export function movePick(ids: string[], index: number, offset: -1 | 1) {
+  const target = index + offset;
+  if (!ids[index] || !ids[target]) return ids;
+  const next = [...ids];
+  [next[index], next[target]] = [next[target], next[index]];
+  return next;
+}

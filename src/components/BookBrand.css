@@ -39,3 +39,13 @@
   .brand-identity .book-state { white-space:normal; padding-inline:.6rem; }
   .brand-identity .book-stats { font-size:.72rem; gap:.3rem; }
 }
+.brand-order { display:flex; align-items:center; gap:.3rem; margin:.55rem 0; padding:.5rem; border:1px solid #ffffff24; background:#ffffff08; border-radius:.9rem; }
+.brand-order .brand-record { --book-accent:#f6cc8b; --book-accent-foreground:#25182b; width:2.4rem; height:2.4rem; }
+.brand-order span:nth-child(2) { flex:1; min-width:0; overflow-wrap:anywhere; }
+.brand-order small { display:block; color:#c6bed7; }
+.design-studio .brand-order button { min-width:2.35rem; background:#ffffff0d; }
+.design-studio .brand-order button:enabled:hover { background:#ffffff25; }
+.brand-tracks > * { background:linear-gradient(105deg,color-mix(in srgb,var(--book-accent) 12%,var(--book-background)),var(--book-background)); }
+.brand-tracks .brand-record { box-shadow:0 0 0 3px color-mix(in srgb,var(--book-accent) 24%,transparent),0 4px 9px #0003; }
+.brand-tracks a:is(:focus-visible,:hover) .brand-record { outline:2px solid currentColor; outline-offset:3px; }
+@media (max-width:420px) { .brand-order .brand-record { display:none; } }
