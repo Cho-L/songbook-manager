@@ -22,7 +22,7 @@ export function ViewerQueue({ design, queue, error, refresh }: {
     <div className="qb-now" style={{backgroundImage:art}}>
       <div className="qb-head">
         <h2><AudioLines size={17}/>현재 곡</h2>
-        {refresh && <button type="button" aria-label="대기열 새로고침" onClick={refresh}><RefreshCw size={16}/></button>}
+        {refresh && !error && <button type="button" aria-label="대기열 새로고침" onClick={refresh}><RefreshCw size={16}/></button>}
       </div>
       <div className="qb-track">
         {avatar ? <img src={avatar} alt=""/> : <div aria-hidden className={`viewer-record ${current && q.motion ? "qb-spin" : ""}`}/>}
@@ -30,7 +30,7 @@ export function ViewerQueue({ design, queue, error, refresh }: {
           {current && q.artist && <small>{current.artist}</small>}</div>
       </div>
     </div>
-    {error && <p role="alert">대기열 갱신에 실패했어요. {queue && "마지막 목록을 표시합니다."} 새로고침해 주세요.</p>}
+    {error && <p role="alert">{queue ? "마지막으로 확인한 대기열이에요." : "대기열을 확인할 수 없어요."}</p>}
     <div className="qb-head qb-count">
       <h2><ListMusic size={17}/>재생 대기 {waiting.length}곡</h2>
       {queue && <small><Clock3 size={13}/>확인 대기 {queue.pendingCount}곡</small>}

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { chatIntake, type Intake } from "../utils/chatIntake";
 import { isSupabaseConfigured } from "../services/supabaseClient";
 import { soopConnection } from "../services/soopConnection";
 import { soopApi, type SoopState } from "../services/soopSession";
 
 const none: SoopState = {};
 
-export function SoopRequests({ onStatus, bookId, accepting, onQueued }: { onStatus: (label: string) => void; bookId: string; accepting: boolean; onQueued: () => void }) {
+export function SoopRequests({ onStatus, bookId, accepting, onQueued }: { onStatus: (label: string) => void; bookId: string; accepting: Intake; onQueued: () => void }) {
   const connection = useSyncExternalStore(soopConnection.subscribe, soopConnection.get);
   const mine = connection.book === bookId;
   const state = mine ? connection.state : none;
@@ -28,15 +29,15 @@ export function SoopRequests({ onStatus, bookId, accepting, onQueued }: { onStat
   }, [bookId,attempt]);
 
   const summary = !clientId ? (configError ? "확인 필요" : "") : state.checking ? "연결 확인 중" : state.busy ? "처리 중" : !state.channelId ?
-    (state.notice ? "재연결 필요" : "미연결") : accepting && state.enabled ? "접수 중" : "연결 · 꺼짐";
+    (state.notice ? "재연결 필요" : "미연결") : chatIntake(accepting, state.enabled);
   useEffect(() => { onStatus(summary); }, [onStatus, summary]);
   if (!clientId) return configError ? <p role="alert">SOOP 연결 설정을 확인하지 못했어요.{" "}
     <button className="underline" onClick={()=>{setConfigError(false);retry(n=>n+1);}}>다시 확인</button></p> : null;
   const button = "rounded-lg border border-current px-3 min-h-10 font-medium disabled:opacity-50";
-  const live = state.channelId && accepting && state.enabled;
+  const live = summary === "접수 중";
   const label = state.checking ? "연결 확인 중" : state.busy ? (state.channelId ? "처리 중" : "연결 중")
     : !state.channelId ? (state.notice ? "재연결 필요" : "미연결")
-    : !accepting ? "전체 접수 꺼짐" : live ? "채팅 접수 중" : "연결됨 · 접수 꺼짐";
+    : summary;
   return (
     <section aria-label="SOOP 채팅 신청" className="flex flex-col gap-2 rounded-xl border p-4 text-[13px] leading-relaxed"
       style={{ backgroundColor: "var(--book-chrome-surface)", borderColor: "var(--book-chrome-border)", color: "var(--book-chrome-text)" }}>
@@ -53,7 +54,7 @@ export function SoopRequests({ onStatus, bookId, accepting, onQueued }: { onStat
         <a className="underline" href="/privacy/soop" target="_blank" rel="noreferrer">SOOP 개인정보 처리 안내</a>
       </p>
       <div aria-live="polite" className="space-y-1 empty:hidden">
-        {state.channelId && !accepting && <p>접수 설정에서 ‘시청자 신청곡 받기’를 켜고 저장해 주세요.{state.enabled && " SOOP 접수도 다시 시작돼요."}</p>}
+        {state.channelId && accepting === false && <p>접수 설정에서 ‘시청자 신청곡 받기’를 켜고 저장해 주세요.{state.enabled && " SOOP 접수도 다시 시작돼요."}</p>}
         {state.notice && <p>{state.notice}</p>}
         {state.lastResult && <p>최근 처리 {state.lastAt && new Date(state.lastAt).toLocaleTimeString("ko-KR")} · {state.lastResult}</p>}
       </div>

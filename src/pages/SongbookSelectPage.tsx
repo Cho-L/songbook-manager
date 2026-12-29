@@ -1,5 +1,5 @@
 import { InfoLinks } from "./ServiceInfoPage";
-import { listedBook } from "../utils/lobbyVisibility";
+import { listedBook, loadListedCards, requestAction } from "../utils/lobbyVisibility";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { BookOpen, LogIn, LogOut, ShieldCheck, ChevronRight, Music2, Send, Play } from "lucide-react";
@@ -103,6 +103,8 @@ export function SongbookSelectPage() {
   const [books, setBooks] = useState<BookCardData[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [incomplete, setIncomplete] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState("");
   const [sortBy, setSortBy] = useState<BookSortOption>("recentUpdate");
   const [openFirst, setOpenFirst] = useState(true);
@@ -112,7 +114,7 @@ export function SongbookSelectPage() {
     Promise.all([profileRepository.listAdmins(), bookDesignRepository.lobbyLooks()])
       .then(async ([admins, looks]) => {
         const shown = admins.filter((profile) => looks.get(profile.id)?.isListed !== false);
-        const withDetails = await Promise.all(
+        const { cards, incomplete } = await loadListedCards(
           shown.map(async (profile) => {
             const design = looks.get(profile.id) ?? DEFAULT_BOOK_DESIGN;
             const songs = await songRepository.getSummaries(profile.id);
@@ -132,8 +134,9 @@ export function SongbookSelectPage() {
             };
           })
         );
-        const listed = withDetails.filter(book => listedBook(book.title || book.profile.name, book.songCount));
+        const listed = cards.filter(book => listedBook(book.title || book.profile.name, book.songCount));
         if (!active) return;
+        setIncomplete(incomplete);
         setBooks(listed);
         setLoading(false);
         const shownAt = performance.now();
@@ -142,8 +145,8 @@ export function SongbookSelectPage() {
         if (performance.now() - shownAt > REORDER_LIMIT_MS) setOpenFirst(false);
         setBooks(checked);
       })
-      .catch((e) => {
-        if (active) setError(e instanceof Error ? e.message : "목록을 불러오지 못했어요.");
+      .catch(() => {
+        if (active) setError("노래책 목록을 불러오지 못했어요.");
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -151,7 +154,7 @@ export function SongbookSelectPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [attempt]);
 
   const visibleBooks = useMemo(() => {
     const sorted = sortBooks(books, sortBy);
@@ -241,7 +244,17 @@ export function SongbookSelectPage() {
           </div>
           <p className="text-sm text-[#6e5468]">시청자는 로그인 없이 방송인이나 곡을 검색하고 신청할 수 있어요.</p>
           {loading && <p role="status" className="mt-5 text-sm text-[#6e5468]">불러오는 중...</p>}
-          {error && <p role="alert" className="mt-5 text-sm text-[#9e2c50]">{error}</p>}
+          {(error || incomplete) && <p role="alert" className="mt-5 text-sm text-[#9e2c50]">
+            {error ?? (books.length ? "일부 노래책을 불러오지 못했어요." : "노래책을 모두 확인하지 못했어요.")}{" "}
+            <button className="underline" type="button" onClick={() => {
+              // Recheck visibility as well as songs before listing a previously unavailable book.
+              setError(null);
+              setIncomplete(false);
+              setLoading(true);
+              setOpenFirst(true);
+              setAttempt(n => n + 1);
+            }}>목록 다시 확인</button>
+          </p>}
 
           {!loading && !error && books.length > 0 && (
             <div className="lobby-controls mt-4 flex flex-wrap items-center gap-2.5">
@@ -252,7 +265,7 @@ export function SongbookSelectPage() {
             </div>
           )}
 
-          {!loading && !error && visibleBooks.length === 0 && (
+          {!loading && !error && !incomplete && visibleBooks.length === 0 && (
             <div className="lobby-empty mt-5 p-6" role="status">
               <p className="font-semibold">
                 {books.length ? `“${query}”에 맞는 노래책을 찾지 못했어요` : "아직 공개 목록에 표시할 노래책이 없어요"}
@@ -299,9 +312,9 @@ export function SongbookSelectPage() {
                   </Link>
                   {book.songCount > 0 && (
                     <Link className="lobby-request" data-state={acceptingState(book)}
-                      aria-label={`${displayName(book)} ${book.accepting === false ? "대기열 보기" : "신청곡 보내기"}`}
+                      aria-label={`${displayName(book)} ${requestAction(book.accepting)}`}
                       to={`/books/${book.profile.id}/request${match.search}`}>
-                      {book.accepting === false ? "대기열 보기" : <><Send size={15} aria-hidden />신청곡 보내기</>}
+                      {book.accepting === true && <Send size={15} aria-hidden />}{requestAction(book.accepting)}
                     </Link>
                   )}
                 </article>

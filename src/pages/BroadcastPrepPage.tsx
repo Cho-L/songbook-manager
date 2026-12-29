@@ -480,7 +480,7 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
         </section>
 
         <section className={`${panel} divide-y divide-white/10 px-4 sm:px-5`} aria-label="방송 설정">
-          {ownsBook && <Link to={`${book}/requests`} className="flex min-h-14 items-center gap-2.5 rounded-md py-3 text-sm">
+          {ownsBook && <Link to={`${book}/requests?panel=settings`} className="flex min-h-14 items-center gap-2.5 rounded-md py-3 text-sm">
             <Send className="size-4 shrink-0 text-[#dcc1ff]" aria-hidden="true" />
             <span className="flex-1">신청곡 접수</span>
             <span className="text-xs text-[#c5b7d6]">{accepting === null ? "확인 중" : accepting === "error" ? "조회 실패" : accepting ? "접수 중" : "접수 닫힘"}</span>
@@ -492,9 +492,9 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
             <span className="text-xs text-[#c5b7d6]">세 화면 함께 적용</span>
             <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
-          <Link to={`${book}/overlay-studio`} className="flex min-h-14 items-center gap-2.5 rounded-md py-3 text-sm">
+          <Link to={`${book}/overlay-studio?kind=lyrics`} className="flex min-h-14 items-center gap-2.5 rounded-md py-3 text-sm">
             <Monitor className="size-4 shrink-0 text-[#dcc1ff]" aria-hidden="true" />
-            <span className="flex-1">OBS 오버레이 설정</span><ArrowRight className="size-4" aria-hidden="true" />
+            <span className="flex-1">OBS 가사 설정</span><ArrowRight className="size-4" aria-hidden="true" />
           </Link>
         </section>
       </div>

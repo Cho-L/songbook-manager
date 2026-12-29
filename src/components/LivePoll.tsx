@@ -183,11 +183,11 @@ export function LivePoll({book,mode,snapshot,queue=[],nextAction,chatActive=fals
     {mode==="viewer" && poll && !poll.closed && !failed && time>0 && (
       <details className="poll-help">
         <summary>방송 채팅으로 투표하려면?</summary>
-        <p>방송인이 채팅 접수를 켠 채널에서 <b>!투표 1</b>처럼 원하는 곡 번호를 보내세요. 채팅 접수 여부를 모르면 이 화면에서 곡을 눌러 주세요.</p>
+        <p>방송인이 채팅 접수를 켠 채널에서 <b>!투표 1</b>처럼 원하는 곡 번호를 보내세요. {canVote && "채팅 접수 여부를 모르면 이 화면에서 곡을 눌러 주세요."}</p>
         <p>웹과 각 플랫폼은 별도로 집계해요. 채팅은 계정당 첫 유효표만 반영하고 회차별 중복 확인 코드는 마감 처리 시 삭제해요.</p>
       </details>
     )}
-    {mode==="viewer" && poll && !poll.closed && <p>{voted===poll.id ? "참여 완료" : "원하는 곡을 누르면 바로 투표해요. 브라우저당 한 표예요. 중복·도배 방지를 위해 브라우저와 접속 IP에서 만든 회차별 코드를 마감 처리까지 사용해요."}</p>}
+    {mode==="viewer" && poll && !poll.closed && (voted===poll.id || canVote) && <p>{voted===poll.id ? "참여 완료" : "원하는 곡을 누르면 바로 투표해요. 브라우저당 한 표예요. 중복·도배 방지를 위해 브라우저와 접속 IP에서 만든 회차별 코드를 마감 처리까지 사용해요."}</p>}
     {!overlay && failed && <p role="alert" className="poll-retry">최신 집계를 확인하지 못했어요. <button onClick={()=>void sync()}>다시 확인</button></p>}
     {owner && <>
       <p>전체 접수와 채팅 접수를 켜면 채팅에서 !투표 1처럼 번호로 참여할 수 있어요. 플랫폼 계정당 한 표이며 웹 투표와 별도로 참여할 수 있어요.</p>
