@@ -1,3 +1,5 @@
+import { useChatIntake } from "../hooks/useChatIntake";
+import { chatIntake, type Intake } from "../utils/chatIntake";
 import { soopConnection } from "../services/soopConnection";
 import { useSyncExternalStore, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -23,7 +25,7 @@ const callbackErrors: Record<string, string> = {
 
 type Props = { bookId:string } & (
   | { compact:true; onStatus?:never; accepting?:never; settingsDirty?:never }
-  | { compact?:false; onStatus:(label:string)=>void; accepting:boolean; settingsDirty:boolean }
+  | { compact?:false; onStatus:(label:string)=>void; accepting:Intake; settingsDirty:boolean }
 );
 
 export function ChzzkRequests({ onStatus, bookId, accepting, settingsDirty, compact }: Props) {
@@ -146,8 +148,9 @@ export function ChzzkRequests({ onStatus, bookId, accepting, settingsDirty, comp
     };
   }, [run]);
 
+  const stageIntake = useChatIntake(compact && status?.connected ? bookId : undefined);
   const summary = callbackError && status && !status.connected ? "재연결 필요" : error || callbackError ? "확인 필요" : !status ? "" : busy ? "처리 중" :
-    !status.connected ? "미연결" : status.recovering ? "연결 확인 중" : accepting && status.accepting ? "접수 중" : "연결 · 꺼짐";
+    !status.connected ? "미연결" : status.recovering ? "연결 확인 중" : chatIntake(compact ? stageIntake : accepting, status.accepting);
   useEffect(() => { onStatus?.(summary); }, [onStatus, summary]);
 
   if (!status && !error && !callbackError) return null;
@@ -157,7 +160,7 @@ export function ChzzkRequests({ onStatus, bookId, accepting, settingsDirty, comp
   if (compact) {
     if (!status?.connected && !error && !callbackError) return null;
     return <div className="mb-2 flex flex-wrap items-center gap-2 rounded-xl bg-[#201b30] px-3 py-2 text-xs text-white" role="status">
-      <b>치지직 · {status?.recovering ? "재연결 중" : status?.connected ? status.accepting ? "채팅 접수 켜짐" : "채팅 접수 꺼짐" : summary}</b>
+      <b>치지직 · {summary}</b>
       {recent}
       <a href={settingsUrl} target="_blank" rel="noreferrer" className="underline">새 탭에서 설정</a>
     </div>;
@@ -188,9 +191,9 @@ export function ChzzkRequests({ onStatus, bookId, accepting, settingsDirty, comp
         {status?.connected && <p>
           <a className="underline" href={`https://chzzk.naver.com/${encodeURIComponent(status.channelId ?? "")}`}
             rel="noreferrer" target="_blank">{status.channelName || status.channelId}</a>
-          {" · "}{status.recovering ? "다시 연결 중 · 일부 신청이 누락될 수 있어요" : !accepting ? "전체 접수 꺼짐" : status.accepting ? "채팅 접수 중" : "채팅 접수 꺼짐"}
+          {" · "}{status.recovering ? "다시 연결 중 · 일부 신청이 누락될 수 있어요" : summary}
         </p>}
-        {status?.connected && !accepting && <p>‘시청자 신청곡 받기’를 켜고 저장해 주세요.</p>}
+        {status?.connected && accepting === false && <p>‘시청자 신청곡 받기’를 켜고 저장해 주세요.</p>}
         {status && !status.connected && settingsDirty && <p>연결하기 전에 수정한 접수 설정을 먼저 저장해 주세요.</p>}
         {status && <p>연결은 최대 12시간 유지돼요. 방송을 마치면 연결을 해제해 주세요.</p>}
         {preserveTab && status && !status.connected && <p>이 탭은 SOOP에 사용 중이에요. 새 탭에서 치지직 연결과 접수 켜기를 마치고 돌아오세요.</p>}

@@ -24,3 +24,9 @@
 2. cron_installed가 true일 때만 [예약 이력](../supabase/operations/check_soop_schedule.sql)을 실행합니다. jobs_found와 expected_active는 각각 1, recent_success는 true가 기대값입니다. 최근 완료 기록 5분은 점검용 기준입니다. 이력 기록이 꺼져 있으면 실제 실행 여부를 별도로 확인해야 합니다. 예약이 없거나 계속 실패하면 SOOP 신규 접수를 중지하고 [운영 절차](soop-retention.md)를 확인합니다. 예약 등록은 별도 승인 대상입니다.
 3. 프로필 변경 이후 directory_rpc는 true, anon_email_grant와 member_role_update_grant는 false가 기대값입니다. 이 값은 열 권한만 확인합니다. 실제 공개 범위는 RLS와 함수 권한도 함께 검토합니다.
 4. 웹 신청 화면에서 이전 공통 닉네임이 자동 입력되지 않는지 확인합니다. 신청만 한 후 새로고침, 직접 저장 후 다른 노래책 방문, 저장한 이름 삭제 후 재방문을 확인합니다. 이전 버전으로 되돌리면 사용자가 직접 지우지 않은 공통 닉네임이 다시 자동 입력될 수 있습니다.
+
+### 문의처 표시 점검
+
+1. Cloudflare Workers & Pages에서 `songbook-manager`의 빌드 설정을 엽니다. 운영 빌드에 공개할 담당자명과 문의용 주소를 각각 `VITE_SOOP_PRIVACY_OWNER`, `VITE_SOOP_PRIVACY_EMAIL`로 지정합니다. 런타임 변수만 바꾸면 기존 정적 파일에 반영되지 않습니다.
+2. 승인된 빌드가 배포되면 로그아웃 상태에서 [개인정보 안내](https://songbook-manager.sbook.workers.dev/privacy), [SOOP 안내](https://songbook-manager.sbook.workers.dev/privacy/soop), [이용약관](https://songbook-manager.sbook.workers.dev/terms)을 엽니다.
+3. 세 화면 모두 준비 중 문구가 없어지고 같은 담당자와 메일 링크가 표시되는지 확인합니다. 운영자가 직접 테스트 메일을 보내 받은편지함까지 확인합니다.

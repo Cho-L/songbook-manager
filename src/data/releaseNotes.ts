@@ -8,6 +8,16 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 40,
+    date: "2026-12-29",
+    title: "방송 중 신청곡 접수 상태를 더 정확히 알려드려요",
+    changes: [
+      { title: "채팅 신청", description: "치지직과 SOOP에서 전체 접수와 채널별 접수가 모두 켜져야 공연 화면에 접수 중으로 표시해요." },
+      { title: "노래책 찾기", description: "일부 노래책을 불러오지 못해도 다른 노래책은 검색할 수 있어요. 목록 다시 확인을 눌러 재시도하세요." },
+      { title: "방송 준비", description: "OBS 가사 설정과 신청곡 접수 버튼을 누르면 해당 설정이 바로 열려요." },
+    ],
+  },
+  {
     version: 39,
     date: "2026-12-29",
     title: "신청곡 관리와 방송 화면을 정리했어요",

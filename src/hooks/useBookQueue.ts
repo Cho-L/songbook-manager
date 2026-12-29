@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { getPublicRequestClient } from "../services/songRequestRepository";
 import type { ViewerQueueState } from "../services/songRequestRepository";
 
 // undefined while checking, null after a failed check. Never show another book's state.
 export function useBookQueue(bookId?: string, includePoll = false) {
-  const [snapshot, setSnapshot] = useState<{ bookId: string; queue: ViewerQueueState | null }>();
+  // A reconnect to the same book must not reuse a previous "open" result.
+  const source = useMemo(() => ({ bookId, includePoll }), [bookId, includePoll]);
+  const [snapshot, setSnapshot] = useState<{ source: typeof source; queue: ViewerQueueState | null }>();
   useEffect(() => {
     if (!bookId) return;
     const client = getPublicRequestClient();
@@ -16,9 +18,9 @@ export function useBookQueue(bookId?: string, includePoll = false) {
       const timeout = window.setTimeout(() => controller.abort(), 8000);
       try {
         const queue = await client.getQueue(id, controller.signal, includePoll);
-        if (current === controller) setSnapshot({ bookId: id, queue });
+        if (current === controller) setSnapshot({ source, queue });
       } catch {
-        if (current === controller) setSnapshot({ bookId: id, queue: null });
+        if (current === controller) setSnapshot({ source, queue: null });
       } finally {
         clearTimeout(timeout);
         if (current === controller) current = undefined;
@@ -27,13 +29,17 @@ export function useBookQueue(bookId?: string, includePoll = false) {
     const check = () => void refresh(bookId);
     check();
     const timer = window.setInterval(check, 15000);
+    window.addEventListener("online", check);
+    window.addEventListener("focus", check);
     document.addEventListener("visibilitychange", check);
     return () => {
       clearInterval(timer);
+      window.removeEventListener("online", check);
+      window.removeEventListener("focus", check);
       document.removeEventListener("visibilitychange", check);
       current?.abort();
       current = undefined;
     };
-  }, [bookId, includePoll]);
-  return snapshot && snapshot.bookId === bookId ? snapshot.queue : undefined;
+  }, [bookId, includePoll, source]);
+  return snapshot && snapshot.source === source ? snapshot.queue : undefined;
 }

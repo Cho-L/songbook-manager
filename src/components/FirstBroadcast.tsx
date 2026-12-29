@@ -59,7 +59,7 @@ export function FirstBroadcast({ref, book, songs, accepting, onPaste, onPrepare,
         <Link to={path + "/broadcast-prep?song=" + encodeURIComponent(target.id)}>리허설 준비</Link>
       </> },
     { name:"OBS 화면 확인", done:obs, note:"OBS에 자막이 보이면 직접 체크하세요.",
-      action:<><Link to={path + "/overlay-studio"}>OBS 설정</Link>
+      action:<><Link to={path + "/overlay-studio?kind=lyrics"}>OBS 가사 설정</Link>
         <label><input type="checkbox" checked={obs} onChange={event => {
           setObs(event.target.checked);
           save(key + ":obs", event.target.checked ? "yes" : "no");

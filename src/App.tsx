@@ -145,8 +145,7 @@ function BookRoutes() {
 function AppShell() {
   return (
     <div className="min-h-screen bg-[#14161F] text-[#F2F0EA]">
-      <SoopStatusBar />
-      <Routes>
+      <SoopStatusBar><Routes>
         <Route path="/" element={<SongbookSelectPage />} />
         <Route path="/privacy" element={<ServiceInfoPage type="privacy" />} />
         <Route path="/terms" element={<ServiceInfoPage type="terms" />} />
@@ -159,7 +158,7 @@ function AppShell() {
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/books/:ownerId/*" element={<BookRoutes />} />
         <Route path="*" element={<NotFoundPage />} />
-      </Routes>
+      </Routes></SoopStatusBar>
       <FeedbackHost />
     </div>
   );

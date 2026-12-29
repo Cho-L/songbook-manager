@@ -323,9 +323,9 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
         </div>
         <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight">신청곡 대기열</h1>
-          <button className={smallBtn + " desk-primary"} onClick={copyUrl}>
+          {panel !== "settings" && <button className={smallBtn + " desk-primary"} onClick={copyUrl}>
             {copied ? <Check size={15} /> : <Copy size={15} />} {copied ? "복사됨" : "신청 주소 복사"}
-          </button>
+          </button>}
         </header>
         <div className="desk-summary">
           <button type="button" onClick={() => openPanel("settings")} title="접수 설정 열기">
@@ -445,8 +445,8 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
 
           {(chzzk || soop) && <h2 className="mb-3 text-lg font-bold">채팅 연결</h2>}
           <div className="desk-chats">
-            {ownerId && <ChzzkRequests onStatus={setChzzk} key={"chzzk-"+ownerId} bookId={ownerId} accepting={!!settings?.accepting && !error} settingsDirty={!!dirty} />}
-            {ownerId && <SoopRequests onStatus={setSoop} key={`soop-${ownerId}`} onQueued={() => { if (!busyRef.current && !loadId.current) void reload(); }} bookId={ownerId} accepting={!!settings?.accepting && !error} />}
+            {ownerId && <ChzzkRequests onStatus={setChzzk} key={"chzzk-"+ownerId} bookId={ownerId} accepting={error ? null : settings?.accepting} settingsDirty={!!dirty} />}
+            {ownerId && <SoopRequests onStatus={setSoop} key={`soop-${ownerId}`} onQueued={() => { if (!busyRef.current && !loadId.current) void reload(); }} bookId={ownerId} accepting={error ? null : settings?.accepting} />}
           </div>
         </div>
 
