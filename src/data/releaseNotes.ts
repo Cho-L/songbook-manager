@@ -8,6 +8,14 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 44,
+    date: "2026-12-29",
+    title: "노래책 목록이 안 뜨면 자동으로 다시 시도해요",
+    changes: [
+      { title: "첫 화면", description: "연결이 잠시 끊기면 최대 두 번 다시 시도해요. 계속 실패하면 안내를 확인하고 ‘목록 다시 확인’을 눌러 주세요." },
+    ],
+  },
+  {
     version: 43,
     date: "2026-12-29",
     title: "방송을 마치고 다음 선곡까지 준비하세요",

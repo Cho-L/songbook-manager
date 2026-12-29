@@ -1,3 +1,4 @@
+import { LobbyReadError } from "../utils/lobbyRead";
 import { cleanBrand } from "../utils/bookBrand";
 import { isStageBackdrop, DEFAULT_BOOK_DESIGN, type BookDesign } from "../types/bookDesign";
 import { supabase, isSupabaseConfigured } from "./supabaseClient";
@@ -80,17 +81,20 @@ export const bookDesignRepository = {
   },
 
   /** 첫 화면에 필요한 디자인만 모든 노래책에서 한 번에 받는다. 저장한 적 없는 노래책은 결과에 없다. */
-  async lobbyLooks(): Promise<Map<string, LobbyLook>> {
+  async lobbyLooks(signal: AbortSignal): Promise<Map<string, LobbyLook>> {
     if (!isSupabaseConfigured || !supabase) {
       const ids = Object.keys(localStorage).filter((key) => key.startsWith(LOCAL_KEY_PREFIX)).map((key) => key.slice(LOCAL_KEY_PREFIX.length));
       return new Map(await Promise.all(ids.map(async (id) => [id, await bookDesignRepository.get(id)] as const)));
     }
     const base = "owner_id,accent_color,title,description";
-    let { data, error }: { data: LobbyLookRow[] | null; error: { code?: string } | null } =
-      await supabase.from("book_designs").select(`${base},is_listed`);
-    // 목록 설정 열이 없는 이전 DB에는 숨긴 노래책이 있을 수 없다. 그 밖의 오류는 숨긴 노래책이 드러나지 않게 알린다.
-    if (error?.code === "42703") ({ data, error } = await supabase.from("book_designs").select(base));
-    if (error) throw error;
+    let result: { data: LobbyLookRow[] | null; error: { code?: string } | null; status: number } = await supabase.from("book_designs").select(`${base},is_listed`).abortSignal(signal).retry(false);
+    // Only a missing legacy column permits a fallback. Never infer visibility on a failed read.
+    if (result.error?.code === "42703") {
+      result = await supabase.from("book_designs").select(base).abortSignal(signal).retry(false);
+    }
+    if (result.error) throw new LobbyReadError(result.status);
+    const data = result.data;
+    if (!Array.isArray(data)) throw new LobbyReadError(result.status);
     return new Map((data ?? []).map((row) => [row.owner_id, {
       accentColor: row.accent_color, title: row.title, description: row.description, isListed: row.is_listed !== false,
     }]));
