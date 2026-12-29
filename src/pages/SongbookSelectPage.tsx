@@ -1,3 +1,4 @@
+import { LobbyReadError, readLobby } from "../utils/lobbyRead";
 import { InfoLinks } from "./ServiceInfoPage";
 import { listedBook, loadListedCards, requestAction } from "../utils/lobbyVisibility";
 import { useEffect, useMemo, useState } from "react";
@@ -104,6 +105,7 @@ export function SongbookSelectPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [incomplete, setIncomplete] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState("");
   const [sortBy, setSortBy] = useState<BookSortOption>("recentUpdate");
@@ -111,8 +113,15 @@ export function SongbookSelectPage() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([profileRepository.listAdmins(), bookDesignRepository.lobbyLooks()])
+    const controller = new AbortController();
+    const retry = () => setRetrying(true);
+    Promise.all([
+      readLobby("directory", profileRepository.listAdmins, controller.signal, retry),
+      readLobby("visibility", bookDesignRepository.lobbyLooks, controller.signal, retry),
+    ])
       .then(async ([admins, looks]) => {
+        if (!active) return;
+        setRetrying(false);
         const shown = admins.filter((profile) => looks.get(profile.id)?.isListed !== false);
         const { cards, incomplete } = await loadListedCards(
           shown.map(async (profile) => {
@@ -145,14 +154,16 @@ export function SongbookSelectPage() {
         if (performance.now() - shownAt > REORDER_LIMIT_MS) setOpenFirst(false);
         setBooks(checked);
       })
-      .catch(() => {
-        if (active) setError("노래책 목록을 불러오지 못했어요.");
+      .catch((cause) => {
+        controller.abort();
+        if (active) setError(cause instanceof LobbyReadError ? cause.message : "노래책 목록을 불러오지 못했어요.");
       })
       .finally(() => {
         if (active) setLoading(false);
       });
     return () => {
       active = false;
+      controller.abort();
     };
   }, [attempt]);
 
@@ -243,12 +254,13 @@ export function SongbookSelectPage() {
             <UpdateNotice className="lobby-news"/>
           </div>
           <p className="text-sm text-[#6e5468]">시청자는 로그인 없이 방송인이나 곡을 검색하고 신청할 수 있어요.</p>
-          {loading && <p role="status" className="mt-5 text-sm text-[#6e5468]">불러오는 중...</p>}
+          {loading && <p role="status" className="mt-5 text-sm text-[#6e5468]">{retrying ? "노래책 목록에 다시 연결하고 있어요…" : "불러오는 중..."}</p>}
           {(error || incomplete) && <p role="alert" className="mt-5 text-sm text-[#9e2c50]">
             {error ?? (books.length ? "일부 노래책을 불러오지 못했어요." : "노래책을 모두 확인하지 못했어요.")}{" "}
             <button className="underline" type="button" onClick={() => {
               // Recheck visibility as well as songs before listing a previously unavailable book.
               setError(null);
+              setRetrying(false);
               setIncomplete(false);
               setLoading(true);
               setOpenFirst(true);

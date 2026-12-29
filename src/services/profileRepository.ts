@@ -1,3 +1,4 @@
+import { LobbyReadError } from "../utils/lobbyRead";
 import type { Profile, UserRole } from "../types/user";
 import { supabase, isSupabaseConfigured } from "./supabaseClient";
 
@@ -35,28 +36,29 @@ const DEMO_PROFILE: Profile = {
 };
 
 // Older installations can use the existing public columns until the migration is applied.
-async function directory(book?: string) {
-  const { data, error } = await supabase!.rpc("songbook_directory", { p_book: book ?? null });
+async function directory(book?: string, signal?: AbortSignal) {
+  const query = supabase!.rpc("songbook_directory", { p_book: book ?? null });
+  const { data, error, status } = await (signal ? query.abortSignal(signal).retry(false) : query);
   if (error?.code === "PGRST202") return null;
-  if (error) throw error;
+  if (error) throw signal ? new LobbyReadError(status) : error;
   return data as Pick<ProfileRow, "id" | "name" | "created_at">[];
 }
 
 export const profileRepository = {
   /** 공개 노래책 선택 화면에 표시할 관리자(super_admin 포함) 목록 */
-  async listAdmins(): Promise<Pick<Profile, "id" | "name" | "createdAt">[]> {
+  async listAdmins(signal: AbortSignal): Promise<Pick<Profile, "id" | "name" | "createdAt">[]> {
     if (!isSupabaseConfigured || !supabase) {
       return [DEMO_PROFILE];
     }
-    const entries = await directory();
+    const entries = await directory(undefined, signal);
     if (entries) return entries.map(row => ({ id: row.id, name: row.name, createdAt: row.created_at }));
-    const { data, error } = await supabase
+    const { data, error, status } = await supabase
       .from("profiles")
       .select("id,name,created_at")
       .in("role", ["admin", "super_admin"])
-      .order("created_at", { ascending: true });
+      .order("created_at", { ascending: true }).abortSignal(signal).retry(false);
 
-    if (error) throw error;
+    if (error) throw new LobbyReadError(status);
     return data.map(row => ({ id: row.id, name: row.name, createdAt: row.created_at }));
   },
 
