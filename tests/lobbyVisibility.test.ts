@@ -5,6 +5,8 @@ import { groupByDay, releaseNotes } from "../src/data/releaseNotes.ts";
 
 test("public directory excludes empty and specifically identified test books only",()=>{
   assert.equal(listedBook("새로운 노래책",0),false);
+  assert.equal(listedBook("Test용 노래책"), false);
+  assert.equal(listedBook("일반 노래책"), true);
   for (const name of ["Test용 노래책","  TEST용   노래책 ","Ｔｅｓｔ용노래책"]) assert.equal(listedBook(name,2),false);
   for (const name of ["테스트","Contest","Test용 노래책 시즌 2","새로운 노래책"]) assert.equal(listedBook(name,1),true);
 });

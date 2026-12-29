@@ -19,12 +19,44 @@ test("unknown intake never prompts an immediate submission", () => {
   assert.equal(requestAction(undefined), "접수 상태 확인");
 });
 
+async function collect(tasks: (() => Promise<string>)[]) {
+  const cards: string[] = [];
+  const { incomplete } = await loadListedCards(tasks, new AbortController().signal, card => cards.push(card));
+  return { cards, incomplete };
+}
+
 test("directory keeps successful cards in order and omits failed entries", async () => {
-  const result = await loadListedCards([Promise.resolve("A"), Promise.reject(new Error("private")), Promise.resolve("B")]);
+  const result = await collect([async () => "A", async () => { throw new Error("private"); }, async () => "B"]);
   assert.deepEqual(result, { cards: ["A", "B"], incomplete: true });
 });
 
 test("an outage is distinct from an empty directory", async () => {
-  assert.deepEqual(await loadListedCards([]), { cards: [], incomplete: false });
-  assert.deepEqual(await loadListedCards([Promise.reject(new Error())]), { cards: [], incomplete: true });
+  assert.deepEqual(await collect([]), { cards: [], incomplete: false });
+  assert.deepEqual(await collect([async () => { throw new Error(); }]), { cards: [], incomplete: true });
+});
+
+test("publish ready cards while a slower book is pending", async () => {
+  const cards: string[] = [];
+  const slow = Promise.withResolvers<string>();
+  const ready = Promise.withResolvers<void>();
+  const done = loadListedCards([() => slow.promise, async () => "fast"], new AbortController().signal,
+    card => { cards.push(card); ready.resolve(); });
+  await ready.promise;
+  assert.deepEqual(cards, ["fast"]);
+  slow.resolve("late");
+  assert.deepEqual(await done, { incomplete: false });
+  assert.deepEqual(cards, ["fast", "late"]);
+});
+
+test("bound concurrent reads and discard work when leaving the page", async () => {
+  const controller = new AbortController();
+  const gate = Promise.withResolvers<void>();
+  let started = 0;
+  const tasks = Array.from({length: 20}, () => async () => { started++; await gate.promise; });
+  const done = loadListedCards(tasks, controller.signal, () => assert.fail());
+  assert.equal(started, 4);
+  controller.abort();
+  gate.resolve();
+  await done;
+  assert.equal(started, 4);
 });
