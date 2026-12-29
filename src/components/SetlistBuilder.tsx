@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ListMusic, RefreshCw, Shuffle, X } from "lucide-react";
 import { notify } from "./ui/feedback";
 import { useArchive } from "../hooks/useDirectPlays";
-import { playlistRepository } from "../services/playlistRepository";
+import { createSetlist } from "../services/createSetlist";
 import { getAdminRequestRepository } from "../services/songRequestRepository";
 import type { Playlist } from "../types/playlist";
 import type { Song } from "../types/song";
@@ -89,16 +89,12 @@ export function SetlistBuilder({ bookId, songs, onSaved }: {
   async function save() {
     if (saving || !items.length) return;
     setSaving(true);
-    let created: Playlist | undefined;
     try {
       const now = new Date();
-      created = await playlistRepository.create(bookId, `${now.getMonth() + 1}월 ${now.getDate()}일 선곡표`);
-      await playlistRepository.reorder(created.id, items.map(item => item.song.id));
+      const created = await createSetlist(bookId, `${now.getMonth() + 1}월 ${now.getDate()}일 선곡표`, items.map(item => item.song.id));
       notify("플레이리스트로 저장했어요.", "success");
       onSaved(created);
     } catch {
-      // 곡 없는 빈 플레이리스트를 남기지 않는다.
-      if (created) await playlistRepository.remove(created.id).catch(() => undefined);
       notify("선곡표를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.", "error");
     } finally {
       setSaving(false);

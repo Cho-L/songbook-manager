@@ -1,3 +1,4 @@
+import type { Song } from "../types/song";
 import { BroadcastArchive } from "./BroadcastArchive";
 import { BroadcastReport } from "./BroadcastReport";
 import { reportRange } from "../utils/broadcastReport";
@@ -15,7 +16,7 @@ function load(book:string) {
   try { return readSheet(book); } catch { return undefined; }
 }
 
-export function BroadcastChapters({ book, track }: { book:string; track?:Track }) {
+export function BroadcastChapters({ book, track, songs }: { book:string; track?:Track; songs:Song[] }) {
   const [sheet,setSheet] = useState(()=>load(book));
   const [now,setNow] = useState(Date.now);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -45,6 +46,11 @@ export function BroadcastChapters({ book, track }: { book:string; track?:Track }
       }
       saveSheet(book,next);
       setMessage("");
+      if (running && next?.closed && reportRange(next)) {
+        setReport(true);
+        dialog.current?.scrollTo(0,0);
+        requestAnimationFrame(() => dialog.current?.querySelector("h2")?.focus({preventScroll:true}));
+      }
     } catch { setMessage("저장하지 못했어요. 창을 닫기 전에 내용을 복사하세요."); }
   }
   function openVault() {
@@ -65,7 +71,7 @@ export function BroadcastChapters({ book, track }: { book:string; track?:Track }
     {!track && <button type="button" className="chapter-launch ml-2" onClick={openVault}><Archive size={16}/>방송 기록 보관함</button>}
     {createPortal(<dialog className="chapter-window" data-report={report || vault} onClose={()=>{setReport(false);setVault(false);}} ref={dialog} aria-label={heading}
       onKeyDown={e=>e.stopPropagation()}>
-      <header><h2>{heading}</h2><button type="button" onClick={()=>dialog.current?.close()}>닫기</button></header>
+      <header><h2 tabIndex={-1}>{heading}</h2><button type="button" onClick={()=>dialog.current?.close()}>닫기</button></header>
       {vault ? <>
         <button type="button" onClick={()=>setVault(false)}>← 방송 챕터</button>
         <BroadcastArchive key={book} book={book} sheet={sheet}/>
@@ -73,7 +79,7 @@ export function BroadcastChapters({ book, track }: { book:string; track?:Track }
       {!running && <button type="button" onClick={openVault}>{sheet?.tracks?.length ? "보관함에 선곡 저장하기" : "방송 기록 보관함"}</button>}
       {report && sheet && !running && reportRange(sheet) ? <>
         <button type="button" onClick={()=>setReport(false)}>← 챕터로 돌아가기</button>
-        <BroadcastReport key={sheet.start} sheet={sheet} book={book}/>
+        <BroadcastReport songs={songs} key={sheet.start} sheet={sheet} book={book}/>
       </> : sheet===undefined ? <p>이 브라우저의 기록을 읽을 수 없어요. 저장 권한을 확인하세요.</p> :
       sheet===null ? <>
         <p>방송이나 녹화를 시작할 때 눌러 주세요. 지금부터 00:00으로 기록해요.</p>

@@ -376,7 +376,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
         style={bookStyle}
       >
         <p className="text-2xl font-semibold font-serif mb-2">{rehearsal ? "리허설을 마쳤어요" : "🎉 공연이 끝났습니다"}</p>
-        {showRequestPanel && ownerId && <BroadcastChapters key={ownerId} book={ownerId} />}
+        {showRequestPanel && ownerId && <BroadcastChapters songs={songs} key={ownerId} book={ownerId} />}
         <p className="text-sm mb-8" style={{ color: CHROME_MUTED }}>
           {rehearsal || startIndex > 0 ? "플레이리스트의 마지막 곡까지 진행했어요." : `${total}곡을 모두 불렀어요.`}
         </p>
@@ -476,7 +476,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
             {song.artist}
           </p>
         {(chapterBook || directBook) && <div className="stage-recording" role="group" aria-label="방송 및 공연 기록">
-          {chapterBook && <BroadcastChapters key={chapterBook} book={chapterBook} track={song} />}
+          {chapterBook && <BroadcastChapters songs={songs} key={chapterBook} book={chapterBook} track={song} />}
           {directBook && <RecordPerformance external={timer.available} key={playerContainerId} bookId={directBook} onComplete={recorder.mark} />}
         </div>}
           {rehearsal && ownerId && song.ownerId === ownerId && canManageBook(currentUser, ownerId) && (
