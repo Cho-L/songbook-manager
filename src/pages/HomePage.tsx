@@ -533,7 +533,7 @@ export function HomePage({
           <BookShare key={ownerId} id={ownerId} title={bookTitle} design={design} songs={songs}/>
         )}
       </Header>
-      {ownerId && songs.length > 0 && queue !== undefined && <LivePoll snapshot={queue?.snapshot} key={ownerId} book={ownerId} mode="banner" />}
+      {ownerId && songs.length > 0 && queue !== undefined && <LivePoll snapshot={queue?.snapshot} key={"poll-"+ownerId} book={ownerId} mode="banner" />}
 
       {ownBook && ownerId && !loading && !error && <FirstBroadcast ref={helper} key={ownerId} book={ownerId}
         songs={songs} accepting={queue?.accepting} onPaste={() => setPasteOpen(true)}

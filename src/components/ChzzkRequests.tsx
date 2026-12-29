@@ -120,6 +120,7 @@ export function ChzzkRequests({ onStatus, bookId, accepting, settingsDirty, comp
     if (!compact && params.has("chzzk")) {
       const next = new URLSearchParams(params);
       next.delete("chzzk");
+      next.set("panel","settings");
       setParams(next, { replace: true });
     }
   }, [params, setParams, compact]);

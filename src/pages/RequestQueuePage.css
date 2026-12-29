@@ -206,3 +206,28 @@
   .desk-view-switch button { font-size:.76rem; padding:.2rem .42rem; min-height:2.2rem; }
   .desk-view-switch button svg { display:none; }
 }
+
+.broadcast-desk { background-image: radial-gradient(ellipse 60% 20rem at 85% -10rem,color-mix(in srgb,var(--book-accent) 13%,transparent),transparent); }
+.desk-status-link { margin-inline-start:auto; display:inline-flex; gap:.35rem; align-items:center; font-weight:600; }
+.desk-summary button { min-height:46px; }
+.desk-summary [data-live=true] b { color:var(--book-chrome-text); font-weight:700; }
+.desk-tabs button:not([aria-pressed=true]):hover { background:color-mix(in srgb,var(--book-chrome-text) 7%,transparent); }
+.desk-config-grid { display:grid; gap:1rem; margin-bottom:1.5rem; }
+.desk-config-grid > section { min-width:0; margin-bottom:0; padding:clamp(1rem,2vw,1.5rem); border-radius:1.2rem; }
+.desk-config-grid input.book-input { min-height:42px; min-width:0; font-size:.9rem; }
+.desk-config-grid label { color:var(--book-chrome-text); font-size:.87rem; }
+.desk-toggle { display:flex; align-items:center; gap:.65rem; padding:.75rem; border-radius:.8rem; background:var(--book-background); cursor:pointer; }
+.desk-toggle b { margin-inline-start:auto; }
+.desk-toggle input { width:1.15rem; height:1.15rem; }
+.desk-toggle:has(:checked) { box-shadow: inset 0 0 0 1px var(--book-accent); }
+.desk-share { background-image:linear-gradient(145deg,color-mix(in srgb,var(--book-accent) 9%,transparent),transparent 70%); }
+.desk-open-link { display:inline-flex; margin-top:.85rem; padding:.5rem 0; text-decoration:underline; text-underline-offset:4px; font-size:.9rem; }
+.desk-conflict { border-inline-start:3px solid var(--book-accent); padding:.6rem .9rem; font-size:.9rem; }
+.desk-chats section { border-radius:1.1rem; padding:1.2rem; font-size:.9rem; }
+.desk-chats section h2 { font-size:1.07rem; }
+@media(min-width:900px) {
+  .desk-config-grid { grid-template-columns: 1.15fr 1fr; }
+  .desk-tabs { gap:.5rem; padding:.4rem; }
+  .desk-tabs button { min-height:3rem; }
+}
+@media(max-width:600px) { .desk-status-link { display:none; } }

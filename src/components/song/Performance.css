@@ -224,3 +224,11 @@
   .concert-stage .stage-nav > button { flex-shrink: 0; }
   .concert-tools { justify-content: flex-end; }
 }
+
+.stage-recording { display:flex; flex-wrap:wrap; align-items:baseline; gap:.45rem 1rem; margin-top:.8rem; }
+.stage-recording .chapter-launch, .stage-recording details { margin:0; }
+.stage-recording summary { display:list-item; font-size:.84rem; min-height:2.5rem; padding:.5rem .85rem; border-radius:1.25rem; border:1px solid var(--stage-line); background:var(--stage-soft); }
+.stage-recording details[open] { width:100%; padding:.8rem; border:1px solid var(--stage-line); border-radius:1rem; }
+.stage-recording details[open] summary { padding-inline:0; border:none; background:none; }
+.stage-heading h1 { overflow-wrap:anywhere; }
+.stage-heading::before { bottom:auto; height:3.9rem; }

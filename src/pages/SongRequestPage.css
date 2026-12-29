@@ -61,3 +61,10 @@
 @media (min-width: 900px) {
   .viewer-grid { grid-template-columns: minmax(0, 1.65fr) minmax(20rem, 1fr); gap: 2rem; }
 }
+
+.viewer-intro { padding:1rem 1.2rem; border-radius:1.1rem; border:1px solid var(--viewer-line); background:linear-gradient(110deg,color-mix(in srgb,var(--book-accent) 9%,transparent),transparent 75%),var(--book-chrome-surface); }
+.viewer-intro .viewer-state { border:1px solid var(--viewer-line); background:var(--book-background); }
+.viewer-room #name-note { font-size:.83rem; line-height:1.65; }
+.viewer-room .viewer-send { flex-shrink:0; }
+.viewer-room :is(.viewer-state,.viewer-send) { white-space:nowrap; }
+.viewer-sort button { min-height:40px; }

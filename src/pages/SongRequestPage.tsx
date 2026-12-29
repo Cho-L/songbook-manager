@@ -192,7 +192,7 @@ export function SongRequestPage({ songs, loading, error }: Props) {
   }
 
   async function request(song: Song) {
-    if (busyRef.current || !queue || closed) return;
+    if (busyRef.current || !queue || queueError || closed) return;
     const trimmed = name.replace(/\s+/g, " ").trim();
     if (!trimmed) {
       setMsg({ kind: "error", text: "먼저 신청자 이름(닉네임)을 입력해주세요." });
@@ -232,7 +232,7 @@ export function SongRequestPage({ songs, loading, error }: Props) {
           <span aria-hidden> / </span>
           <Link to={`/books/${ownerId}${backSearch}`} className="truncate">{bookTitle}</Link>
         </nav>
-        <header className="mb-6">
+        <header className="viewer-intro mb-5">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">신청곡 보내기</h1>
             <span className="viewer-state" role="status" data-open={queue?.accepting && !queueError}>
@@ -240,11 +240,11 @@ export function SongRequestPage({ songs, loading, error }: Props) {
             </span>
           </div>
           <p className="viewer-muted mt-2 text-sm leading-relaxed">
-            {!queue && queueError ? <button type="button" className="underline" onClick={() => void loadQueue()}>접수 상태를 불러오지 못했어요. 다시 시도</button>
+            {queueError ? <button type="button" className="underline" onClick={() => void loadQueue()}>접수 상태를 불러오지 못했어요. 다시 시도</button>
               : closed ? <span data-testid="request-closed">지금은 신청을 받지 않아요. 접수가 열리면 신청할 수 있어요.</span>
               : "로그인 없이 신청할 수 있어요. 방송인이 승인하면 대기열에 올라가요."}
           </p>
-          <p className="mt-2 text-sm">닉네임은 방송 화면에 표시될 수 있어요. <Link to="/privacy" className="underline">개인정보처리방침</Link></p>
+
         </header>
         {ownerId && (queue || queueError) && <LivePoll snapshot={snapshot} key={ownerId} mode="viewer" book={ownerId}/>}
         <div className="viewer-grid">
@@ -253,20 +253,20 @@ export function SongRequestPage({ songs, loading, error }: Props) {
               <div className="grid items-center gap-3 sm:grid-cols-[1fr_minmax(11rem,45%)]">
                 <div>
                   <label className="font-semibold" htmlFor="req-name">신청자 닉네임</label>
-                  <p className="viewer-muted mt-1 text-xs leading-relaxed" id="name-note">닉네임은 방송인 관리 화면과 방송에 표시될 수 있어요. 공개 대기열에는 표시되지 않아요.</p>
+                  <p className="viewer-muted mt-1 text-xs leading-relaxed" id="name-note">닉네임은 방송인 관리 화면과 방송에 표시될 수 있어요. 공개 대기열에는 표시되지 않아요. <Link to="/privacy" className="underline">개인정보처리방침</Link></p>
                 </div>
                 <input autoComplete="off" id="req-name" ref={nameRef} data-testid="request-name" value={name} maxLength={NAME_MAX}
                   aria-describedby="name-note" onChange={(e) => { setName(e.target.value); setStorageNotice(""); }} placeholder="방송에 표시할 이름"
                   className="book-input viewer-name w-full rounded-xl border px-4 py-3 text-sm" />
               </div>
-              <div className="mt-2 flex flex-wrap gap-x-4 text-sm">
+              {(name.trim() || savedName || legacyName) && <div className="mt-2 flex flex-wrap gap-x-4 text-sm">
                 <button type="button" className="min-h-10 underline disabled:opacity-60"
                   disabled={!name.trim() || name.trim() === savedName} onClick={() => changeSavedName("save")}>
                   {savedName && savedName === name.trim() ? "이 노래책에 저장됨" : "이 기기에서 이 노래책에만 저장"}
                 </button>
                 {savedName && <button type="button" className="min-h-10 underline" onClick={() => changeSavedName("forget")}>저장한 닉네임 지우기</button>}
                 {legacyName && <button type="button" className="min-h-10 underline" onClick={() => changeSavedName("legacy")}>이전 공통 닉네임 지우기</button>}
-              </div>
+              </div>}
               <p role="status" className="viewer-muted text-xs">{storageNotice}</p>
               <input ref={honeypotRef} name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" data-testid="request-website"
                 style={{ position: "absolute", left: "-9999px", width: 1, height: 1, opacity: 0 }} />
@@ -331,10 +331,10 @@ export function SongRequestPage({ songs, loading, error }: Props) {
                       <p className="viewer-muted mt-0.5 break-words text-[13px]">{s.artist}</p>
                     </div>
                     <button type="button" data-testid="request-submit" data-state={status}
-                      disabled={!queue || closed || busyId !== null || status !== "open"} onClick={() => void request(s)}
+                      disabled={!queue || queueError || closed || busyId !== null || status !== "open"} onClick={() => void request(s)}
                       className="viewer-send" title={s.title + " · " + s.artist}>
                       {busyId === s.id ? "보내는 중…" : status === "playing" ? "재생 중" : status === "queued" ? "대기열에 있음"
-                        : status === "pending" ? "확인 대기 중" : !queue ? (queueError ? "조회 실패" : "확인 중") : closed ? "접수 마감" : <><Send size={15} aria-hidden />신청</>}
+                        : status === "pending" ? "확인 대기 중" : queueError ? "상태 미확인" : !queue ? "확인 중" : closed ? "접수 마감" : <><Send size={15} aria-hidden />신청</>}
                       <span className="sr-only"> · {s.title} / {s.artist}</span>
                     </button>
                   </li>

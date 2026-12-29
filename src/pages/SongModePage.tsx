@@ -329,8 +329,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
 
       <header className="stage-heading">
         {chapterBook && <ChzzkRequests key={"chat-"+chapterBook} compact bookId={chapterBook}/> }
-        {chapterBook && <BroadcastChapters key={chapterBook} book={chapterBook} track={song} />}
-        {directBook && <RecordPerformance key={playerContainerId} bookId={directBook} onComplete={recorder.mark} />}
+
         {rehearsal && <p className={`mb-2 text-sm font-medium ${tones.strong}`}>리허설 · OBS 송출 꺼짐</p>}
         <div className="flex items-start justify-between gap-3 mb-1">
           <h1 className={`text-[26px] font-semibold font-serif min-w-0 [overflow-wrap:anywhere] ${tones.strong}`}>
@@ -351,6 +350,10 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
           </div>
         </div>
         <p className={`text-sm break-words ${tones.muted}`}>{song.artist}</p>
+        {(chapterBook || directBook) && <div className="stage-recording">
+        {chapterBook && <BroadcastChapters key={chapterBook} book={chapterBook} track={song} />}
+        {directBook && <RecordPerformance key={playerContainerId} bookId={directBook} onComplete={recorder.mark} />}
+        </div>}
         {rehearsal && ownerId && song.ownerId === ownerId && canManageBook(currentUser, ownerId) && (
           <div className="mt-2">
             <RehearsalFollowUpEditor key={`${ownerId}:${song.id}`} ownerId={ownerId} songId={song.id} backgroundColor={preferences.backgroundColor} />

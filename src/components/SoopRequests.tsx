@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { isSupabaseConfigured } from "../services/supabaseClient";
 import { soopConnection } from "../services/soopConnection";
 import { soopApi, type SoopState } from "../services/soopSession";
 
@@ -17,6 +18,7 @@ export function SoopRequests({ onStatus, bookId, accepting, onQueued }: { onStat
   useEffect(() => soopConnection.onQueued((book) => { if (book === bookId) notifyQueued.current(); }), [bookId]);
   const activeSession = Boolean(state.channelId || state.busy);
   useEffect(() => {
+    if (!isSupabaseConfigured) return;
     let active = true;
     void soopApi(bookId, "config").then((result) => {
       if (active && result.clientId) setClientId(result.clientId);
