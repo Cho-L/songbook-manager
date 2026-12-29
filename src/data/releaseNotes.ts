@@ -8,6 +8,16 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 41,
+    date: "2026-12-29",
+    title: "곡 등록과 OBS 화면 선택이 간단해졌어요",
+    changes: [
+      { title: "첫 곡 등록", description: "빈 노래책에서 곡 목록을 붙여넣거나 한 곡만 추가하세요. 첫 방송 준비 도우미는 ‘처음 설정하기’로 이름을 바꿨어요." },
+      { title: "OBS 스튜디오", description: "노래책 더보기에서 가사, 현재 곡, 대기열을 선택하세요. 기존 OBS 주소는 그대로 쓸 수 있어요." },
+      { title: "가사 집중", description: "공연 중 기록 버튼을 작게 정리했어요. 가사가 있을 때는 접어 둔 가사 도구도 잠시 숨겨요." },
+    ],
+  },
+  {
     version: 40,
     date: "2026-12-29",
     title: "방송 중 신청곡 접수 상태를 더 정확히 알려드려요",

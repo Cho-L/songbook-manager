@@ -1,3 +1,4 @@
+import { ObsMenu } from "../components/ObsMenu";
 import { FirstBroadcast, type FirstBroadcastHandle } from "../components/FirstBroadcast";
 import { LivePoll } from "../components/LivePoll";
 import { SongMetadata } from "../components/song/SongMetadata";
@@ -23,7 +24,7 @@ import {
   StarOff,
   ListPlus,
   Palette,
-  Info, Radio, Send, Video, Mic } from "lucide-react";
+  Info, Send, Video, Mic } from "lucide-react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import type { SortOption } from "../types/song";
 
@@ -493,15 +494,14 @@ export function HomePage({
           {isOwner && <div>
             <strong>디자인</strong>
             <Link to={`/books/${ownerId}/design`}><Palette size={16}/>노래책 꾸미기</Link>
-            <Link to={`/books/${ownerId}/overlay-settings`}><Radio size={16}/>방송 오버레이</Link>
-            <Link to={`/books/${ownerId}/overlay-studio`}><Video size={16}/>오버레이 스튜디오</Link>
+            {ownerId && <ObsMenu book={ownerId}/>}
           </div>}
           <div>
             <strong>일반</strong>
-            {ownBook && !loading && !error && <button type="button" onClick={() => {
+            {ownBook && !loading && !error && <button type="button" className="restore-helper" onClick={() => {
               setToolsOpen(false);
               helper.current?.show();
-            }}><Mic size={16}/>첫 방송 준비</button>}
+            }}><Mic size={16}/>처음 설정하기</button>}
             {hasMotion && <button className="motion-toggle" type="button" onClick={() => setMotionPaused(paused => !paused)}>
               {motionPaused ? "배경 효과 켜기" : "배경 효과 끄기"}
             </button>}
@@ -536,10 +536,10 @@ export function HomePage({
       {ownerId && songs.length > 0 && queue !== undefined && <LivePoll snapshot={queue?.snapshot} key={"poll-"+ownerId} book={ownerId} mode="banner" />}
 
       {ownBook && ownerId && !loading && !error && <FirstBroadcast ref={helper} key={ownerId} book={ownerId}
-        songs={songs} accepting={queue?.accepting} onPaste={() => setPasteOpen(true)}
+        songs={songs} accepting={queue?.accepting}
         preparing={preparing} onPrepare={() => setPreparing(true)} />}
 
-      <SearchBar
+      {songs.length > 0 && <SearchBar
         value={query}
         onChange={setQuery}
         favOnly={favOnly}
@@ -573,7 +573,7 @@ export function HomePage({
             )}
           </>
         }
-      />
+      />}
 
       {!query.trim() && !favOnly && !selectionMode && currentPage === 1 && (
         <FeaturedSongs songs={songs} brand={design.brand} destination={song =>
@@ -644,7 +644,7 @@ export function HomePage({
         </div>
       )}
 
-      {!loading && !error && (query.trim() || favOnly) && (
+      {!loading && !error && songs.length > 0 && (query.trim() || favOnly) && (
         <p role="status" className="px-5 lg:px-8 mb-3 text-sm text-[color:var(--book-chrome-muted)]">
           {favOnly ? "즐겨찾기" : "검색 결과"} {filtered.length}곡
         </p>
@@ -720,12 +720,12 @@ export function HomePage({
 
       {isOwner && (
         <details className="book-file-tools">
-          <summary>곡 관리 · 가사 찾기 · 가져오기 · 백업</summary>
+          <summary>{songs.length ? "곡 관리 · 가사 찾기 · 가져오기 · 백업" : "파일 가져오기 · JSON / CSV"}</summary>
           <div className="flex items-center justify-between mb-2">
             <div className="min-w-0 flex-1 pr-2">
-              <p className="text-[12px] font-medium text-[color:var(--book-chrome-text,rgba(255,255,255,0.7))]">노래 가져오기 · 내보내기</p>
+              <p className="text-[12px] font-medium text-[color:var(--book-chrome-text,rgba(255,255,255,0.7))]">{songs.length ? "노래 가져오기 · 내보내기" : "파일로 곡 등록"}</p>
               <p className="text-[11px] mt-0.5 text-[color:var(--book-chrome-muted,rgba(255,255,255,0.4))]">
-                곡 목록을 붙여넣어 한 번에 추가하거나, 파일로 옮기고 백업해요.
+                {songs.length ? "곡 목록을 붙여넣어 한 번에 추가하거나, 파일로 옮기고 백업해요." : "저장해 둔 JSON 또는 CSV 파일을 선택하세요."}
               </p>
             </div>
             <button
@@ -782,31 +782,27 @@ export function HomePage({
             </div>
           )}
 
-          <button type="button" className="book-paste" onClick={() => setPasteOpen(true)}>
+          {songs.length > 0 && <button type="button" className="book-paste" onClick={() => setPasteOpen(true)}>
             <ClipboardPaste size={17} aria-hidden /> 곡 목록 붙여넣기
-          </button>
+          </button>}
           {songs.length > 0 && <button type="button" className="book-paste" onClick={() => setPreparing(true)}>
             <AudioLines size={17} aria-hidden /> 가사 미리 찾기
           </button>}
           <div className="flex flex-wrap gap-2">
-            <button
+            {songs.length > 0 && <button
               type="button"
               onClick={handleExportJSON}
-              disabled={songs.length === 0}
-              title={songs.length === 0 ? "내보낼 노래가 아직 없어요" : undefined}
               className="disabled:opacity-40 flex items-center gap-1.5 text-[12.5px] px-3 py-1.5 rounded-full bg-[var(--book-chrome-surface,rgba(255,255,255,0.04))] border border-[color:var(--book-chrome-border,rgba(255,255,255,0.1))] text-[color:var(--book-chrome-muted,rgba(255,255,255,0.6))] transition-[filter] duration-150 hover:brightness-125 active:brightness-95"
             >
               <Download className="h-3.5 w-3.5" /> JSON 내보내기
-            </button>
-            <button
+            </button>}
+            {songs.length > 0 && <button
               type="button"
               onClick={handleExportCSV}
-              disabled={songs.length === 0}
-              title={songs.length === 0 ? "내보낼 노래가 아직 없어요" : undefined}
               className="disabled:opacity-40 flex items-center gap-1.5 text-[12.5px] px-3 py-1.5 rounded-full bg-[var(--book-chrome-surface,rgba(255,255,255,0.04))] border border-[color:var(--book-chrome-border,rgba(255,255,255,0.1))] text-[color:var(--book-chrome-muted,rgba(255,255,255,0.6))] transition-[filter] duration-150 hover:brightness-125 active:brightness-95"
             >
               <Download className="h-3.5 w-3.5" /> CSV 내보내기
-            </button>
+            </button>}
             <button
               type="button"
               onClick={handleImportClick}
@@ -815,14 +811,13 @@ export function HomePage({
             >
               <Upload className="h-3.5 w-3.5" /> {importing ? "확인 중..." : "JSON/CSV 가져오기"}
             </button>
-            <button
+            {songs.length > 0 && <button
               type="button"
               onClick={() => setShowMrBatch(true)}
-              disabled={songs.length === 0}
               className="disabled:opacity-40 flex items-center gap-1.5 text-[12.5px] px-3 py-1.5 rounded-full bg-[var(--book-chrome-surface,rgba(255,255,255,0.04))] border border-[color:var(--book-chrome-border,rgba(255,255,255,0.1))] text-[color:var(--book-chrome-muted,rgba(255,255,255,0.6))] transition-[filter] duration-150 hover:brightness-125 active:brightness-95"
             >
               <Video className="h-3.5 w-3.5" /> MR 없는 곡 자동 검색
-            </button>
+            </button>}
             <input
               ref={fileInputRef}
               type="file"

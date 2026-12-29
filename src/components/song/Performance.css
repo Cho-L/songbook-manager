@@ -87,7 +87,7 @@
   border-radius: 0 0 1.35rem 1.35rem;
 }
 .stage-reader:focus-visible { outline: 2px solid var(--stage-ink); outline-offset: -3px; }
-.stage-reader p { padding: .55em .85em; border-left: 4px solid transparent; border-radius: .7rem; overflow-wrap: anywhere; font-weight: 550; }
+.stage-reader p { padding: .55em .85em; border-left: 4px solid transparent; border-radius: .7rem; overflow-wrap: anywhere; word-break:keep-all; text-wrap:balance; font-weight: 550; }
 .stage-reader p[data-role=current] {
   border-left-color: var(--book-accent);
   color: var(--stage-ink);
@@ -225,10 +225,27 @@
   .concert-tools { justify-content: flex-end; }
 }
 
-.stage-recording { display:flex; flex-wrap:wrap; align-items:baseline; gap:.45rem 1rem; margin-top:.8rem; }
+.stage-recording {
+  display:flex; flex-wrap:wrap; align-items:baseline; gap:.35rem;
+  margin-top:.75rem; padding:.25rem; width:fit-content; max-width:100%;
+  background:var(--stage-soft); border:1px solid var(--stage-line); border-radius:1rem;
+}
 .stage-recording .chapter-launch, .stage-recording details { margin:0; }
-.stage-recording summary { display:list-item; font-size:.84rem; min-height:2.5rem; padding:.5rem .85rem; border-radius:1.25rem; border:1px solid var(--stage-line); background:var(--stage-soft); }
-.stage-recording details[open] { width:100%; padding:.8rem; border:1px solid var(--stage-line); border-radius:1rem; }
-.stage-recording details[open] summary { padding-inline:0; border:none; background:none; }
+.stage-recording .chapter-launch, .stage-recording summary {
+  padding:.55rem .8rem; min-height:2.6rem; border-radius:.75rem; font-size:.86rem;
+  border:0; color:var(--stage-ink); font-weight:600; cursor:pointer;
+}
+.stage-recording .chapter-launch[data-live=true] { background:#143e38; color:#bcffe6; }
+.stage-recording summary { display:list-item; }
+.stage-recording summary:hover,.stage-recording .chapter-launch:not([data-live=true]):hover { background:var(--stage-tint); }
+.stage-recording details[open] { width:100%; padding:.5rem .8rem; border-top:1px solid var(--stage-line); }
+.stage-recording details[open] summary { padding-inline:0; }
+.concert-stage[data-focus=true] .stage-heading { margin-bottom:.7rem; }
+.concert-stage[data-focus=true] .stage-recording {
+  margin-top:.25rem; padding:0; background:transparent; border-color:transparent; gap:.25rem;
+}
+.concert-stage[data-focus=true] .stage-recording :is(summary,.chapter-launch) { padding:.4rem .55rem; min-height:2rem; font-size:.8rem; }
+.concert-stage[data-focus=true] .stage-recording summary span { display:none; }
+.concert-stage[data-focus=true] .stage-main:has(.stage-reader p) .lyrics-tools:has(>details:not([open])) { display:none; }
 .stage-heading h1 { overflow-wrap:anywhere; }
 .stage-heading::before { bottom:auto; height:3.9rem; }

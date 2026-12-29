@@ -350,9 +350,9 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
           </div>
         </div>
         <p className={`text-sm break-words ${tones.muted}`}>{song.artist}</p>
-        {(chapterBook || directBook) && <div className="stage-recording">
-        {chapterBook && <BroadcastChapters key={chapterBook} book={chapterBook} track={song} />}
-        {directBook && <RecordPerformance key={playerContainerId} bookId={directBook} onComplete={recorder.mark} />}
+        {(chapterBook || directBook) && <div className="stage-recording" role="group" aria-label="방송 및 공연 기록">
+          {chapterBook && <BroadcastChapters key={chapterBook} book={chapterBook} track={song} />}
+          {directBook && <RecordPerformance key={playerContainerId} bookId={directBook} onComplete={recorder.mark} />}
         </div>}
         {rehearsal && ownerId && song.ownerId === ownerId && canManageBook(currentUser, ownerId) && (
           <div className="mt-2">
