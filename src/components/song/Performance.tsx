@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AudioLines, Languages, LocateFixed, Music2, Pause, Play, RotateCcw, RotateCw } from "lucide-react";
+import type { useExternalClock } from "../../hooks/useExternalClock";
 import type { YouTubePlayerState } from "../../hooks/useYouTubePlayer";
 import type { LyricTranslationControl } from "../../hooks/useLyricTranslation";
 import type { LyricLine } from "../../utils/lyrics";
@@ -124,4 +125,27 @@ export function StageLyrics({ lines, index, synced, font, color, anchor, transla
       </div>
     </section>
   );
+}
+
+export function ExternalLyrics({ timer }: { timer: ReturnType<typeof useExternalClock> }) {
+  return <section className="external-lyrics" aria-label="외부 반주 가사 타이머">
+    <div>
+      <strong>외부 반주</strong>
+      {timer.active
+        ? <span className="tabular-nums">{clock(timer.elapsed)} · {timer.running ? "가사 진행 중" : "일시정지"}</span>
+        : <span>다른 앱에서 반주를 틀 때 함께 눌러 주세요.</span>}
+    </div>
+    <div>
+      <button type="button" onClick={() => timer.change("toggle")}>
+        {timer.running ? <Pause size={15}/> : <Play size={15}/>}
+        {!timer.active ? "가사 시작" : timer.running ? "가사 일시정지" : "가사 계속"}
+      </button>
+      {timer.active && <>
+        <button type="button" onClick={() => timer.change(-1)}>−1초</button>
+        <button type="button" onClick={() => timer.change(1)}>+1초</button>
+        <button type="button" onClick={() => timer.change("reset")}>초기화</button>
+      </>}
+    </div>
+    {timer.active && <small>가사가 늦으면 +1초, 빠르면 −1초를 눌러요.</small>}
+  </section>;
 }

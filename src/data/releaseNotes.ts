@@ -8,6 +8,15 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 42,
+    date: "2026-12-29",
+    title: "다른 앱으로 반주를 틀 때도 가사를 넘길 수 있어요",
+    changes: [
+      { title: "외부 반주", description: "MR 영상 없이 싱크 가사가 있는 곡에서 반주에 맞춰 가사 시작을 누르세요. 노래 부르기와 공연 모드에서 가사와 OBS 자막이 함께 진행돼요." },
+      { title: "시간 조절", description: "반주를 멈출 때는 가사도 일시정지하세요. 가사가 늦으면 +1초, 빠르면 −1초로 조절하세요." },
+    ],
+  },
+  {
     version: 41,
     date: "2026-12-29",
     title: "곡 등록과 OBS 화면 선택이 간단해졌어요",

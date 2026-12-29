@@ -18,7 +18,8 @@ import { getBookAppearance } from "../utils/bookAppearance";
 import { getChromeCssVars, hasLowTextContrast } from "../utils/color";
 import { RehearsalFollowUpEditor } from "../components/song/RehearsalFollowUpEditor";
 import { ConcertRequestPanel } from "../components/song/ConcertRequestPanel";
-import { StageLyrics, Transport } from "../components/song/Performance";
+import { useLyricPlayback } from "../hooks/useExternalClock";
+import { ExternalLyrics, StageLyrics, Transport } from "../components/song/Performance";
 import { useConcertRequestHandoff } from "../hooks/useConcertRequestHandoff";
 import { useLivePublisher } from "../hooks/useLivePublisher";
 import { useAccountLiveKey } from "../hooks/useAccountLiveKey";
@@ -227,7 +228,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
 
   const savedLines = useMemo(() => parseLyrics(song?.lyrics), [song?.lyrics]);
   const { lines: lyricLines, previewLines, control: translation } = useLyricTranslation(song?.id, savedLines, currentUser && currentUser.id === ownerId ? ownerId : undefined);
-  const isSynced = hasTimestamps(lyricLines) && Boolean(song?.youtubeVideoId);
+  const timed = hasTimestamps(lyricLines);
 
   const playerContainerId = song
     ? `concertmode-yt-player-${song.id}-${restartKey}${requested ? `-${requested.request.id}` : ""}`
@@ -247,10 +248,14 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
     },
     chapterBook && song ? time => markTrack(chapterBook,song,time) : undefined
   );
-  const { currentTime, duration, playbackError, phase, seekCount, getNow, getRate } = player;
+  const { duration, playbackError } = player;
+  const { timer, currentTime, phase, seekCount, getNow, getRate } = useLyricPlayback(
+    player, song && timed && !song.youtubeVideoId && !finished ? JSON.stringify([ownerId, playerContainerId, rehearsal]) : undefined
+  );
+  const isSynced = timed && (Boolean(song?.youtubeVideoId) || timer.active);
   // SongMode 에서 맞춰 둔 곡별 가사 싱크 보정값을 그대로 쓴다 (공연 화면에는 조절 버튼이 없다)
   const lyricOffset = useLyricOffset(song?.id);
-  const offsetSec = auto.applied ? 0 : lyricOffset.offset;
+  const offsetSec = timer.available || auto.applied ? 0 : lyricOffset.offset;
   const currentLineIndex = isSynced ? findCurrentLyricIndex(lyricLines, currentTime - offsetSec) : -1;
 
   useAccountLiveKey(ownerId, !rehearsal && Boolean(currentUser && currentUser.id === ownerId));
@@ -472,7 +477,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
           </p>
         {(chapterBook || directBook) && <div className="stage-recording" role="group" aria-label="방송 및 공연 기록">
           {chapterBook && <BroadcastChapters key={chapterBook} book={chapterBook} track={song} />}
-          {directBook && <RecordPerformance key={playerContainerId} bookId={directBook} onComplete={recorder.mark} />}
+          {directBook && <RecordPerformance external={timer.available} key={playerContainerId} bookId={directBook} onComplete={recorder.mark} />}
         </div>}
           {rehearsal && ownerId && song.ownerId === ownerId && canManageBook(currentUser, ownerId) && (
             <div className="mt-3">
@@ -598,6 +603,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
         </div>
         <div className="stage-main">
           <AutoLyricsBar auto={auto} currentTime={currentTime} mrDuration={duration} />
+          {timer.available && <ExternalLyrics timer={timer}/>}
           <StageLyrics key={playerContainerId} lines={previewLines} index={currentLineIndex} synced={isSynced} translation={translation}
             font={`${CONCERT_LYRICS_SCALE[focusLyrics ? focusIndex : lyricsIndex]} ${LYRICS_FONT_FAMILY_CLASS[preferences.fontFamily] ?? ""}`}
             color={hasLowTextContrast(design.textColor, design.backgroundColor) ? CHROME_TEXT : design.textColor} />

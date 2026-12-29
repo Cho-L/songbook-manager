@@ -40,7 +40,8 @@ import { usePreferences } from "../hooks/usePreferences";
 import { getChromeCssVars, getChromeTones, isLightBackground, hasLowTextContrast } from "../utils/color";
 import { RehearsalFollowUpEditor } from "../components/song/RehearsalFollowUpEditor";
 import { FavoriteButton } from "../components/song/FavoriteButton";
-import { StageLyrics, Transport } from "../components/song/Performance";
+import { useLyricPlayback } from "../hooks/useExternalClock";
+import { ExternalLyrics, StageLyrics, Transport } from "../components/song/Performance";
 import { useLivePublisher } from "../hooks/useLivePublisher";
 import { useRequesterName } from "../hooks/useRequesterName";
 import { useAccountLiveKey } from "../hooks/useAccountLiveKey";
@@ -102,7 +103,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
 
   const savedLines = useMemo(() => parseLyrics(song?.lyrics), [song?.lyrics]);
   const { lines: lyricLines, previewLines, control: translation } = useLyricTranslation(song?.id, savedLines, currentUser && currentUser.id === ownerId ? ownerId : undefined);
-  const isSynced = hasTimestamps(lyricLines) && Boolean(song?.youtubeVideoId);
+  const timed = hasTimestamps(lyricLines);
   const isInPlaylist = Boolean(playlistId) && playlistSongIds.length > 0;
 
   function goToNextInPlaylist() {
@@ -156,10 +157,14 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
     },
     chapterBook && song ? time => markTrack(chapterBook,song,time) : undefined
   );
-  const { currentTime, duration, playbackError, phase, seekCount, getNow, getRate } = player;
+  const { duration, playbackError } = player;
+  const { timer, currentTime, phase, seekCount, getNow, getRate } = useLyricPlayback(
+    player, song && timed && !song.youtubeVideoId ? JSON.stringify([ownerId, playerContainerId, rehearsal]) : undefined
+  );
+  const isSynced = timed && (Boolean(song?.youtubeVideoId) || timer.active);
   // 곡별 가사 싱크 보정(이 브라우저에 저장). 자동 찾은 가사는 기존 "싱크 보정(warp)"이 이미 시간표에 반영돼 있으니 중복 적용하지 않는다.
   const lyricOffset = useLyricOffset(song?.id);
-  const offsetSec = auto.applied ? 0 : lyricOffset.offset;
+  const offsetSec = timer.available || auto.applied ? 0 : lyricOffset.offset;
   // "현재 부분이 싱크 시작": 노래가 지금 부르는 가사 줄을 골라 누르면, 그 줄의 원래 시간과 현재 재생 시간의 차이로 전체 가사를 한 번에 옮긴다
   const [anchorMode, setAnchorMode] = useState(false);
   const [anchorIdx, setAnchorIdx] = useState<number | null>(null);
@@ -352,7 +357,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
         <p className={`text-sm break-words ${tones.muted}`}>{song.artist}</p>
         {(chapterBook || directBook) && <div className="stage-recording" role="group" aria-label="방송 및 공연 기록">
           {chapterBook && <BroadcastChapters key={chapterBook} book={chapterBook} track={song} />}
-          {directBook && <RecordPerformance key={playerContainerId} bookId={directBook} onComplete={recorder.mark} />}
+          {directBook && <RecordPerformance external={timer.available} key={playerContainerId} bookId={directBook} onComplete={recorder.mark} />}
         </div>}
         {rehearsal && ownerId && song.ownerId === ownerId && canManageBook(currentUser, ownerId) && (
           <div className="mt-2">
@@ -460,7 +465,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
             </button>
           </div>
 
-          {isSynced && !auto.applied && (
+          {isSynced && !timer.available && !auto.applied && (
             <div
               className={`flex items-center gap-1 rounded-full border px-1 py-1 ${tones.chipBg} ${tones.chipBorder}`}
               role="group"
@@ -487,7 +492,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
             </div>
           )}
 
-          {isSynced && (
+          {isSynced && !timer.available && (
             <button
               type="button"
               onClick={() => {
@@ -557,7 +562,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
             </button>
           )}
         </div>
-        {isSynced && anchorMode && (
+        {isSynced && !timer.available && anchorMode && (
           <div className={`basis-full flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 ${tones.chipBg} ${tones.chipBorder}`} data-testid="anchor-panel">
             <span className={`text-[12px] ${tones.base}`}>지금 노래가 나오는 가사 줄을 눌러 고른 뒤, 아래 버튼을 눌러 주세요. 모든 줄이 같은 만큼 함께 움직여요.</span>
             <button
@@ -695,6 +700,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
           <AutoLyricsBar auto={auto} currentTime={currentTime} mrDuration={duration} />
         </div>
 
+          {timer.available && <ExternalLyrics timer={timer}/>}
           <StageLyrics key={song.id} lines={previewLines} index={currentLineIndex} synced={isSynced} translation={translation}
             font={`${LYRICS_SCALE_CLASS[lyricsIndex]} ${LYRICS_FONT_FAMILY_CLASS[preferences.fontFamily] ?? ""}`}
             color={hasLowTextContrast(preferences.lyricsColor, preferences.backgroundColor) ? "var(--book-chrome-text)" : preferences.lyricsColor}
