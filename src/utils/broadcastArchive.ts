@@ -60,3 +60,18 @@ export function archiveSummary(list:Recording[]) {
   const pick = ranked.filter(s=>s.last<latest).sort((a,b)=>a.last-b.last)[0];
   return {total,unique:ranked.length,top:ranked[0],pick};
 }
+
+// The current chapter stays editable even if the separate archive write fails.
+export function archiveFinishedShow(book: string, sheet: Sheet, now: number, store: Pick<Storage, "getItem" | "setItem"> = localStorage) {
+  const entry = recording(sheet, now);
+  if (!entry) return "empty";
+  const key = archiveKey(book);
+  const raw = store.getItem(key);
+  const list = parseArchive(raw);
+  const existing = list.find(item => item.start === entry.start);
+  if (existing) return JSON.stringify(existing) === JSON.stringify(entry) ? "saved" : "conflict";
+  if (list.length >= broadcastLimit) return "full";
+  if (store.getItem(key) !== raw) return "conflict";
+  store.setItem(key, JSON.stringify(addRecording(list, entry)));
+  return "saved";
+}

@@ -1,4 +1,4 @@
-export type Sheet = { start:number; lines:string[]; closed:boolean; end?:number; tracks?:{title:string;artist:string}[] };
+export type Sheet = { start:number; lines:string[]; closed:boolean; externalLyrics?:boolean; end?:number; tracks?:{title:string;artist:string}[] };
 export const chapterKey = (book:string) => "songbook:chapters:v1:" + book;
 export const active = (sheet:Sheet, now:number) =>
   !sheet.closed && now >= sheet.start && now - sheet.start < 12 * 3600000;
@@ -45,4 +45,12 @@ export function saveSheet(book:string, sheet:Sheet|null) {
   if (sheet) localStorage.setItem(chapterKey(book),JSON.stringify(sheet));
   else localStorage.removeItem(chapterKey(book));
   window.dispatchEvent(new Event("songbook:chapters"));
+}
+
+export function appendExternal(sheet: Sheet, now: number, title: string, artist: string) {
+  if (sheet.externalLyrics !== true || !Array.isArray(sheet.tracks)) return sheet;
+  const last = sheet.tracks.at(-1);
+  // Restarting the timer or switching screens on the same song is not a new chapter.
+  if (last?.title === title && last.artist === artist) return sheet;
+  return append(sheet, now, title, artist);
 }
