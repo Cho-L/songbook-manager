@@ -68,3 +68,9 @@
 .viewer-room .viewer-send { flex-shrink:0; }
 .viewer-room :is(.viewer-state,.viewer-send) { white-space:nowrap; }
 .viewer-sort button { min-height:40px; }
+.viewer-intro { position:relative; isolation:isolate; overflow:hidden; }
+.viewer-cover { position:absolute; inset:0 0 0 auto; z-index:-1; width:52%; height:100%; object-fit:cover; object-position:75% center; mask-image:linear-gradient(90deg,transparent,black 80%); }
+.viewer-identity { display:flex; align-items:center; gap:.65rem; color:var(--book-chrome-text); font-family:var(--book-heading-font,inherit); margin-bottom:.6rem; overflow-wrap:anywhere; }
+.viewer-identity img { width:2rem; height:2rem; flex:none; border-radius:50%; object-fit:cover; }
+@media(min-width:840px) { .viewer-intro:has(.viewer-cover) { padding-right:42%; } }
+@media(max-width:839px) { .viewer-cover { opacity:.15; } }

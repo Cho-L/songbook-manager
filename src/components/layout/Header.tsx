@@ -1,3 +1,4 @@
+import { finishStyle, type Finish } from "../../utils/studioFinish";
 import { ChannelLinks } from "../BookBrand";
 import type { BookBrand } from "../../utils/bookBrand";
 import { StageMotion } from "../StageMotion";
@@ -7,6 +8,8 @@ import { Music2, Star } from "lucide-react";
 import "./BookHeader.css";
 
 interface HeaderProps {
+  finish?: Finish;
+  accent?: string;
   brand?: BookBrand;
   motion?: boolean;
   backdrop?: BookBackdrop;
@@ -19,9 +22,10 @@ interface HeaderProps {
   children?: ReactNode;
 }
 
-export function Header({ brand, motion, backdrop, availability, accepting, title = "나의 노래책", description, totalCount, favoriteCount, children }: HeaderProps) {
+export function Header({ finish, accent, brand, motion, backdrop, availability, accepting, title = "나의 노래책", description, totalCount, favoriteCount, children }: HeaderProps) {
   return (
-    <header className="book-cover">
+    <header className="book-cover" data-finish={finish}>
+      {finish && accent && <div className="signature-frame" aria-hidden style={finishStyle(finish, accent)}/>}
       {brand?.banner || (backdrop && isStageBackdrop(backdrop)) ? (
         <>
           <img className="book-panorama" src={brand?.banner || `/stage/${backdrop}.svg`} alt="" />
@@ -45,6 +49,9 @@ export function Header({ brand, motion, backdrop, availability, accepting, title
           </div>
         </div>
       </div>
+      {finish && <div className="cover-label" aria-hidden="true">
+        <span/> SONGBOOK <span/>
+      </div>}
       <h1 className="font-serif">{title}</h1>
       {description && <p>{description}</p>}
       {brand && <ChannelLinks brand={brand}/>}

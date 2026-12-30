@@ -111,3 +111,15 @@
   .stage-gallery img { transition: transform .3s; }
   .stage-gallery button:hover img { transform: scale(1.06); }
 }
+.signature-picker { min-width:0; margin:1rem 0 0; }
+.signature-picker legend { font-size:1.05rem; font-weight:700; }
+.signature-picker > div { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.65rem; margin-top:.6rem; }
+.design-studio .signature-picker button { position:relative; isolation:isolate; overflow:hidden; justify-content:flex-start; padding:1rem; min-height:6rem; border:1px solid #ffffff30; }
+.signature-picker button img,.signature-picker button span { position:absolute; inset:0; height:100%; width:100%; object-fit:cover; object-position:75% center; z-index:-1; }
+.signature-picker img { mask-image:linear-gradient(90deg,transparent 12%, black 92%); }
+.signature-picker strong { font-size:1.05rem; text-shadow:0 1px 5px #000; }
+.signature-picker button[aria-pressed=true] { outline:2px solid currentColor; outline-offset:2px; }
+@media(max-width:700px) {
+  .signature-picker > div { grid-template-columns:1fr; }
+  .design-studio .signature-picker button { min-height:3.8rem; }
+}

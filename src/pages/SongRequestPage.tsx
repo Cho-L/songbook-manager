@@ -1,3 +1,6 @@
+import { signatureFor, coverImage } from "../utils/signatureLooks";
+import { finishStyle } from "../utils/studioFinish";
+import { isStageBackdrop } from "../types/bookDesign";
 import { viewerRefreshMs } from "../utils/publicPoll";
 import { ViewerQueue } from "../components/ViewerQueue";
 import { LivePoll } from "../components/LivePoll";
@@ -180,6 +183,7 @@ export function SongRequestPage({ songs, loading, error }: Props) {
   const closed = queue !== null && !queue.accepting;
   const available = availableOnly ? matched.filter((s) => !statusOf(s) && !sentIds.has(s.id)) : matched;
   const results = selectedSong ? [selectedSong] : available.slice(0, shown);
+  const cover = coverImage(design.brand.banner, isStageBackdrop(design.backdrop) ? design.backdrop : undefined);
   const bookTitle = design.title || (ownerName ? ownerName + "의 노래책" : "노래책");
   const backSearch = query.trim() ? "?" + new URLSearchParams({ q: query }) : "";
 
@@ -232,7 +236,12 @@ export function SongRequestPage({ songs, loading, error }: Props) {
           <span aria-hidden> / </span>
           <Link to={`/books/${ownerId}${backSearch}`} className="truncate">{bookTitle}</Link>
         </nav>
-        <header className="viewer-intro mb-5">
+        <header className="viewer-intro mb-5" style={finishStyle(signatureFor(design)?.finish,design.accentColor)}>
+          {cover && <img className="viewer-cover" src={cover} alt=""/>}
+          <div className="viewer-identity">
+            {design.brand.avatar && <img src={design.brand.avatar} alt=""/>}
+            <strong>{bookTitle}</strong>
+          </div>
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">신청곡 보내기</h1>
             <span className="viewer-state" role="status" data-open={queue?.accepting && !queueError}>

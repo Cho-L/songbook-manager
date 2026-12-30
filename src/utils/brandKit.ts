@@ -1,3 +1,4 @@
+import { signatureFor } from "./signatureLooks";
 import { isStageBackdrop, type BookDesign } from "../types/bookDesign";
 import { cleanBrand } from "./bookBrand";
 import { hasLowTextContrast } from "./color";
@@ -10,6 +11,7 @@ export function brandKit(design: BookDesign) {
   const text = hex(design.textColor, fallback);
   const accent = hex(design.accentColor, fallback);
   return {
+    finish: signatureFor(design)?.finish,
     bg, text: readable(text) ? text : fallback, accent: readable(accent) ? accent : fallback,
     cardAccent: hasLowTextContrast(accent, "#101320") ? "#ffffff" : accent,
     font: design.font === "serif" ? "serif" : design.font === "clean" ? "sans" : undefined,

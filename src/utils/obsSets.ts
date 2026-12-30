@@ -101,7 +101,7 @@ export function brandSet(base: ShowSet, kit: import("./brandKit").BrandKit): Sho
   const overlay = (kind: "song" | "lyrics") => {
     const current = base[kind];
     return sanitizeStudioConfig(kind, {
-      box: { ...current.box, borderColor: kit.accent },
+      box: { ...current.box, finish: kit.finish ?? current.box.finish, borderColor: kit.accent },
       overlay: {
         ...current.overlay, useBookAccent: false, accent: kit.accent.slice(1),
         bgColor: kit.bg.slice(1), textColor: kit.text.slice(1), subColor: kit.text.slice(1),
@@ -112,7 +112,7 @@ export function brandSet(base: ShowSet, kit: import("./brandKit").BrandKit): Sho
   return {
     song: overlay("song"), lyrics: overlay("lyrics"),
     queue: sanitizeStudioConfig("queue", {
-      box: { ...base.queue.box, borderColor: kit.accent },
+      box: { ...base.queue.box, finish: kit.finish ?? base.queue.box.finish, borderColor: kit.accent },
       queue: { ...base.queue.queue, ac: kit.accent, bgc: kit.bg, tc: kit.text, bg: 100 },
     }),
   };

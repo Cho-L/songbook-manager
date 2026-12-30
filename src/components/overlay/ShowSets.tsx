@@ -148,16 +148,16 @@ function Library({ book, kind, applied, preview, close }: Props & { close: () =>
             {selection===scene.image && <Check size={18}/>}
           </button>)}
         </div>
-        <details className="show-more"><summary>노래책 색상 및 기존 디자인</summary>
+        <h3>노래책과 맞추기</h3>
         <div className="show-looks">
           <button className="col-span-full" disabled={!kit} aria-pressed={selection === "book"} onClick={() => choose("book")}
-            style={kit ? {backgroundColor:kit.bg,color:kit.text,borderColor:kit.accent} : undefined}>
+            style={kit ? {backgroundColor:kit.bg,color:kit.text,borderColor:kit.accent,...finishStyle(kit.finish,kit.accent)} : undefined}>
             <span>내 노래책 디자인</span>
             {kit && <span style={{color:kit.accent}}>{selection === "book" ? "✓ 선택됨" : "● 미리보기"}</span>}
           </button>
         </div>
         <p>{error ? "노래책 디자인을 읽지 못했어요." : "노래책 색상과 현재 곡·가사 글꼴을 가져와요. 가독성을 위해 색상을 보정하고 배경을 불투명하게 바꿔요."}</p>
-        <h3>추천 디자인</h3>
+        <details className="show-more"><summary>다른 추천 디자인</summary>
         <div className="show-looks">
           {looks.map(look => <button key={look.image} aria-pressed={selection === look.image}
             onClick={() => choose(look.image)} style={{ backgroundImage: `linear-gradient(90deg,#0a0c1bf5,#0a0c1b16),url(/stage/${look.image}.svg)` }}>
