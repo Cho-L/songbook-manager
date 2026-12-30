@@ -10,7 +10,7 @@ import { LyricsReceiverStatus } from "../components/overlay/LyricsReceiverStatus
 import { ConcertRecoveryPanel } from "../components/song/ConcertRecoveryPanel";
 import { confirmAsync, notify } from "../components/ui/feedback";
 import { useImeSafeInput } from "../hooks/useImeSafeInput";
-import { adminOverlayConfigs } from "../services/overlayConfigRepository";
+import { usePreflight, useSavedLyricsDesign } from "../hooks/usePreflight";
 import { playlistRepository } from "../services/playlistRepository";
 import { getAdminRequestRepository } from "../services/songRequestRepository";
 import type { Playlist } from "../types/playlist";
@@ -18,7 +18,7 @@ import type { Song } from "../types/song";
 import { PROFILE_NAME_MAX } from "../types/overlay";
 import { broadcastPrepPreferencesKey, deleteBroadcastPrepPreset, readBroadcastPrepPreferences, rememberBroadcastPrepRehearsal, removeRehearsalFollowUp, saveBroadcastPrepPreset, type BroadcastPrepPreset, type RecentRehearsal } from "../utils/broadcastPrepPreferences";
 import { toLiveSong, type LiveState } from "../utils/liveBroadcast";
-import { checkSong } from "../utils/playlistPrep";
+import { captionCheck } from "../utils/preflight";
 import { preparedLyrics } from "../lyrics/prepareBook";
 import { defaultStudioConfig, toStoredConfig, type StudioConfig } from "../utils/overlayStudio";
 import { searchSongs } from "../utils/search";
@@ -48,13 +48,19 @@ function PrepPreview({ song, config }: { song?: Song; config: StudioConfig }) {
   const prepared = song && preparedLyrics(song);
   const savedLines = prepared?.lines ?? [];
   const lines = savedLines.length ? savedLines : SAMPLE_LINES;
+  const [position, setPosition] = useState(0);
+  const [split, setSplit] = useState(true);
+  const [reading, setReading] = useState(true);
+  const index = Math.min(position, lines.length - 1);
+  const line = lines[index];
+  const gaps = captionCheck(lines, config.overlay);
   const live: LiveState = {
     v: 1, ts: 0, bookId: "preview", mode: "song",
     song: song ? toLiveSong(song) : { id: "sample", title: "별이 내리는 밤", artist: "샘플 곡" },
     lines: lines.map((line) => line.text),
     trans: lines.map((line) => line.trans ?? ""),
     pron: lines.map((line) => line.pron ?? ""),
-    lineIndex: Math.min(1, lines.length - 1), synced: true, index: 0, total: 1, queue: [],
+    lineIndex: index, synced: true, index: 0, total: 1, queue: [],
   };
   const { w, h, padding, borderW, borderColor, radius } = config.box;
   const scale = Math.min(size.width / w, size.height / h);
@@ -62,6 +68,21 @@ function PrepPreview({ song, config }: { song?: Song; config: StudioConfig }) {
 
   return (
     <>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+        <label><input type="checkbox" checked={split} onChange={e => setSplit(e.target.checked)} /> 내 화면 함께 보기</label>
+        {split && <label><input type="checkbox" checked={reading} onChange={e => setReading(e.target.checked)} /> 내 화면 발음 우선</label>}
+      </div>
+      <div className={split ? "grid gap-3 sm:grid-cols-2" : ""}>
+        {split && <div className="min-w-0">
+          <p className="mb-1 text-xs text-[#e2c7ff]">내 화면 예시</p>
+          <div className="flex aspect-video flex-col justify-center gap-2 rounded-xl bg-[#100d19] p-3 text-center [overflow-wrap:anywhere]">
+            <strong className="text-lg text-white">{reading && line.pron?.trim() ? line.pron : line.text}</strong>
+            {line.pron?.trim() && <span className="text-sm text-[#decff3]">{reading ? line.text : line.pron}</span>}
+            {lines[index + 1] && <span className="text-xs text-[#b7accb]">다음 · {(reading && lines[index+1].pron?.trim()) || lines[index+1].text}</span>}
+          </div>
+        </div>}
+        <div className="min-w-0">
+        <p className="mb-1 text-xs text-[#e2c7ff]">시청자 화면 예시</p>
       <div
         ref={canvas}
         className="relative isolate grid aspect-video w-full place-items-center overflow-hidden rounded-xl bg-[#21162c] bg-cover bg-center"
@@ -82,8 +103,23 @@ function PrepPreview({ song, config }: { song?: Song; config: StudioConfig }) {
           </div>
         )}
       </div>
+        </div>
+      </div>
+      <div className="mt-3 flex items-center gap-2 text-sm">
+        <button type="button" className="min-h-10 px-1 disabled:opacity-40" disabled={!index} onClick={() => setPosition(index-1)}>이전</button>
+        <input className="min-w-0 flex-1 accent-purple-400" type="range" aria-label="미리보기 가사 줄" min={1} max={lines.length} value={index+1} onChange={e => setPosition(+e.target.value-1)} />
+        <span className="tabular-nums">{index+1}/{lines.length}</span>
+        <button type="button" className="min-h-10 px-1 disabled:opacity-40" disabled={index === lines.length-1} onClick={() => setPosition(index+1)}>다음</button>
+      </div>
+      {savedLines.length > 0 && <div className="flex flex-wrap gap-2 text-xs">
+        {[gaps.blank, gaps.partial].map((list, i) => list.length > 0 && <button type="button" key={i}
+          className="rounded-lg border border-amber-300/40 bg-amber-200/10 px-3 py-2 text-amber-100"
+          onClick={() => setPosition(list.find(n => n > index) ?? list[0])}>
+          {i ? "일부 자막 없음" : "자막 공백"} {list.length}줄 · {list.includes(index) ? "현재 줄 포함" : "위치 보기"} ↗
+        </button>)}
+      </div>}
       <p className="mt-2 text-xs leading-relaxed text-[#b7accb]">
-        {prepared?.local ? "이 브라우저에서 찾은 가사" : savedLines.length ? "곡에 저장된 가사" : "샘플 가사"}로 보는 미리보기예요.
+        {prepared?.local ? "이 브라우저에서 찾은 가사" : savedLines.length ? "곡에 저장된 가사" : "샘플 가사"} 기준이에요. 미리보기 조작은 저장하거나 송출하지 않아요.
       </p>
     </>
   );
@@ -116,7 +152,7 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
   const [playlistsFailed, setPlaylistsFailed] = useState(false);
   const [entries, setEntries] = useState<{ id: string; songIds: string[] | null } | null>(null);
   const [accepting, setAccepting] = useState<boolean | "error" | null>(null);
-  const [overlay, setOverlay] = useState<StudioConfig | "error" | null | undefined>(undefined);
+  const overlay = useSavedLyricsDesign(ownerId);
   const [preferences, setPreferences] = useState(() => readBroadcastPrepPreferences(ownerId));
   const [presetId, setPresetId] = useState("");
   const [presetName, setPresetName] = useState("");
@@ -140,10 +176,6 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
       void getAdminRequestRepository().getSettings(ownerId).then(
         (settings) => { if (isLatest()) setAccepting(settings.accepting); },
         () => { if (isLatest()) setAccepting("error"); },
-      );
-      void adminOverlayConfigs.load(ownerId, "lyrics").then(
-        (saved) => { if (isLatest()) setOverlay(saved.config); },
-        () => { if (isLatest()) setOverlay("error"); },
       );
     }
     refreshBroadcastSettings();
@@ -180,7 +212,11 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
     const song = songsById.get(id);
     return song ? [song] : [];
   });
-  const checks = selectedSongs.map(checkSong);
+  const { inspect, toggle } = usePreflight(activePreset?.config ?? overlay);
+  const checks = selectedSongs.map(inspect);
+  const [previewId, setPreviewId] = useState("");
+  const compared = selectedSongs.find(s => s.id === previewId) ?? selectedSongs[0];
+  const details = checks.filter(c => c.issues.length || c.external || c.captions?.partial.length);
   const needsReview = checks.filter((entry) => entry.issues.length > 0);
   const previewSong = selectedSongs[0];
   const canRehearse = !loading && !error && Boolean(previewSong);
@@ -280,13 +316,16 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
         <section className={`${panel} p-4 sm:p-5`} aria-labelledby="prep-preview">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <h2 id="prep-preview" className="text-lg font-semibold">가사 오버레이 미리보기</h2>
+            <h2 id="prep-preview" className="text-lg font-semibold">두 화면 리허설</h2>
             <span className="min-w-0 max-w-full text-xs text-[#cebfe0] [overflow-wrap:anywhere]">
               {activePreset ? `미리보기 · ${activePreset.name}` : overlay === undefined ? "설정 확인 중" : overlay === "error" ? "조회 실패 · 기본 디자인" : overlay ? "저장된 설정" : "기본 디자인"}
             </span>
           </div>
           <LyricsReceiverStatus key={ownerId} bookId={ownerId} />
-          <PrepPreview song={previewSong} config={previewConfig} />
+          {selectedSongs.length > 1 && <select aria-label="미리 볼 곡" className="my-2 w-full rounded-lg bg-[#2a2337] p-2" value={compared?.id} onChange={e => setPreviewId(e.target.value)}>
+            {selectedSongs.map(song => <option value={song.id} key={song.id}>{song.title} · {song.artist}</option>)}
+          </select>}
+          <PrepPreview key={compared?.id ?? "sample"} song={compared} config={previewConfig} />
           <details className="mt-4 border-t border-white/10 pt-1">
             <summary className="min-h-11 cursor-pointer rounded-md py-3 text-sm font-semibold">저장한 가사 디자인</summary>
             <p className="mb-3 text-xs leading-relaxed text-[#c5b7d6]">이 브라우저에 디자인을 저장하고, OBS Studio에서 확인한 뒤 적용할 수 있어요.</p>
@@ -467,20 +506,24 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
           ) : (
             <>
               <p className="mt-2 text-sm text-[#c5b7d6]">
-                {checks.length}곡 중 {needsReview.length}곡 확인 필요 · 한글 발음 {checks.filter((entry) => entry.hasPronunciation).length}곡 · 번역 {checks.filter((entry) => entry.hasTranslation).length}곡
+                {checks.length}곡 중 {needsReview.length}곡 확인 필요
               </p>
-              {!!needsReview.length && (
-                <ul className="mt-3 divide-y divide-white/10">
-                  {needsReview.map(({ song, issues }) => (
-                    <li key={song.id}>
-                      <Link to={`${book}/songs/${encodeURIComponent(song.id)}`} className="flex min-h-11 items-center justify-between gap-3 rounded-md py-2 text-sm hover:text-white">
-                        <span className="min-w-0 truncate text-[#ede2f7]">{song.title}</span>
-                        <span className="flex shrink-0 items-center gap-1.5 text-xs text-[#ffd4b4]">{issues.join(" · ")} <ArrowRight className="size-3.5" aria-hidden="true" /></span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <p className="mt-1 text-xs text-[#c5b7d6]">
+                {activePreset ? "미리보기 디자인 기준" : overlay && overlay !== "error" ? "저장한 자막 설정 기준" : "저장한 설정 미확인 · 자막 공백은 집계에서 제외"}
+                {checks.some(c => !c.mr && c.synced) && " · 외부 반주 확인은 이 화면에서만 유지돼요."}
+              </p>
+              <ul className="mt-3 divide-y divide-white/10">
+                {details.map(({ song, issues, mr, synced, external, captions }) => (
+                  <li key={song.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
+                    <Link to={`${book}/songs/${encodeURIComponent(song.id)}`} className="inline-flex min-h-10 min-w-0 items-center gap-1 hover:underline">
+                      <span className="truncate">{song.title}</span><ArrowRight className="size-3.5 shrink-0" aria-hidden="true"/>
+                    </Link>
+                    {issues.length > 0 && <span className="text-xs text-[#ffd4b4]">{issues.join(" · ")}</span>}
+                    {!!captions?.partial.length && <span className="text-xs text-[#e2c7ff]">일부 자막 없음 {captions.partial.length}줄</span>}
+                    {!mr && synced && <label className="text-xs"><input type="checkbox" checked={external} onChange={() => toggle(song)} /> 외부 반주 준비함</label>}
+                  </li>
+                ))}
+              </ul>
             </>
           )}
         </section>
