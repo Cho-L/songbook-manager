@@ -23,6 +23,7 @@ import { ExternalLyrics, StageLyrics, Transport } from "../components/song/Perfo
 import { useConcertRequestHandoff } from "../hooks/useConcertRequestHandoff";
 import { useLivePublisher } from "../hooks/useLivePublisher";
 import { useAccountLiveKey } from "../hooks/useAccountLiveKey";
+import { formatOffsetSec, OFFSET_STEP_SEC } from "../lyrics/lyricOffset";
 import { useLyricOffset } from "../hooks/useLyricOffset";
 import { useLyricTranslation } from "../hooks/useLyricTranslation";
 import { useAutoLyrics } from "../hooks/useAutoLyrics";
@@ -72,6 +73,32 @@ export function ConcertModePage(props: ConcertModePageProps) {
   return <ConcertSession key={`${ownerId}:${playlistId}:${params.get("rehearsal") === "1"}:${params.get("recovery") ?? ""}`} {...props} />;
 }
 
+// Keep the scrollable lyrics above the fixed controls, including when extra tools wrap.
+function fitConcertReader(stage: HTMLDivElement | null) {
+  if (!stage) return;
+  const footer = stage.querySelector<HTMLElement>(".stage-footer");
+  if (!footer) return;
+  let frame = 0;
+  function resize() {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      const reader = stage?.querySelector<HTMLElement>(".stage-reader");
+      if (!reader || !footer) return;
+      const available = footer.getBoundingClientRect().top - reader.getBoundingClientRect().top - 16;
+      stage?.style.setProperty("--concert-space", Math.floor(available) + "px");
+    });
+  }
+  const observer = new ResizeObserver(resize);
+  stage.querySelectorAll(".stage-main, .stage-heading, .stage-nav, .stage-footer, .stage-rail")
+    .forEach(element => observer.observe(element));
+  window.addEventListener("resize", resize);
+  return () => {
+    observer.disconnect();
+    cancelAnimationFrame(frame);
+    window.removeEventListener("resize", resize);
+  };
+}
+
 function ConcertSession({ songs, loading }: ConcertModePageProps) {
   const { ownerId, playlistId } = useParams();
   const navigate = useNavigate();
@@ -119,6 +146,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
   }, [loading, missingStartSong, ownerId, playlistId, playlistLoading, rawSong, recoveryId, showRequestPanel, startSongId]);
 
   const [focusLyrics, setFocusLyrics] = useState(false);
+  const [normalSize, setNormalSize] = useState<number | null>(null);
   const [focusSize, setFocusSize] = useState<number | null>(null);
   const queueRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -202,7 +230,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
   // 집중 화면에서는 Esc로 기본 화면을 먼저 복원한다.
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.repeat || e.defaultPrevented) return;
+      if (e.repeat || e.defaultPrevented || document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return;
       const t = e.target as HTMLElement | null;
       const typing = !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
       if (typing || e.isComposing) return;
@@ -253,7 +281,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
     player, song && timed && !song.youtubeVideoId && !finished ? JSON.stringify([ownerId, playerContainerId, rehearsal]) : undefined
   );
   const isSynced = timed && (Boolean(song?.youtubeVideoId) || timer.active);
-  // SongMode 에서 맞춰 둔 곡별 가사 싱크 보정값을 그대로 쓴다 (공연 화면에는 조절 버튼이 없다)
+  // 노래 부르기와 같은 곡별 보정값을 쓰고 외부 반주와 자동 가사는 각자 타이머를 사용한다.
   const lyricOffset = useLyricOffset(song?.id);
   const offsetSec = timer.available || auto.applied ? 0 : lyricOffset.offset;
   const currentLineIndex = isSynced ? findCurrentLyricIndex(lyricLines, currentTime - offsetSec) : -1;
@@ -323,6 +351,8 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
 
   const lyricsIndex = clampIndex(FONT_SIZE_ORDER.indexOf(preferences.lyricsFontSize));
   const focusIndex = focusSize ?? clampIndex(lyricsIndex + 1);
+  const sizeIndex = focusLyrics ? focusIndex : normalSize ?? lyricsIndex;
+  const setSize = focusLyrics ? setFocusSize : setNormalSize;
   const chordsIndex = clampIndex(FONT_SIZE_ORDER.indexOf(preferences.chordsFontSize));
   const displayedChords = transposeChordsText(song?.chords, 0);
   const upcoming = scheduled?.song ?? nextSong;
@@ -414,7 +444,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
   }
 
   return (
-    <div className="performance concert-stage book-focus min-h-screen flex flex-col" data-focus={focusLyrics} style={bookStyle}>
+    <div ref={fitConcertReader} className="performance concert-stage book-focus min-h-screen flex flex-col" data-focus={focusLyrics} style={bookStyle}>
       {/* 상단 바 */}
       {rehearsal && <p className="px-5 pt-4 text-center text-sm font-medium" style={{ color: CHROME_TEXT }}>리허설 · OBS 송출 꺼짐</p>}
       <div className="stage-nav">
@@ -431,13 +461,11 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
             {focusLyrics ? <ListMusic size={17}/> : <ScanText size={17}/>}
             {focusLyrics ? "기본 화면" : "가사 집중"}<kbd>F</kbd>
           </button>
-          {focusLyrics && (
-            <div className="concert-scale" role="group" aria-label="집중 화면 가사 크기">
-              <button type="button" disabled={focusIndex === 0} aria-label="가사 작게" onClick={() => setFocusSize(focusIndex - 1)}><Minus size={16}/></button>
-              <output>{["작게", "보통", "크게", "아주 크게"][focusIndex]}</output>
-              <button type="button" disabled={focusIndex === FONT_SIZE_ORDER.length - 1} aria-label="가사 크게" onClick={() => setFocusSize(focusIndex + 1)}><Plus size={16}/></button>
-            </div>
-          )}
+          <div className="concert-scale" role="group" aria-label={focusLyrics ? "집중 화면 가사 크기" : "기본 화면 가사 크기"}>
+            <button type="button" disabled={sizeIndex === 0} aria-label="가사 작게" onClick={() => setSize(sizeIndex - 1)}><Minus size={16}/></button>
+            <output>{["작게", "보통", "크게", "아주 크게"][sizeIndex]}</output>
+            <button type="button" disabled={sizeIndex === FONT_SIZE_ORDER.length - 1} aria-label="가사 크게" onClick={() => setSize(sizeIndex + 1)}><Plus size={16}/></button>
+          </div>
           {wakeLock.isSupported && (
             <button
               type="button"
@@ -469,16 +497,16 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
       <header className="stage-heading">
         {chapterBook && <ChzzkRequests key={"chat-"+chapterBook} compact bookId={chapterBook}/> }
 
-          <h1 className="text-2xl lg:text-3xl font-semibold font-serif break-words">
-            {song.title}
-          </h1>
-          <p className="text-sm mt-0.5 mb-1 break-words" style={{ color: CHROME_MUTED }}>
-            {song.artist}
-          </p>
-        {(chapterBook || directBook) && <div className="stage-recording" role="group" aria-label="방송 및 공연 기록">
-          {chapterBook && <BroadcastChapters songs={songs} key={chapterBook} book={chapterBook} track={song} />}
-          {directBook && <RecordPerformance external={timer.available} key={playerContainerId} bookId={directBook} onComplete={recorder.mark} />}
-        </div>}
+        <div className="concert-heading-row">
+          <div className="concert-title">
+            <h1>{song.title}</h1>
+            <p>{song.artist}</p>
+          </div>
+          {(chapterBook || directBook) && <div className="stage-recording" role="group" aria-label="방송 및 공연 기록">
+            {chapterBook && <BroadcastChapters songs={songs} key={chapterBook} book={chapterBook} track={song} />}
+            {directBook && <RecordPerformance external={timer.available} key={playerContainerId} bookId={directBook} onComplete={recorder.mark} />}
+          </div>}
+        </div>
           {rehearsal && ownerId && song.ownerId === ownerId && canManageBook(currentUser, ownerId) && (
             <div className="mt-3">
               <RehearsalFollowUpEditor key={`${ownerId}:${song.id}`} ownerId={ownerId} songId={song.id} backgroundColor={design.backgroundColor} />
@@ -527,6 +555,16 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
           ) : null}
 
             {!playbackError && <Transport player={player} />}
+            {!playbackError && isSynced && !auto.applied && (
+              <div className="concert-sync" role="group" aria-label="가사 싱크 보정">
+                <span>가사 싱크</span>
+                <button type="button" onClick={() => lyricOffset.nudge(-1)} aria-label={`가사 ${OFFSET_STEP_SEC}초 빠르게`}>−{OFFSET_STEP_SEC}초</button>
+                <output aria-live="polite">{formatOffsetSec(offsetSec)}</output>
+                <button type="button" onClick={() => lyricOffset.nudge(1)} aria-label={`가사 ${OFFSET_STEP_SEC}초 늦게`}>+{OFFSET_STEP_SEC}초</button>
+                <button type="button" aria-label="가사 싱크 초기화" disabled={!offsetSec} onClick={lyricOffset.reset}><RotateCcw size={15}/></button>
+                <small>가사가 늦으면 −, 빠르면 + · 이 브라우저에 곡별 저장</small>
+              </div>
+            )}
           </div>}
           {song.chords && (
             <pre
@@ -541,17 +579,6 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
           <div className="space-y-4">
             {showRequestPanel && ownerId && (
               <>
-                <dl className="grid grid-cols-2 gap-x-3 gap-y-1 rounded-2xl border p-3.5 text-sm"
-                  style={{ backgroundColor: CHROME_SURFACE, borderColor: CHROME_BORDER, color: CHROME_TEXT }}>
-                  <div className="min-w-0">
-                    <dt className="text-xs" style={{ color: CHROME_MUTED }}>현재 곡</dt>
-                    <dd className="mt-1 break-words font-semibold">{song.title}</dd>
-                  </div>
-                  <div className="min-w-0">
-                    <dt className="text-xs" style={{ color: CHROME_MUTED }}>{scheduled || requested ? "복귀할 곡" : "다음 예정곡"}</dt>
-                    <dd className="mt-1 break-words">{nextSong?.title ?? "이후 예정곡 없음"}</dd>
-                  </div>
-                </dl>
                 {scheduled && (
                   <div className="flex items-center justify-between gap-3 text-sm" style={{ color: CHROME_TEXT }}>
                     <p className="min-w-0 break-words">다음에 부를 신청곡 · {scheduled.song.title}</p>
@@ -564,12 +591,13 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
               </>
             )}
             <div className="stage-order">
-              <h2 className="mb-2 text-xs font-medium" style={{ color: CHROME_MUTED }}>공연 순서</h2>
+              <h2 className="concert-order-title">공연 순서 <span>총 {total}곡</span></h2>
               <div className="flex flex-col gap-1">
                 {playlistSongIds.map((sid, i) => {
                   const s = songs.find((x) => x.id === sid);
                   if (!s) return null;
                   const isCurrent = i === index && !requested;
+                  const cue = isCurrent ? "현재" : i === index + 1 ? (requested || scheduled ? "복귀" : "다음") : null;
                   return (
                     <button
                       key={sid}
@@ -591,6 +619,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
                       }}
                     >
                       <span className="tabular-nums mr-3">{String(i + 1).padStart(2, "0")}</span>
+                      {cue && <span className="concert-order-cue">{cue}</span>}
                       <span className="truncate">{s.title}</span>
                       <span className="ml-auto max-w-[42%] truncate pl-3 text-xs" style={{ color: CHROME_MUTED }}>{s.artist}</span>
                     </button>
@@ -605,7 +634,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
           <AutoLyricsBar auto={auto} currentTime={currentTime} mrDuration={duration} />
           {timer.available && <ExternalLyrics timer={timer} onStart={chapterBook && song ? () => markTrack(chapterBook, song, Date.now(), "external") : undefined}/>}
           <StageLyrics key={playerContainerId} lines={previewLines} index={currentLineIndex} synced={isSynced} translation={translation}
-            font={`${CONCERT_LYRICS_SCALE[focusLyrics ? focusIndex : lyricsIndex]} ${LYRICS_FONT_FAMILY_CLASS[preferences.fontFamily] ?? ""}`}
+            font={`${CONCERT_LYRICS_SCALE[sizeIndex]} ${LYRICS_FONT_FAMILY_CLASS[preferences.fontFamily] ?? ""}`}
             color={hasLowTextContrast(design.textColor, design.backgroundColor) ? CHROME_TEXT : design.textColor} />
         </div>
       </div>
@@ -632,9 +661,9 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
               disabled={index === 0 || pending || Boolean(requested)}
               className="flex-1 max-w-[160px] rounded-xl py-3.5 border disabled:opacity-30 flex items-center justify-center gap-1.5"
               style={{ borderColor: CHROME_BORDER, color: CHROME_TEXT }}
-              aria-label="이전 곡"
+              aria-label="이전 곡" aria-keyshortcuts="ArrowLeft P"
             >
-              <ChevronLeft className="h-4 w-4" /> 이전 곡
+              <ChevronLeft className="h-4 w-4" /> 이전 곡 <kbd>P</kbd>
             </button>
             <button
               type="button"
@@ -653,10 +682,10 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
               disabled={pending}
               className={`flex-1 rounded-xl border border-transparent py-3.5 flex items-center justify-center gap-1.5 font-medium disabled:opacity-50 ${insertion ? "max-w-[220px]" : "max-w-[160px]"}`}
               style={{ backgroundColor: ACCENT, color: "var(--book-accent-foreground)" }}
-              aria-label={nextLabel}
+              aria-label={nextLabel} aria-keyshortcuts="ArrowRight N"
             >
               {/* 마지막 곡에서 누르면 "공연 종료" 화면으로 넘어가므로, 실수로 누르지 않게 라벨로 알려준다 */}
-              {pending ? "처리 중…" : scheduled || requested ? nextLabel : index + 1 >= total ? "마치기" : "다음 곡"} <ChevronRight className="h-4 w-4" />
+              {pending ? "처리 중…" : scheduled || requested ? nextLabel : index + 1 >= total ? "마치기" : "다음 곡"} <kbd>N</kbd> <ChevronRight className="h-4 w-4" />
             </button>
           </div>
           <div className="concert-cue concert-upcoming">
