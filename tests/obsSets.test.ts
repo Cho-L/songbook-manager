@@ -1,3 +1,4 @@
+import { signatureLooks, signatureFor, coverImage } from "../src/utils/signatureLooks.ts";
 import { brandKit } from "../src/utils/brandKit.ts";
 import { DEFAULT_BOOK_DESIGN, STAGE_THEMES } from "../src/types/bookDesign.ts";
 import { hasLowTextContrast } from "../src/utils/color.ts";
@@ -89,4 +90,34 @@ test("잘못된 로고와 낮은 대비를 걸러내고 카드 제목을 제한�
   assert.equal(kit.title.length,30);
   assert.equal(kit.theme,undefined);
   assert.equal(kit.avatar,undefined);
+});
+
+test("signature looks preserve public identity and only carry the matching stage decoration", () => {
+  for (const item of signatureLooks) {
+    const brand = { picks:["a"],links:{},banner:"custom" };
+    const design = { ...DEFAULT_BOOK_DESIGN, brand, ...item.look };
+    assert.equal(signatureFor(design),item);
+    assert.equal(signatureFor({...design,accentColor:"#bbbbbb"}),undefined);
+    assert.equal(coverImage(brand.banner, item.look.backdrop),"custom");
+    assert.equal(coverImage(undefined,item.look.backdrop),"/stage/"+item.look.backdrop+".svg");
+    assert.equal(hasLowTextContrast(design.textColor,design.backgroundColor), false);
+    assert.equal(hasLowTextContrast(design.accentColor,design.backgroundColor), false);
+    const base = baseline();
+    base.queue.queue.req = false;
+    base.song.overlay.showRequester = false;
+    const next = keepBroadcastOptions(brandSet(base,brandKit(design)),base);
+    assert.equal(next.queue.queue.req,false);
+    assert.equal(next.song.overlay.showRequester,false);
+    for(const kind of ["queue","song","lyrics"] as const) {
+      assert.equal(next[kind].box.finish,item.finish);
+      assert.equal(base[kind].box.finish,undefined);
+    }
+  }
+});
+
+test("custom books keep the current OBS decoration", () => {
+  const base=baseline();
+  base.song.box.finish="pulse";
+  assert.equal(brandSet(base,brandKit(DEFAULT_BOOK_DESIGN)).song.box.finish,"pulse");
+  assert.equal(coverImage(undefined,undefined),undefined);
 });

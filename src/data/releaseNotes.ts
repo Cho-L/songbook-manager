@@ -8,6 +8,15 @@ interface ReleaseNote {
 // Add a note with a higher version at the top when shipping user-facing changes.
 export const releaseNotes: readonly [ReleaseNote, ...ReleaseNote[]] = [
   {
+    version: 49,
+    date: "2026-12-30",
+    title: "내 노래책과 방송 화면에 같은 분위기를 담아 보세요",
+    changes: [
+      { title: "시그니처 무대", description: "노래책 꾸미기에서 재즈 라운지, 네온 라이브홀, 별빛 콘서트를 미리 보고 저장하세요. 대표곡은 앨범처럼 보이고 신청 화면에도 내 배너와 프로필이 보여요." },
+      { title: "OBS 디자인", description: "방송 프리셋의 ‘내 노래책 디자인’으로 현재 곡, 가사, 대기열을 미리 보세요. ‘세 화면에 적용’을 눌러야 OBS 설정이 바뀌어요." },
+    ],
+  },
+  {
     version: 48,
     date: "2026-12-29",
     title: "노래책과 홍보 카드에 내 스타일을 담아 보세요",

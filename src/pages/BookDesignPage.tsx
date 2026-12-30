@@ -1,3 +1,5 @@
+import { signatureFor, signatureLooks } from "../utils/signatureLooks";
+import { finishStyle } from "../utils/studioFinish";
 import { QueueDesigner } from "../components/QueueDesigner";
 import { StageStudio } from "../components/StageStudio";
 import { BrandEditor, FeaturedSongs } from "../components/BookBrand";
@@ -148,8 +150,21 @@ export function BookDesignPage({ songs }: { songs: Song[] }) {
         {saveError && <p role="alert" className="basis-full text-red-300">저장하지 못했어요. 변경 내용은 남아 있어요. {saveError}</p>}
       </div>
       <h1 className="page-title">노래책 꾸미기</h1>
+      <fieldset className="signature-picker" disabled={saving || uploading}>
+        <legend>시그니처 무대</legend>
+        <p className="studio-note">배경과 색상, 글꼴을 함께 미리 보세요. 직접 올린 배너와 프로필은 유지돼요. 색상이나 글꼴을 따로 바꾸면 무대 장식이 해제돼요.</p>
+        <div>
+          {signatureLooks.map(item => <button type="button" key={item.name} aria-pressed={signatureFor(design) === item}
+            onClick={()=>change(item.look)} style={{backgroundColor:item.look.backgroundColor,color:item.look.accentColor}}>
+            <img src={`/stage/${item.look.backdrop}.svg`} alt=""/>
+            <span aria-hidden style={finishStyle(item.finish,item.look.accentColor)}/>
+            <strong style={{fontFamily:getBookAppearance({...design,...item.look}).fontFamily}}>{item.name}</strong>
+            {signatureFor(design) === item && <Check size={18} aria-hidden/>}
+          </button>)}
+        </div>
+      </fieldset>
       <fieldset disabled={saving || uploading}><StageStudio design={design} change={change}/></fieldset>
-      <p className="studio-note">저장하면 방문자에게도 적용돼요. 노래 부르기 개인 설정은 그대로 유지돼요.</p>
+      <p className="studio-note">저장하면 노래책과 신청 화면에 반영돼요. OBS는 방송 프리셋에서 ‘내 노래책 디자인’을 선택해 따로 적용하세요.</p>
       <div className="design-grid">
         <fieldset disabled={saving || uploading} className="min-w-0 space-y-4">
           <QueueDesigner design={design} change={change}/>
@@ -164,7 +179,7 @@ export function BookDesignPage({ songs }: { songs: Song[] }) {
             </div>
             <div className="stage-gallery">
               {STAGE_THEMES.map(({ label, look }) => {
-                const active = design.backdrop === look.backdrop;
+                const active = design.backdrop === look.backdrop && (backgroundOnly || !signatureFor(design));
                 return <button key={look.backdrop} type="button" aria-pressed={active}
                   onClick={() => change(backgroundOnly ? { backdrop: look.backdrop } : look)} style={{ borderColor: active ? "#ffcc81" : undefined }}>
                   <img src={`/stage/${look.backdrop}.svg`} alt=""/>
@@ -262,9 +277,9 @@ export function BookDesignPage({ songs }: { songs: Song[] }) {
             "--book-text": preview.textColor,
             color: preview.textColor,
           } as React.CSSProperties}>
-            <Header brand={preview.brand} motion={preview.stageMotion} backdrop={preview.backdrop} title={preview.title || defaultTitle} description={preview.description}
+            <Header finish={signatureFor(preview)?.finish} accent={preview.accentColor} brand={preview.brand} motion={preview.stageMotion} backdrop={preview.backdrop} title={preview.title || defaultTitle} description={preview.description}
               totalCount={examples.length} favoriteCount={songs.length ? songs.filter(s => favoriteIds.has(s.id)).length : 1}/>
-            <FeaturedSongs songs={songs} brand={preview.brand}/>
+            <FeaturedSongs backdrop={preview.backdrop} songs={songs} brand={preview.brand}/>
             <div inert className={preview.songDisplay === "card" ? "preview-cards" : "mt-4 space-y-2"}>
               {examples.slice(0,4).map((song,index) => <SongListItem key={song.id} song={song} trackNumber={index+1}
                 isFavorite={songs.length ? favoriteIds.has(song.id) : index === 0} onFavoriteClick={() => {}} onClick={() => {}} onPlayClick={() => {}}

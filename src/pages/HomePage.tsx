@@ -1,3 +1,4 @@
+import { signatureFor } from "../utils/signatureLooks";
 import { ObsMenu } from "../components/ObsMenu";
 import { FirstBroadcast, type FirstBroadcastHandle } from "../components/FirstBroadcast";
 import { LivePoll } from "../components/LivePoll";
@@ -511,7 +512,7 @@ export function HomePage({
         </div>
       </nav>
 
-      <Header
+      <Header finish={signatureFor(design)?.finish} accent={design.accentColor}
         title={bookTitle}
         brand={design.brand}
         motion={hasMotion && !motionPaused} backdrop={design.backdrop}
@@ -576,7 +577,7 @@ export function HomePage({
       />}
 
       {!query.trim() && !favOnly && !selectionMode && currentPage === 1 && (
-        <FeaturedSongs songs={songs} brand={design.brand} destination={song =>
+        <FeaturedSongs backdrop={design.backdrop} songs={songs} brand={design.brand} destination={song =>
           queue?.accepting && !statusOf(song) ? requestPath(song.id) : `/books/${ownerId}/songs/${song.id}`
         }/>
       )}

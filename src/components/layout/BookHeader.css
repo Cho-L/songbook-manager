@@ -291,3 +291,8 @@
   .book-welcome button { width:100%; justify-content:center; }
 }
 .personal-book:has(.first-show) #book-tools .restore-helper { display:none; }
+.signature-frame { position:absolute; inset:0; border-radius:inherit; pointer-events:none; z-index:-1; }
+.cover-label { margin-top:1.1rem; color:var(--book-accent); display:flex; align-items:center; gap:.6rem; font:700 .66rem/1.1 system-ui; letter-spacing:.32em; }
+.cover-label span { width:2rem; height:1px; background:currentColor; }
+.book-cover[data-finish] h1 { font-family:var(--book-heading-font); margin-top:.45rem; }
+.book-cover[data-finish] .brand-avatar { box-shadow:0 0 0 2px var(--book-accent),0 5px 20px #0005; }

@@ -1,3 +1,5 @@
+import { isStageBackdrop, type BookBackdrop } from "../types/bookDesign";
+import { coverImage } from "../utils/signatureLooks";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, ChevronUp, ChevronDown, ImagePlus, X } from "lucide-react";
@@ -15,17 +17,21 @@ export function ChannelLinks({ brand }: { brand: BookBrand }) {
   return links.length ? <nav className="brand-links" aria-label="공개 채널">{links}</nav> : null;
 }
 
-export function FeaturedSongs({ songs, brand, destination }: {
-  songs: Song[]; brand: BookBrand; destination?: (song: Song) => string;
+export function FeaturedSongs({ songs, brand, backdrop, destination }: {
+  songs: Song[]; brand: BookBrand; backdrop: BookBackdrop; destination?: (song: Song) => string;
 }) {
   const picks = featuredSongs(songs, brand.picks);
   if (!picks.length) return null;
+  const art = coverImage(brand.banner, isStageBackdrop(backdrop) ? backdrop : undefined);
   return <div className="brand-feature">
-    <h2>대표곡</h2>
+    <h2>대표곡 <span aria-hidden="true">ARTIST PICKS</span></h2>
     <div className="brand-tracks">
       {picks.map((song, index) => {
         const content = <>
-          <span className="brand-record" aria-hidden>0{index+1}</span>
+          <span className="pick-album" aria-hidden>
+            <span className="pick-disc"/>
+            <span className="pick-jacket">{art && <img src={art} alt=""/>}<b>0{index+1}</b></span>
+          </span>
           <span><strong>{song.title}</strong><small>{song.artist}</small></span>
           <ArrowUpRight size={17} aria-hidden />
         </>;

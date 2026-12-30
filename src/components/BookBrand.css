@@ -46,6 +46,22 @@
 .design-studio .brand-order button { min-width:2.35rem; background:#ffffff0d; }
 .design-studio .brand-order button:enabled:hover { background:#ffffff25; }
 .brand-tracks > * { background:linear-gradient(105deg,color-mix(in srgb,var(--book-accent) 12%,var(--book-background)),var(--book-background)); }
-.brand-tracks .brand-record { box-shadow:0 0 0 3px color-mix(in srgb,var(--book-accent) 24%,transparent),0 4px 9px #0003; }
-.brand-tracks a:is(:focus-visible,:hover) .brand-record { outline:2px solid currentColor; outline-offset:3px; }
 @media (max-width:420px) { .brand-order .brand-record { display:none; } }
+
+.brand-feature h2 { display:flex; align-items:center; gap:.75rem; color:var(--book-chrome-text); }
+.brand-feature h2 span { font:700 .65rem/1 system-ui; color:var(--book-chrome-muted); letter-spacing:.16em; }
+.brand-feature h2::after { content:""; flex:1; height:1px; background:var(--book-chrome-border); }
+.brand-tracks .pick-album { position:relative; width:4.6rem; height:3.55rem; flex:none; }
+.pick-jacket, .pick-disc { position:absolute; inset:0 auto 0 0; aspect-ratio:1; box-shadow:0 4px 8px #0004; }
+.pick-disc { left:auto; right:0; border-radius:50%; background:radial-gradient(circle,#15151f 4%,var(--book-accent) 5% 28%,transparent 29%),conic-gradient(#ffffff30,transparent 22%,#ffffff24,transparent 72%,#ffffff30),repeating-radial-gradient(#10101a 0 2px,#353543 2px 3px); }
+.pick-jacket { border-radius:.3rem; overflow:hidden; background:repeating-radial-gradient(circle at 15% 75%,transparent 0 3px,#fff5 4px 5px),linear-gradient(140deg,var(--book-accent),#221638); }
+.pick-jacket img { width:100%; height:100%; object-fit:cover; object-position:76% center; }
+.brand-tracks > :nth-child(2) .pick-jacket { background:repeating-linear-gradient(60deg,transparent 0 5px,#fff4 5px 6px),linear-gradient(40deg,#171833,var(--book-accent)); }
+.brand-tracks > :nth-child(2) img { object-position:55% center; }
+.brand-tracks > :nth-child(3) .pick-jacket { background:radial-gradient(circle at 80% 20%,var(--book-accent) 5%,transparent 6% 14%,var(--book-accent) 15% 26%,transparent 27%),linear-gradient(90deg,var(--book-accent),#21182f); }
+.brand-tracks > :nth-child(3) img { object-position:96% center; }
+.pick-jacket b { position:absolute; left:.25rem; bottom:.25rem; padding:.14rem .28rem; font:700 .72rem/1.2 system-ui; background:#080815dc; color:white; border-radius:.2rem; }
+@media (prefers-reduced-motion:no-preference) {
+  .pick-disc { transition:transform .22s ease; }
+  .brand-tracks a:is(:hover,:focus-visible) .pick-disc { transform:translateX(.3rem) rotate(35deg); }
+}
