@@ -1,3 +1,4 @@
+import { brandKit } from "./brandKit";
 import { isUuid } from "./songRequest";
 import { featuredSongs } from "./bookBrand";
 import type { BookDesign } from "../types/bookDesign";
@@ -19,3 +20,9 @@ export function publicCard(title: string, design: BookDesign, songs: Song[]) {
   };
 }
 export type PublicCard = ReturnType<typeof publicCard>;
+
+export function cardStyle(design: BookDesign) {
+  const { bg, text, accent, font } = brandKit(design);
+  return { bg, text, accent, font };
+}
+export type CardStyle = ReturnType<typeof cardStyle>;

@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import { isStageBackdrop, type BookDesign } from "../types/bookDesign";
 import { hasLowTextContrast } from "./color";
 
-const BOOK_FONTS = {
+export const BOOK_FONTS = {
   clean: '"Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif',
   serif: '"Noto Serif KR", "AppleMyungjo", Batang, Georgia, serif',
 } as const;
