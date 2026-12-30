@@ -2,7 +2,11 @@ import type { Song } from "../types/song";
 import { preparedLyrics } from "../lyrics/prepareBook";
 
 export function checkSong(song: Song) {
-  const { lines, readiness, local } = preparedLyrics(song);
+  return checkPreparedSong(song, preparedLyrics(song));
+}
+
+export function checkPreparedSong(song: Song, prepared: ReturnType<typeof preparedLyrics>) {
+  const { lines, readiness, local } = prepared;
   const japanese = lines.filter(line => /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(line.text));
   const timed = lines.filter(line => line.time !== null).length;
   const mr = Boolean(song.youtubeVideoId?.trim());

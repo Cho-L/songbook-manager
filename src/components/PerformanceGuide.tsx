@@ -36,7 +36,7 @@ export function PerformanceGuide({ rows, bookId, now, getPrep }: {
           ))}
         </div>
         {pick ? <div className="mt-4 rounded-xl border border-[var(--desk-line)] bg-[var(--desk-panel)] p-4">
-          <p className="text-xs">대기 {pick.order}번째 · MR과 가사 싱크 준비 완료{pick.bpm ? ` · ${pick.bpm} BPM` : ""}</p>
+          <p className="text-xs">대기 {pick.order}번째 · 반주·가사 싱크 점검 통과{pick.bpm ? ` · ${pick.bpm} BPM` : ""}</p>
           <h3 className="mt-2 break-words text-xl font-bold" data-testid="guide-pick">{pick.title}</h3>
           <p className="break-words text-sm text-[var(--book-chrome-muted)]">{pick.artist}</p>
           {(tempo === "popular" || tempo === "familiar") && <p className="mt-2 text-sm">

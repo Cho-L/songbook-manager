@@ -4,7 +4,7 @@ import { ReservationBar } from "../components/NextRequest";
 import { useNextRequest } from "../hooks/useNextRequest";
 import { LivePoll } from "../components/LivePoll";
 import type { Song } from "../types/song";
-import { checkSong } from "../utils/playlistPrep";
+import { usePreflight, useSavedLyricsDesign } from "../hooks/usePreflight";
 import { LyricsReceiverStatus } from "../components/overlay/LyricsReceiverStatus";
 import { RequestInsights } from "../components/RequestInsights";
 import { ChzzkRequests } from "../components/ChzzkRequests";
@@ -26,16 +26,6 @@ import {
 } from "../services/songRequestRepository";
 import { DEFAULT_QUEUE_OVERLAY, buildQueueOverlayUrl, compareQueues, type QueueOverlaySettings } from "../utils/queueOverlay";
 import { canTransition, moveInOrder, type PublicQueue, type RequestSettings, type RequestSource, type RequestStatus, type SongRequest } from "../utils/songRequest";
-
-// Song updates replace the object. Avoid parsing unchanged lyrics on each queue poll.
-const prepCache = new WeakMap<Song, ReturnType<typeof checkSong>>();
-function cachedPrep(song: Song) {
-  const previous = prepCache.get(song);
-  if (previous) return previous;
-  const prep = checkSong(song);
-  prepCache.set(song, prep);
-  return prep;
-}
 
 const deskViews = [
   { id: "cards", label: "카드형", Icon: LayoutList },
@@ -233,9 +223,11 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
 
   const book = useMemo(() => new Map(songs.filter(song => song.ownerId === ownerId)
     .map(song => [song.id, song])), [songs, ownerId]);
+  const savedDesign = useSavedLyricsDesign(ownerId);
+  const { inspect, toggle } = usePreflight(savedDesign);
   function getPrep(id: string | null) {
     const song = id && book.get(id);
-    return song ? cachedPrep(song) : undefined;
+    return song ? inspect(song) : undefined;
   }
   const readyCount = queue.filter(r => r.status === "approved" && getPrep(r.songId)?.issues.length === 0).length;
   function preparation(r: SongRequest) {
@@ -251,10 +243,15 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
     );
     return (
       <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs" data-testid="song-prep">
-        {!prep.issues.length && <span className="inline-flex items-center gap-1 font-semibold"><Check size={14}/>공연 준비 완료{prep.local && " · 이 브라우저"}</span>}
-        {!prep.mr && fix("MR 없음", "/edit#mr")}
+        {!prep.issues.length && <span className="inline-flex items-center gap-1 font-semibold"><Check size={14}/>반주·싱크 확인{prep.local && " · 이 브라우저"}</span>}
+        {!prep.mr && !prep.external && fix("MR 없음", "/edit#mr")}
         {!prep.synced && fix(!prep.lyrics ? "가사 없음" : prep.syncLabel, "#lyrics")}
-        {prep.missingPronunciation && fix("한글 발음 추가 (선택)", "#lyrics")}
+        {!prep.mr && prep.synced && <label><input type="checkbox" checked={prep.external} onChange={() => toggle(prep.song)} /> 외부 반주 준비함</label>}
+        {!!prep.captions?.blank.length && fix(`자막 공백 ${prep.captions.blank.length}줄`, "#lyrics")}
+        {!!prep.captions?.partial.length && <span>일부 자막 없음 {prep.captions.partial.length}줄</span>}
+        {!!(prep.captions?.blank.length || prep.captions?.partial.length) && <Link className="underline"
+          to={`/books/${ownerId}/broadcast-prep?song=${encodeURIComponent(prep.song.id)}`}>두 화면 비교</Link>}
+        {!prep.captions && prep.missingPronunciation && fix("한글 발음 추가 (선택)", "#lyrics")}
       </div>
     );
   }
@@ -565,10 +562,10 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
                 <details className="mb-3 rounded-xl border p-3" style={box}>
                   <summary className="cursor-pointer text-sm font-semibold">
                     {loading ? "곡 정보 확인 중…" : songError ? "곡 정보를 불러오지 못했어요. 새로고침해 주세요." :
-                      `대기곡 준비 완료 ${readyCount}곡 · 확인 필요 ${approvedIds.length - readyCount}곡`}
+                      `대기곡 점검 통과 ${readyCount}곡 · 확인 필요 ${approvedIds.length - readyCount}곡`}
                   </summary>
                   <p className="mt-1 mb-2 text-xs leading-relaxed" style={muted}>
-                    저장된 MR과 모든 가사 줄의 싱크를 확인해요. 부족한 항목은 새 탭에서 수정할 수 있어요. 영상 재생은 직접 확인해 주세요.
+                    반주와 싱크를 점검해요. {savedDesign && savedDesign !== "error" ? "저장한 자막 설정에서 한 줄 전체가 비면 확인이 필요해요." : "저장한 설정 미확인 · 자막 공백은 집계에서 제외해요."} 외부 반주 확인은 이 화면에서만 유지돼요. 재생과 송출은 직접 확인해 주세요.
                   </p>
                   {sourceCounts.length > 0 && (
                     <ul aria-label="신청 경로별 현황" className="mt-3 flex min-h-8 flex-wrap items-center gap-x-4 gap-y-1 text-xs" style={muted}>

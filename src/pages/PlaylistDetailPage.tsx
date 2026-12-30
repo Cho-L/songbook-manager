@@ -1,5 +1,6 @@
 import "./PlaylistDetailPage.css";
-import { checkSong, moveTrack } from "../utils/playlistPrep";
+import { usePreflight, useSavedLyricsDesign } from "../hooks/usePreflight";
+import { moveTrack } from "../utils/playlistPrep";
 import { readBroadcastPrepPreferences } from "../utils/broadcastPrepPreferences";
 import { searchSongs } from "../utils/search";
 import type { Song } from "../types/song";
@@ -65,10 +66,12 @@ function Setlist({ songs, loading: songsLoading, error }: Props) {
   }, [playlistId]);
 
   const byId = useMemo(() => new Map(songs.map(song => [song.id, song])), [songs]);
+  const savedDesign = useSavedLyricsDesign(isOwner ? ownerId : undefined);
+  const { inspect, toggle } = usePreflight(savedDesign);
   const checks = useMemo(() => songIds.flatMap(id => {
     const song = byId.get(id);
-    return song ? [checkSong(song)] : [];
-  }), [songIds, byId]);
+    return song ? [inspect(song)] : [];
+  }), [songIds, byId, inspect]);
   const availableSongs = useMemo(() => {
     const included = new Set(songIds);
     return songs.filter(song => !included.has(song.id));
@@ -97,7 +100,7 @@ function Setlist({ songs, loading: songsLoading, error }: Props) {
     if (!total || busy) return;
     if (needsReview.length && !await confirmAsync({
       title: `공연 전 ${needsReview.length}곡을 확인해 주세요`,
-      message: `MR·가사·싱크 점검이나 리허설에서 다시 확인할 곡이 있어요. 그대로 시작하면 전체 ${total}곡을 첫 곡부터 진행해요.`,
+      message: `반주·자막·싱크 점검이나 리허설에서 다시 확인할 곡이 있어요. 그대로 시작하면 전체 ${total}곡을 첫 곡부터 진행해요.`,
       confirmLabel: "그대로 시작",
       cancelLabel: "확인할 곡 보기",
     })) {
@@ -244,7 +247,7 @@ function Setlist({ songs, loading: songsLoading, error }: Props) {
               {([["MR 등록", "mr"], ["가사 등록", "lyrics"], ["전체 가사 싱크", "synced"]] as const).map(([label,key]) =>
                 <div key={key}>{label}<strong>{checks.filter(row => row[key]).length}곡</strong></div>)}
               {checks.some(({song}) => followUps.has(song.id)) && <div>리허설에서 표시한 곡<strong>{checks.filter(({song}) => followUps.has(song.id)).length}곡</strong></div>}
-              <p>이 브라우저에서 찾은 가사도 점검해요. 실제 재생과 싱크 타이밍은 직접 확인해 주세요.</p>
+              <p>이 브라우저에서 찾은 가사도 점검해요. 실제 재생은 직접 확인해 주세요. {isOwner && <>{savedDesign && savedDesign !== "error" ? "저장한 자막 설정 기준이에요." : "저장한 설정 미확인 · 자막 공백 제외"} 외부 반주 확인은 이 화면에서만 유지돼요.</>}</p>
             </section>}
           </aside>
           <section className="setlist-body">
@@ -277,7 +280,7 @@ function Setlist({ songs, loading: songsLoading, error }: Props) {
                 <span role="status">{saving ? "순서 저장 중…" : filtered ? "공연은 전체 곡 순서대로 진행돼요." : isOwner ? "드래그하거나 화살표로 순서를 바꾸세요." : ""}</span>
               </div>
               <ol>
-                {checks.map(({song, mr, lyrics, synced, syncLabel, issues}, i) => {
+                {checks.map(({song, mr, lyrics, synced, syncLabel, issues, external, captions}, i) => {
                   const marked = followUps.has(song.id);
                   if (filtered && !issues.length && !marked) return null;
                   return <li key={song.id} value={i+1} draggable={canMove}
@@ -295,7 +298,10 @@ function Setlist({ songs, loading: songsLoading, error }: Props) {
                       {marked && <span className="setlist-mark">리허설 · 다시 확인</span>}
                     </button>
                     <div className="setlist-tags">
-                      <Badge ok={mr} label={mr ? "MR" : "MR 없음"}/>
+                      <Badge ok={mr || external} label={mr ? "MR" : external ? "외부 반주" : "MR 없음"}/>
+                      {isOwner && !mr && synced && <label className="text-xs"><input type="checkbox" checked={external} onChange={() => toggle(song)} /> 외부 반주 준비함</label>}
+                      {!!captions?.blank.length && <Badge ok={false} label={`자막 공백 ${captions.blank.length}줄`}/>}
+                      {!!captions?.partial.length && <span className="text-xs">일부 자막 없음 {captions.partial.length}줄</span>}
                       <Badge ok={lyrics} label={lyrics ? "가사" : "가사 없음"}/>
                       <Badge ok={synced} label={syncLabel}/>
                     </div>
