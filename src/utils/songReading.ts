@@ -41,10 +41,14 @@ export function readingDefaults() {
 export type ReadingChange =
   | { type: "create"; value: SongReading }
   | { type: "patch"; fields: Partial<SongReading> }
-  | { type: "remove" };
+  | { type: "remove"; expected: SongReading };
 
 export function changeReading(current: SongReading | null, change: ReadingChange) {
-  if (change.type === "remove") return null;
+  if (change.type === "remove") {
+    if (!current) return null;
+    const keys = Object.keys(change.expected) as (keyof SongReading)[];
+    return keys.every(field => current[field] === change.expected[field]) ? null : current;
+  }
   if (change.type === "create") return current ?? change.value;
   return current && { ...current, ...change.fields };
 }
@@ -55,6 +59,7 @@ export async function writeReading(key: string, change: ReadingChange) {
     const previous = parseReading(localStorage.getItem(key));
     if (change.type === "create" && previous || change.type === "patch" && !previous) return false;
     const next = changeReading(previous, change);
+    if (change.type === "remove" && (!previous || next)) return false;
     if (next) localStorage.setItem(key, JSON.stringify(next));
     else localStorage.removeItem(key);
     window.dispatchEvent(new CustomEvent(readingEvent, { detail: key }));

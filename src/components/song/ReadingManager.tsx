@@ -12,6 +12,7 @@ export function ReadingManager({ owner, songs, saved }: {
   const [source, setSource] = useState("");
   const [target, setTarget] = useState("");
   const [open, setOpen] = useState(false);
+  const [restoreMessage, setRestoreMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const from = saved.has(source) ? source : saved.keys().next().value;
   const selected = from && saved.get(from);
@@ -31,18 +32,26 @@ export function ReadingManager({ owner, songs, saved }: {
 
   async function restore(file: File) {
     setBusy(true);
-    let added = 0;
+    setRestoreMessage("");
     try {
       if (file.size > 5_000_000) return notify("5MB 이하의 설정 파일을 선택해 주세요.", "error");
       const incoming = parseReadingBackup(await file.text(), owner, new Set(available.map(s => s.id)));
       if (!incoming.size) return notify("추가할 설정이 없어요. 기존 설정과 노래책에 없는 곡은 건너뛰어요.", "info");
       if (!await confirmAsync({title:"화면 설정 복원", message:`이 브라우저에 ${incoming.size}곡의 설정을 추가할까요? 기존 설정은 유지돼요.`,confirmLabel:"복원"})) return;
-      for (const [id,value] of incoming) {
-        if (await writeReading(key(id), {type:"create",value})) added++;
+      let added = 0;
+      let skipped = 0;
+      try {
+        for (const [id,value] of incoming) {
+          if (await writeReading(key(id), {type:"create",value})) added++;
+          else skipped++;
+        }
+      } catch {
+        setRestoreMessage(`${added}곡 복원 · ${skipped}곡 유지 · ${incoming.size - added - skipped}곡 남음. 브라우저의 저장 공간과 권한을 확인한 뒤 같은 파일을 다시 선택하세요. 이미 저장된 곡은 건너뛰어요.`);
+        return;
       }
       notify(`${added}곡 복원 · 기존 설정은 유지했어요.`);
     } catch {
-      notify(`복원을 중단했어요. ${added}곡 추가됨 · 파일과 노래책, 저장 공간을 확인해 주세요.`, "error");
+      setRestoreMessage("파일을 읽지 못했어요. 이 노래책에서 백업한 설정 파일인지 확인해 주세요.");
     } finally { setBusy(false); }
   }
 
@@ -50,8 +59,11 @@ export function ReadingManager({ owner, songs, saved }: {
     if (!from || !selected) return;
     if (remove && !await confirmAsync({title:"곡별 설정 해제", message:"이 곡의 내 화면 설정만 지울까요? 가사와 싱크는 유지돼요.", confirmLabel:"해제"})) return;
     try {
-      if (remove) await writeReading(key(from), {type:"remove"});
-      else {
+      if (remove) {
+        if (!await writeReading(key(from), { type: "remove", expected: selected })) {
+          return notify("다른 탭에서 설정이 바뀌어 해제하지 않았어요. 다시 확인해 주세요.", "info");
+        }
+      } else {
         if (!available.some(song => song.id === target)) return;
         if (!await writeReading(key(target), {type:"create",value:selected})) return notify("이미 설정이 있어요.", "info");
         setTarget("");
@@ -86,5 +98,6 @@ export function ReadingManager({ owner, songs, saved }: {
         }}/>
       </label>
     </div>
+    {restoreMessage && <p role="alert" className="mt-2 text-sm text-amber-100">{restoreMessage}</p>}
   </details>;
 }

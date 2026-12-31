@@ -18,7 +18,7 @@ import { confirmAsync, notify } from "../components/ui/feedback";
 import { useImeSafeInput } from "../hooks/useImeSafeInput";
 import { usePreflight, useSavedLyricsDesign } from "../hooks/usePreflight";
 import { playlistRepository } from "../services/playlistRepository";
-import { getAdminRequestRepository } from "../services/songRequestRepository";
+import { IntakeContext, useChatIntake } from "../hooks/useChatIntake";
 import type { Playlist } from "../types/playlist";
 import type { Song } from "../types/song";
 import { PROFILE_NAME_MAX } from "../types/overlay";
@@ -162,7 +162,7 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
   const [playlists, setPlaylists] = useState<Playlist[] | null>(null);
   const [playlistsFailed, setPlaylistsFailed] = useState(false);
   const [entries, setEntries] = useState<{ id: string; songIds: string[] | null } | null>(null);
-  const [accepting, setAccepting] = useState<boolean | "error" | null>(null);
+  const accepting = useChatIntake(ownsBook ? ownerId : undefined);
   const overlay = useSavedLyricsDesign(ownerId);
   const [preferences, setPreferences] = useState(() => readBroadcastPrepPreferences(ownerId));
   const [presetId, setPresetId] = useState("");
@@ -180,21 +180,7 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
       (list) => { if (current) setPlaylists(list); },
       () => { if (current) setPlaylistsFailed(true); },
     );
-    let refreshVersion = 0;
-    function refreshBroadcastSettings() {
-      const version = ++refreshVersion;
-      const isLatest = () => current && refreshVersion === version;
-      void getAdminRequestRepository().getSettings(ownerId).then(
-        (settings) => { if (isLatest()) setAccepting(settings.accepting); },
-        () => { if (isLatest()) setAccepting("error"); },
-      );
-    }
-    refreshBroadcastSettings();
-    window.addEventListener("focus", refreshBroadcastSettings);
-    return () => {
-      current = false;
-      window.removeEventListener("focus", refreshBroadcastSettings);
-    };
+    return () => { current = false; };
   }, [ownerId]);
 
   useEffect(() => {
@@ -254,8 +240,7 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
   const matches = useMemo(() => searchSongs(onlySaved ? bookSongs.filter(s=>saved.has(s.id)) : bookSongs, query), [bookSongs, query, onlySaved, saved]);
   const connection = useSyncExternalStore(soopConnection.subscribe, soopConnection.get);
   const soop = connection.book === ownerId ? connection.state : undefined;
-  const intake = accepting === "error" ? null : accepting ?? undefined;
-  const soopLabel = soop?.checking || soop?.busy ? "확인 중" : soop?.channelId ? chatIntake(intake,soop.enabled) : soop?.notice ? "재연결 필요" : "이 탭 미연결";
+  const soopLabel = soop?.checking || soop?.busy ? "확인 중" : soop?.channelId ? chatIntake(accepting, soop.enabled) : soop?.notice ? "재연결 필요" : "이 탭 미연결";
   const results = matches.slice(0, resultLimit);
   const previewConfig = activePreset?.config ?? (overlay && overlay !== "error" ? overlay : defaultStudioConfig("lyrics"));
   const recentChoices = preferences.recent.flatMap((item) => {
@@ -345,13 +330,15 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
           <Link to={book+"/requests?panel=settings"} className="text-sm text-[#e2c7ff] underline">접수 설정</Link>
         </div>
         <div className="mb-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-[#dfd4ee]">
-          <span>전체 접수 · {accepting === null ? "확인 중" : accepting === "error" ? "조회 실패" : accepting ? "켜짐" : "꺼짐"}</span>
-          <ChzzkRequests compact summaryOnly bookId={ownerId}/>
+          <span>전체 접수 · {accepting === undefined ? "확인 중" : accepting === null ? "조회 실패" : accepting ? "켜짐" : "꺼짐"}</span>
+          <IntakeContext.Provider value={{ book: ownerId, accepting }}>
+            <ChzzkRequests key={ownerId} compact summaryOnly bookId={ownerId}/>
+          </IntakeContext.Provider>
           <span>SOOP · {soopLabel}</span>
           <a href="#prep-checks" className="underline">선택 {checks.length}곡 · 확인 필요 {needsReview.length}곡 · 개인 설정 {checks.filter(c=>saved.has(c.song.id)).length}곡</a>
         </div>
         <LyricsReceiverStatus key={ownerId} bookId={ownerId} />
-        {!loading && !error && <ReadingManager owner={ownerId} songs={bookSongs} saved={saved}/>}
+        {!loading && !error && <ReadingManager key={ownerId} owner={ownerId} songs={bookSongs} saved={saved}/>}
       </section>}
       {ownsBook && <ConcertRecoveryPanel key={ownerId} bookId={ownerId} songs={bookSongs} playlists={playlists} />}
 
@@ -577,7 +564,7 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
           {ownsBook && <Link to={`${book}/requests?panel=settings`} className="flex min-h-14 items-center gap-2.5 rounded-md py-3 text-sm">
             <Send className="size-4 shrink-0 text-[#dcc1ff]" aria-hidden="true" />
             <span className="flex-1">신청곡 접수</span>
-            <span className="text-xs text-[#c5b7d6]">{accepting === null ? "확인 중" : accepting === "error" ? "조회 실패" : accepting ? "접수 중" : "접수 닫힘"}</span>
+            <span className="text-xs text-[#c5b7d6]">{accepting === undefined ? "확인 중" : accepting === null ? "조회 실패" : accepting ? "접수 중" : "접수 닫힘"}</span>
             <ArrowRight className="size-4" aria-hidden="true" />
           </Link>}
           <Link to={`${book}/overlay-studio?sets=1`} className="flex min-h-14 items-center gap-2.5 rounded-md py-3 text-sm">

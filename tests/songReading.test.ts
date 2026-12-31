@@ -24,7 +24,8 @@ test("tabs merge single-field edits, and an edit cannot resurrect a removed song
   const later = changeReading(changed, { type:"patch", fields:{trans:true} });
   assert.deepEqual(later, {...original,size:2,trans:true});
   assert.equal(changeReading(later, {type:"create",value:original}),later);
-  const cleared = changeReading(later,{type:"remove"});
+  assert.equal(changeReading(later,{type:"remove", expected: original}), later);
+  const cleared = changeReading(later,{type:"remove", expected: {...original,size:2,trans:true}});
   assert.equal(changeReading(cleared,{type:"patch",fields:{pron:false}}),null);
 });
 test("backup restores only eligible songs in the same book, rejecting invalid records", () => {

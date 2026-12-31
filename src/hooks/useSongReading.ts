@@ -74,7 +74,7 @@ export function useSongReading(userId: string | undefined, bookId: string | unde
 
   return {
     ...current, available: !!key, pinned: !!state.saved,
-    togglePin: () => save(state.saved ? { type: "remove" } : { type: "create", value: current }),
+    togglePin: () => save(state.saved ? { type: "remove", expected: state.saved } : { type: "create", value: current }),
     resize: (n: number, focused = false) => edit(focused ? { focus:n } : { size:n }),
     toggleFirst: () => edit({ first: !current.first }),
     togglePron: () => edit({ pron: !current.pron }),
