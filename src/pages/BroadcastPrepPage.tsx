@@ -240,7 +240,7 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
   const matches = useMemo(() => searchSongs(onlySaved ? bookSongs.filter(s=>saved.has(s.id)) : bookSongs, query), [bookSongs, query, onlySaved, saved]);
   const connection = useSyncExternalStore(soopConnection.subscribe, soopConnection.get);
   const soop = connection.book === ownerId ? connection.state : undefined;
-  const soopLabel = soop?.checking || soop?.busy ? "확인 중" : soop?.channelId ? chatIntake(accepting, soop.enabled) : soop?.notice ? "재연결 필요" : "이 탭 미연결";
+  const soopLabel = soop?.offline ? "오프라인" : soop?.checking || soop?.busy ? "확인 중" : soop?.channelId ? chatIntake(accepting, soop.enabled) : soop?.notice ? "재연결 필요" : "이 탭 미연결";
   const results = matches.slice(0, resultLimit);
   const previewConfig = activePreset?.config ?? (overlay && overlay !== "error" ? overlay : defaultStudioConfig("lyrics"));
   const recentChoices = preferences.recent.flatMap((item) => {

@@ -28,14 +28,14 @@ export function SoopRequests({ onStatus, bookId, accepting, onQueued }: { onStat
     return () => { active = false; };
   }, [bookId,attempt]);
 
-  const summary = !clientId ? (configError ? "확인 필요" : "") : state.checking ? "연결 확인 중" : state.busy ? "처리 중" : !state.channelId ?
+  const summary = !clientId ? (configError ? "확인 필요" : "") : state.offline ? "오프라인" : state.checking ? "연결 확인 중" : state.busy ? "처리 중" : !state.channelId ?
     (state.notice ? "재연결 필요" : "미연결") : chatIntake(accepting, state.enabled);
   useEffect(() => { onStatus(summary); }, [onStatus, summary]);
   if (!clientId) return configError ? <p role="alert">SOOP 연결 설정을 확인하지 못했어요.{" "}
     <button className="underline" onClick={()=>{setConfigError(false);retry(n=>n+1);}}>다시 확인</button></p> : null;
   const button = "rounded-lg border border-current px-3 min-h-10 font-medium disabled:opacity-50";
   const live = summary === "접수 중";
-  const label = state.checking ? "연결 확인 중" : state.busy ? (state.channelId ? "처리 중" : "연결 중")
+  const label = state.offline ? "오프라인" : state.checking ? "연결 확인 중" : state.busy ? (state.channelId ? "처리 중" : "연결 중")
     : !state.channelId ? (state.notice ? "재연결 필요" : "미연결")
     : summary;
   return (
@@ -59,7 +59,7 @@ export function SoopRequests({ onStatus, bookId, accepting, onQueued }: { onStat
         {state.lastResult && <p>최근 처리 {state.lastAt && new Date(state.lastAt).toLocaleTimeString("ko-KR")} · {state.lastResult}</p>}
       </div>
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
-        {state.channelId && <button className={button} disabled={state.busy || (!accepting && !state.enabled)}
+        {state.channelId && <button className={button} disabled={state.offline || state.busy || (!accepting && !state.enabled)}
           onClick={soopConnection.toggle}>
           {state.enabled ? "SOOP 접수 끄기" : "SOOP 접수 켜기"}
         </button>}

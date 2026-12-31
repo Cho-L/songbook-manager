@@ -34,6 +34,7 @@ export interface SoopState {
   busy?: boolean;
   enabled?: boolean;
   checking?: boolean;
+  offline?: boolean;
   notice?: string;
   lastAt?: number;
   lastResult?: string;
@@ -50,7 +51,8 @@ export function startSoop(book: string, clientId: string, update: (state: SoopSt
   let connectionId = "";
   let stopped = false;
   let lastConfirmed = 0;
-  let heartbeatId = "";
+  let pendingHeartbeat: { id: string } | undefined;
+  let offline = false;
   let failures = 0;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let sdkRecovering = false;
@@ -75,7 +77,8 @@ export function startSoop(book: string, clientId: string, update: (state: SoopSt
     clearTimeout(timeout);
     token = "";
     document.removeEventListener("visibilitychange", resume);
-    window.removeEventListener("online", resume);
+    window.removeEventListener("offline", suspend);
+    window.removeEventListener("online", reconnect);
     clearInterval(heartbeat);
     clearTimeout(retryTimer);
     clearInterval(checkPopup);
@@ -106,33 +109,50 @@ export function startSoop(book: string, clientId: string, update: (state: SoopSt
   }
   async function checkConnection() {
     const id = connectionId;
-    if (!state.channelId || !current(id) || expired() || heartbeatId === id) return;
-    heartbeatId = id;
+    if (!state.channelId || !current(id) || expired() || offline || pendingHeartbeat?.id === id) return;
+    const probe = { id };
+    pendingHeartbeat = probe;
+    const valid = () => pendingHeartbeat === probe && current(id);
     const sent = Date.now();
     try {
-      await post(book, "heartbeat", { connectionId: id }, () => current(id));
-      if (!current(id)) return;
+      await post(book, "heartbeat", { connectionId: id }, valid);
+      if (!valid()) return;
       lastConfirmed = sent;
       if (expired()) return;
       clearTimeout(retryTimer);
       if (failures && !sdkRecovering) show({ ...state, checking:false, notice: "SOOP 연결을 다시 확인했어요." });
       failures = 0;
     } catch (error) {
-      if (!current(id)) return;
+      if (!valid()) return;
       if (!transient(error)) return fail();
       clearTimeout(retryTimer);
       retryTimer = setTimeout(checkConnection, [5000,15000,30000][Math.min(failures++,2)]);
       show({ ...state, checking:true, notice: "SOOP 연결을 다시 확인하고 있어요. 일부 신청이 누락될 수 있어요." });
     } finally {
-      if (heartbeatId === id) heartbeatId = "";
+      if (pendingHeartbeat === probe) pendingHeartbeat = undefined;
     }
+  }
+  function suspend() {
+    offline = true;
+    pendingHeartbeat = undefined;
+    clearTimeout(retryTimer);
+    if (!state.channelId) return;
+    failures ||= 1;
+    show({ ...state, offline: true, checking: true, notice: "인터넷 연결이 끊겼어요. 연결이 돌아오면 다시 확인해요. 일부 신청이 누락될 수 있어요." });
+  }
+  function reconnect() {
+    offline = false;
+    if (state.offline) show({ ...state, offline: false, notice: "SOOP 접수 상태를 다시 확인하고 있어요." });
+    // SOOP continues receiving while the performer is in another tab.
+    void checkConnection();
   }
   const resume = () => {
     if (document.visibilityState === "visible") void checkConnection();
   };
   const heartbeat = window.setInterval(checkConnection, 30000);
   document.addEventListener("visibilitychange", resume);
-  window.addEventListener("online", resume);
+  window.addEventListener("offline", suspend);
+  window.addEventListener("online", reconnect);
 
   async function authorize(event: MessageEvent) {
     if (event.source !== popup || event.origin !== location.origin || event.data?.type !== "soop-code") return;
@@ -187,9 +207,10 @@ export function startSoop(book: string, clientId: string, update: (state: SoopSt
           if (stopped || expired()) return;
           clearTimeout(timeout);
           show({ channelId, enabled: false });
+          if (offline) suspend();
         }).catch(fail);
       }
-      if (data.type === "request" && !sdkRecovering && state.enabled && !state.busy) {
+      if (data.type === "request" && !offline && !sdkRecovering && state.enabled && !state.busy) {
         const id = connectionId;
         const { senderId, nickname, message, receivedAt } = data.request;
         if (expired() || receivedAt < enabledAt) return;
@@ -217,7 +238,7 @@ export function startSoop(book: string, clientId: string, update: (state: SoopSt
   return {
     close,
     async toggle() {
-      if (stopped || state.busy || !state.channelId || expired()) return;
+      if (stopped || offline || state.busy || !state.channelId || expired()) return;
       const enabled = !state.enabled;
       show({ ...state, busy: true });
       try {
@@ -227,6 +248,8 @@ export function startSoop(book: string, clientId: string, update: (state: SoopSt
         if (expired()) return;
         enabledAt = Date.now();
         show({ channelId: state.channelId, enabled, ...(sdkRecovering || failures ? { checking: true } : {}) });
+        if (offline) suspend();
+        else if (failures) void checkConnection();
       } catch { fail(); }
     },
   };
