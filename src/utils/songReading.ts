@@ -20,3 +20,58 @@ export function parseReading(raw: string | null): SongReading | null {
     return { first: data.first, pron: data.pron, trans: data.trans, size: data.size, focus: data.focus };
   } catch { return null; }
 }
+
+export const readingEvent = "songbook-reading-changed";
+
+export function readSetting(key: string | null) {
+  try { return key ? parseReading(localStorage.getItem(key)) : null; }
+  catch { return null; }
+}
+
+export function readingDefaults() {
+  try {
+    return {
+      pron: localStorage.getItem("songbook:show-pron") !== "0",
+      first: localStorage.getItem("songbook:reading-first") === "1",
+      trans: localStorage.getItem("songbook:show-translation") === "1",
+    };
+  } catch { return { pron: true, first: false, trans: false }; }
+}
+
+export type ReadingChange =
+  | { type: "create"; value: SongReading }
+  | { type: "patch"; fields: Partial<SongReading> }
+  | { type: "remove" };
+
+export function changeReading(current: SongReading | null, change: ReadingChange) {
+  if (change.type === "remove") return null;
+  if (change.type === "create") return current ?? change.value;
+  return current && { ...current, ...change.fields };
+}
+
+// A delayed edit must not recreate a removed setting or replace unrelated fields.
+export async function writeReading(key: string, change: ReadingChange) {
+  function commit() {
+    const previous = parseReading(localStorage.getItem(key));
+    if (change.type === "create" && previous || change.type === "patch" && !previous) return false;
+    const next = changeReading(previous, change);
+    if (next) localStorage.setItem(key, JSON.stringify(next));
+    else localStorage.removeItem(key);
+    window.dispatchEvent(new CustomEvent(readingEvent, { detail: key }));
+    return true;
+  }
+  return navigator.locks ? navigator.locks.request(key, commit) : commit();
+}
+
+export function parseReadingBackup(text: string, owner: string, allowed: Set<string>) {
+  const file = JSON.parse(text);
+  if (!owner || file?.format !== "songbook-reading-v1" || file.owner !== owner ||
+      !Array.isArray(file.songs)) throw new Error("invalid backup");
+  const records = new Map<string, SongReading>();
+  for (const entry of file.songs) {
+    const value = parseReading(JSON.stringify(entry?.value));
+    if (!value || typeof entry?.id !== "string" || records.has(entry.id)) throw new Error("invalid row");
+    if (allowed.has(entry.id)) records.set(entry.id, value);
+  }
+  return records;
+}

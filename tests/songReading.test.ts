@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readingKey, parseReading } from "../src/utils/songReading";
+import { readingKey, parseReading, changeReading, parseReadingBackup } from "../src/utils/songReading";
 
 test("reading settings are limited to the signed-in owner's book and song", () => {
   assert.equal(readingKey(undefined,"a","x"),null);
@@ -16,4 +16,22 @@ test("reading preferences retain independent sizes and ignore unsupported fields
   for (const raw of [null,"{","null","[]","{}",...[
     {first:null},{pron:1},{trans:null},{size:4},{focus:-1},{focus:1.5},{size:"2"}
   ].map(item=>JSON.stringify({...valid,...item}))]) assert.equal(parseReading(raw),null);
+});
+
+const original = {size:1,focus:3,pron:true,trans:false,first:false};
+test("tabs merge single-field edits, and an edit cannot resurrect a removed song", () => {
+  const changed = changeReading(original, { type:"patch", fields:{size:2} });
+  const later = changeReading(changed, { type:"patch", fields:{trans:true} });
+  assert.deepEqual(later, {...original,size:2,trans:true});
+  assert.equal(changeReading(later, {type:"create",value:original}),later);
+  const cleared = changeReading(later,{type:"remove"});
+  assert.equal(changeReading(cleared,{type:"patch",fields:{pron:false}}),null);
+});
+test("backup restores only eligible songs in the same book, rejecting invalid records", () => {
+  const entry = {id:"one",value:original};
+  const file = {format:"songbook-reading-v1",owner:"book",songs:[entry,{...entry,id:"unknown"}]};
+  const parse = (data:unknown) => parseReadingBackup(JSON.stringify(data),"book",new Set(["one"]));
+  assert.deepEqual([...parse(file)],[["one",original]]);
+  for (const bad of [{owner:"other"},{format:"old"},{songs:[entry,entry]},{songs:[{id:"one",value:{}}]}])
+    assert.throws(()=>parse({...file,...bad}));
 });

@@ -1,8 +1,14 @@
+import { ReadingManager } from "../components/song/ReadingManager";
+import { useReadingRevision } from "../hooks/useSongReading";
+import { readingKey, readingDefaults, readSetting, type SongReading } from "../utils/songReading";
+import { ChzzkRequests } from "../components/ChzzkRequests";
+import { soopConnection } from "../services/soopConnection";
+import { chatIntake } from "../utils/chatIntake";
 import { BroadcastChapters } from "../components/BroadcastChapters";
 import { HistoryPicks } from "../components/HistoryPicks";
 import { SetlistBuilder } from "../components/SetlistBuilder";
 import { useAuth } from "../hooks/useAuth";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Bookmark, ListMusic, Mic, Monitor, Search, Send } from "lucide-react";
 import { OverlayView } from "../components/overlay/OverlayView";
@@ -32,7 +38,7 @@ const SAMPLE_LINES = [
 const panel = "rounded-2xl border border-white/10 bg-[#191626]";
 const RESULT_PAGE_SIZE = 6;
 
-function PrepPreview({ song, config }: { song?: Song; config: StudioConfig }) {
+function PrepPreview({ song, config, personal }: { song?: Song; config: StudioConfig; personal?: SongReading }) {
   const canvas = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   useEffect(() => {
@@ -50,7 +56,11 @@ function PrepPreview({ song, config }: { song?: Song; config: StudioConfig }) {
   const lines = savedLines.length ? savedLines : SAMPLE_LINES;
   const [position, setPosition] = useState(0);
   const [split, setSplit] = useState(true);
-  const [reading, setReading] = useState(true);
+  const preferences = personal ?? (song ? readingDefaults() : { pron:true, first:true, trans:false });
+  const [override, setReading] = useState<boolean>();
+  const reading = override ?? (preferences.first && preferences.pron);
+  const showPron = override !== undefined || preferences.pron;
+  const personalScale = ["text-sm","text-lg","text-xl","text-2xl"][personal?.size ?? 1];
   const index = Math.min(position, lines.length - 1);
   const line = lines[index];
   const gaps = captionCheck(lines, config.overlay);
@@ -76,8 +86,9 @@ function PrepPreview({ song, config }: { song?: Song; config: StudioConfig }) {
         {split && <div className="min-w-0">
           <p className="mb-1 text-xs text-[#e2c7ff]">내 화면 예시</p>
           <div className="flex aspect-video flex-col justify-center gap-2 rounded-xl bg-[#100d19] p-3 text-center [overflow-wrap:anywhere]">
-            <strong className="text-lg text-white">{reading && line.pron?.trim() ? line.pron : line.text}</strong>
-            {line.pron?.trim() && <span className="text-sm text-[#decff3]">{reading ? line.text : line.pron}</span>}
+            <strong className={personalScale+" text-white"}>{reading && line.pron?.trim() ? line.pron : line.text}</strong>
+            {showPron && line.pron?.trim() && <span className="text-sm text-[#decff3]">{reading ? line.text : line.pron}</span>}
+            {preferences.trans && line.trans && <span className="text-sm text-[#c9bbdf]">{line.trans}</span>}
             {lines[index + 1] && <span className="text-xs text-[#b7accb]">다음 · {(reading && lines[index+1].pron?.trim()) || lines[index+1].text}</span>}
           </div>
         </div>}
@@ -227,7 +238,24 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
     ? new URLSearchParams({ start: previewSong.id }).toString() : "";
   const rehearsalPath = canRehearse ? stageBase + "?rehearsal=1" + (start ? "&" + start : "") : null;
   const stagePath = canRehearse ? stageBase + (start ? "?" + start : "") : null;
-  const matches = useMemo(() => searchSongs(bookSongs, query), [bookSongs, query]);
+  const revision = useReadingRevision();
+  const [onlySaved,setOnlySaved] = useState(false);
+  const saved = useMemo(() => {
+    const items = new Map<string, SongReading>();
+    if (ownsBook) for (const song of bookSongs) {
+      const value = readSetting(readingKey(profile?.id, ownerId, song.id));
+      if (value) items.set(song.id, value);
+    }
+    return items;
+    // Refresh when another screen updates this browser's settings.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revision, bookSongs, ownsBook, ownerId, profile?.id]);
+  const personal = compared && saved.get(compared.id);
+  const matches = useMemo(() => searchSongs(onlySaved ? bookSongs.filter(s=>saved.has(s.id)) : bookSongs, query), [bookSongs, query, onlySaved, saved]);
+  const connection = useSyncExternalStore(soopConnection.subscribe, soopConnection.get);
+  const soop = connection.book === ownerId ? connection.state : undefined;
+  const intake = accepting === "error" ? null : accepting ?? undefined;
+  const soopLabel = soop?.checking || soop?.busy ? "확인 중" : soop?.channelId ? chatIntake(intake,soop.enabled) : soop?.notice ? "재연결 필요" : "이 탭 미연결";
   const results = matches.slice(0, resultLimit);
   const previewConfig = activePreset?.config ?? (overlay && overlay !== "error" ? overlay : defaultStudioConfig("lyrics"));
   const recentChoices = preferences.recent.flatMap((item) => {
@@ -311,6 +339,20 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
         )}
       </header>
 
+      {ownsBook && <section aria-label="방송 전 점검" className={panel+" mb-5 p-4"}>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">방송 전 점검</h2>
+          <Link to={book+"/requests?panel=settings"} className="text-sm text-[#e2c7ff] underline">접수 설정</Link>
+        </div>
+        <div className="mb-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-[#dfd4ee]">
+          <span>전체 접수 · {accepting === null ? "확인 중" : accepting === "error" ? "조회 실패" : accepting ? "켜짐" : "꺼짐"}</span>
+          <ChzzkRequests compact summaryOnly bookId={ownerId}/>
+          <span>SOOP · {soopLabel}</span>
+          <a href="#prep-checks" className="underline">선택 {checks.length}곡 · 확인 필요 {needsReview.length}곡 · 개인 설정 {checks.filter(c=>saved.has(c.song.id)).length}곡</a>
+        </div>
+        <LyricsReceiverStatus key={ownerId} bookId={ownerId} />
+        {!loading && !error && <ReadingManager owner={ownerId} songs={bookSongs} saved={saved}/>}
+      </section>}
       {ownsBook && <ConcertRecoveryPanel key={ownerId} bookId={ownerId} songs={bookSongs} playlists={playlists} />}
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
@@ -321,11 +363,11 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
               {activePreset ? `미리보기 · ${activePreset.name}` : overlay === undefined ? "설정 확인 중" : overlay === "error" ? "조회 실패 · 기본 디자인" : overlay ? "저장된 설정" : "기본 디자인"}
             </span>
           </div>
-          <LyricsReceiverStatus key={ownerId} bookId={ownerId} />
+
           {selectedSongs.length > 1 && <select aria-label="미리 볼 곡" className="my-2 w-full rounded-lg bg-[#2a2337] p-2" value={compared?.id} onChange={e => setPreviewId(e.target.value)}>
             {selectedSongs.map(song => <option value={song.id} key={song.id}>{song.title} · {song.artist}</option>)}
           </select>}
-          <PrepPreview key={compared?.id ?? "sample"} song={compared} config={previewConfig} />
+          <PrepPreview key={JSON.stringify([compared?.id,personal])} personal={personal} song={compared} config={previewConfig} />
           <details className="mt-4 border-t border-white/10 pt-1">
             <summary className="min-h-11 cursor-pointer rounded-md py-3 text-sm font-semibold">저장한 가사 디자인</summary>
             <p className="mb-3 text-xs leading-relaxed text-[#c5b7d6]">이 브라우저에 디자인을 저장하고, OBS Studio에서 확인한 뒤 적용할 수 있어요.</p>
@@ -395,6 +437,9 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
                   songPickerTitle.current?.focus();
                 }} />}
               </>}
+              {ownsBook && <label className="mt-2 flex min-h-10 items-center gap-2 text-sm">
+                <input type="checkbox" checked={onlySaved} onChange={e=>setOnlySaved(e.target.checked)}/> 개인 설정이 있는 곡만 보기 · {saved.size}곡
+              </label>}
               <label className="relative mt-3 block">
                 <Search className="pointer-events-none absolute left-3 top-3.5 size-4 text-[#c5b7d6]" aria-hidden="true" />
                 <input type="search" aria-label="곡 제목이나 가수 검색" value={search.value} {...search.inputProps}
@@ -407,12 +452,12 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
                     <li key={song.id}>
                       <button type="button" aria-pressed={songId === song.id} onClick={() => setParams({ song: song.id }, { replace: true })}
                         className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-white/5 aria-pressed:bg-[#38264d]">
-                        <span className="min-w-0 truncate">{song.title}</span>
+                        <span className="min-w-0 truncate">{saved.has(song.id) && <span className="mr-2 text-xs text-[#a5f5de]">저장됨</span>}{song.title}</span>
                         <span className="max-w-[40%] truncate text-xs text-[#c5b7d6]">{song.artist}</span>
                       </button>
                     </li>
                   ))}
-                  {!results.length && <li className="px-2 py-3 text-sm text-[#c5b7d6]">{query ? "검색 결과가 없어요." : "노래책에 등록된 곡이 없어요."}</li>}
+                  {!results.length && <li className="px-2 py-3 text-sm text-[#c5b7d6]">{onlySaved && !saved.size ? "노래 부르기에서 이 곡만 기억을 켜 보세요." : query ? "검색 결과가 없어요." : "노래책에 등록된 곡이 없어요."}</li>}
                   {results.length < matches.length && (
                     <li>
                       <button type="button" onClick={() => setResultLimit((limit) => limit + RESULT_PAGE_SIZE)}

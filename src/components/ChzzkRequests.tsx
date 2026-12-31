@@ -23,12 +23,12 @@ const callbackErrors: Record<string, string> = {
   taken: "이미 다른 노래책에 연결된 채널이에요. 기존 연결을 먼저 해제해 주세요.",
 };
 
-type Props = { bookId:string } & (
+type Props = { bookId:string; summaryOnly?:boolean } & (
   | { compact:true; onStatus?:never; accepting?:never; settingsDirty?:never }
   | { compact?:false; onStatus:(label:string)=>void; accepting:Intake; settingsDirty:boolean }
 );
 
-export function ChzzkRequests({ onStatus, bookId, accepting, settingsDirty, compact }: Props) {
+export function ChzzkRequests({ onStatus, bookId, accepting, settingsDirty, compact, summaryOnly }: Props) {
   const soop = useSyncExternalStore(soopConnection.subscribe, soopConnection.get);
   const preserveTab = soop.state.busy || !!soop.state.channelId;
   const settingsUrl = "/books/" + encodeURIComponent(bookId) + "/requests?panel=settings";
@@ -153,6 +153,7 @@ export function ChzzkRequests({ onStatus, bookId, accepting, settingsDirty, comp
     !status.connected ? "미연결" : status.recovering ? "연결 확인 중" : chatIntake(compact ? stageIntake : accepting, status.accepting);
   useEffect(() => { onStatus?.(summary); }, [onStatus, summary]);
 
+  if (summaryOnly) return <span>치지직 · {summary || "상태 미확인"}</span>;
   if (!status && !error && !callbackError) return null;
   const button = "rounded-lg border border-current px-3 min-h-10 font-medium disabled:opacity-50";
   const last = status?.last;

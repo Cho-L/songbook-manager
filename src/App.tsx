@@ -1,10 +1,8 @@
-import { QuickGuidePage } from "./pages/QuickGuidePage";
-import { RequestWheelPage } from "./pages/RequestWheelPage";
 import { ServiceInfoPage } from "./pages/ServiceInfoPage";
-import { SoopPrivacyPage } from "./pages/SoopPrivacyPage";
+import { RequestWheelPage } from "./pages/RequestWheelPage";
 import { SoopStatusBar } from "./components/SoopStatusBar";
 import { PollOverlay } from "./components/LivePoll";
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Route, Routes, useNavigate, useParams } from "react-router-dom";
 import { useSongs } from "./hooks/useSongs";
 import { SongbookSelectPage } from "./pages/SongbookSelectPage";
@@ -13,26 +11,36 @@ import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { authService } from "./services/authService";
 import { RESET_PATH } from "./utils/authRecovery";
-import { AdminPage } from "./pages/AdminPage";
-import { HomePage } from "./pages/HomePage";
-import { SongDetailPage } from "./pages/SongDetailPage";
-import { SongFormPage } from "./pages/SongFormPage";
-import { SongModePage } from "./pages/SongModePage";
-import { ConcertModePage } from "./pages/ConcertModePage";
-import { PlaylistsPage } from "./pages/PlaylistsPage";
-import { PlaylistDetailPage } from "./pages/PlaylistDetailPage";
-import { SettingsPage } from "./pages/SettingsPage";
-import { BroadcastDemoPage } from "./pages/BroadcastDemoPage";
-import { BroadcastPrepPage } from "./pages/BroadcastPrepPage";
-import { BookDesignPage } from "./pages/BookDesignPage";
 import { OverlayPage } from "./pages/OverlayPage";
 import { QueueOverlayPage } from "./pages/QueueOverlayPage";
 import { FeedbackHost } from "./components/ui/feedback";
-import { OverlaySettingsPage } from "./pages/OverlaySettingsPage";
-import { OverlayStudioPage } from "./pages/OverlayStudioPage";
-import { SongRequestPage } from "./pages/SongRequestPage";
-import { RequestQueuePage } from "./pages/RequestQueuePage";
 import { RequireOwner } from "./components/RequireOwner";
+
+function pageUnavailable() {
+  return { default: () => <div role="alert" className="p-8 text-center">
+    <p>화면을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요.</p>
+    <button type="button" className="mt-4 underline" onClick={() => window.location.reload()}>새로고침</button>
+  </div> };
+}
+
+const QuickGuidePage = lazy(() => import("./pages/QuickGuidePage").then(m => ({ default: m.QuickGuidePage }), pageUnavailable));
+const SoopPrivacyPage = lazy(() => import("./pages/SoopPrivacyPage").then(m => ({ default: m.SoopPrivacyPage }), pageUnavailable));
+const AdminPage = lazy(() => import("./pages/AdminPage").then(m => ({ default: m.AdminPage }), pageUnavailable));
+const HomePage = lazy(() => import("./pages/HomePage").then(m => ({ default: m.HomePage }), pageUnavailable));
+const SongDetailPage = lazy(() => import("./pages/SongDetailPage").then(m => ({ default: m.SongDetailPage }), pageUnavailable));
+const SongFormPage = lazy(() => import("./pages/SongFormPage").then(m => ({ default: m.SongFormPage }), pageUnavailable));
+const ConcertModePage = lazy(() => import("./pages/ConcertModePage").then(m => ({ default: m.ConcertModePage }), pageUnavailable));
+const SongModePage = lazy(() => import("./pages/SongModePage").then(m => ({ default: m.SongModePage }), pageUnavailable));
+const PlaylistsPage = lazy(() => import("./pages/PlaylistsPage").then(m => ({ default: m.PlaylistsPage }), pageUnavailable));
+const PlaylistDetailPage = lazy(() => import("./pages/PlaylistDetailPage").then(m => ({ default: m.PlaylistDetailPage }), pageUnavailable));
+const SettingsPage = lazy(() => import("./pages/SettingsPage").then(m => ({ default: m.SettingsPage }), pageUnavailable));
+const BroadcastDemoPage = lazy(() => import("./pages/BroadcastDemoPage").then(m => ({ default: m.BroadcastDemoPage }), pageUnavailable));
+const BroadcastPrepPage = lazy(() => import("./pages/BroadcastPrepPage").then(m => ({ default: m.BroadcastPrepPage }), pageUnavailable));
+const BookDesignPage = lazy(() => import("./pages/BookDesignPage").then(m => ({ default: m.BookDesignPage }), pageUnavailable));
+const OverlaySettingsPage = lazy(() => import("./pages/OverlaySettingsPage").then(m => ({ default: m.OverlaySettingsPage }), pageUnavailable));
+const OverlayStudioPage = lazy(() => import("./pages/OverlayStudioPage").then(m => ({ default: m.OverlayStudioPage }), pageUnavailable));
+const SongRequestPage = lazy(() => import("./pages/SongRequestPage").then(m => ({ default: m.SongRequestPage }), pageUnavailable));
+const RequestQueuePage = lazy(() => import("./pages/RequestQueuePage").then(m => ({ default: m.RequestQueuePage }), pageUnavailable));
 
 /**
  * owner 노래책 하위 라우트들은 전부 같은 useSongs(ownerId) 결과를 공유해야
@@ -145,7 +153,7 @@ function BookRoutes() {
 function AppShell() {
   return (
     <div className="min-h-screen bg-[#14161F] text-[#F2F0EA]">
-      <SoopStatusBar><Routes>
+      <SoopStatusBar><Suspense fallback={<p role="status" className="p-8 text-center">화면을 불러오는 중…</p>}><Routes>
         <Route path="/" element={<SongbookSelectPage />} />
         <Route path="/privacy" element={<ServiceInfoPage type="privacy" />} />
         <Route path="/terms" element={<ServiceInfoPage type="terms" />} />
@@ -158,7 +166,7 @@ function AppShell() {
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/books/:ownerId/*" element={<BookRoutes />} />
         <Route path="*" element={<NotFoundPage />} />
-      </Routes></SoopStatusBar>
+      </Routes></Suspense></SoopStatusBar>
       <FeedbackHost />
     </div>
   );

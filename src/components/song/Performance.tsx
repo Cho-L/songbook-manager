@@ -71,7 +71,7 @@ export function StageLyrics({ reading, lines, index, synced, font, color, anchor
         <h2><AudioLines size={19}/>가사</h2>
         {reading.available && !anchor && (
           <button type="button" aria-pressed={reading.pinned} aria-label="이 곡만 기억"
-            title="이 브라우저에서 글자 크기와 발음·번역 표시를 곡별로 기억해요. OBS에는 영향이 없어요."
+            title={reading.pinned ? "이 브라우저에 저장 중이에요. 누르면 이 곡의 설정을 지워요." : "지금은 이 곡에만 임시 적용돼요. 누르면 이 브라우저에 기억해요. OBS에는 영향이 없어요."}
             onClick={reading.togglePin}>{reading.pinned ? "이 곡 기억 중" : "이 곡만 기억"}</button>
         )}
         {hasPron && <button type="button" data-testid="pron-toggle" aria-pressed={pron} onClick={togglePron}>발음</button>}

@@ -356,7 +356,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
     normalSize ?? lyricsIndex, focusIndex);
   const sizeIndex = focusLyrics ? reading.focus : reading.size;
   const setSize = (n: number) => {
-    if (reading.pinned) reading.resize(n, focusLyrics);
+    if (reading.available) reading.resize(n, focusLyrics);
     else if (focusLyrics) setFocusSize(n);
     else setNormalSize(n);
   };
