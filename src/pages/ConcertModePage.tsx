@@ -1,3 +1,4 @@
+import { useSongReading } from "../hooks/useSongReading";
 import { ChzzkRequests } from "../components/ChzzkRequests";
 import { BroadcastChapters } from "../components/BroadcastChapters";
 import { markTrack } from "../services/markTrack";
@@ -351,8 +352,14 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
 
   const lyricsIndex = clampIndex(FONT_SIZE_ORDER.indexOf(preferences.lyricsFontSize));
   const focusIndex = focusSize ?? clampIndex(lyricsIndex + 1);
-  const sizeIndex = focusLyrics ? focusIndex : normalSize ?? lyricsIndex;
-  const setSize = focusLyrics ? setFocusSize : setNormalSize;
+  const reading = useSongReading(currentUser?.id, ownerId, song?.ownerId === ownerId ? song?.id : undefined,
+    normalSize ?? lyricsIndex, focusIndex);
+  const sizeIndex = focusLyrics ? reading.focus : reading.size;
+  const setSize = (n: number) => {
+    if (reading.pinned) reading.resize(n, focusLyrics);
+    else if (focusLyrics) setFocusSize(n);
+    else setNormalSize(n);
+  };
   const chordsIndex = clampIndex(FONT_SIZE_ORDER.indexOf(preferences.chordsFontSize));
   const displayedChords = transposeChordsText(song?.chords, 0);
   const upcoming = scheduled?.song ?? nextSong;
@@ -633,7 +640,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
         <div className="stage-main">
           <AutoLyricsBar auto={auto} currentTime={currentTime} mrDuration={duration} />
           {timer.available && <ExternalLyrics timer={timer} onStart={chapterBook && song ? () => markTrack(chapterBook, song, Date.now(), "external") : undefined}/>}
-          <StageLyrics key={playerContainerId} lines={previewLines} index={currentLineIndex} synced={isSynced} translation={translation}
+          <StageLyrics reading={reading} key={playerContainerId} lines={previewLines} index={currentLineIndex} synced={isSynced} translation={translation}
             font={`${CONCERT_LYRICS_SCALE[sizeIndex]} ${LYRICS_FONT_FAMILY_CLASS[preferences.fontFamily] ?? ""}`}
             color={hasLowTextContrast(design.textColor, design.backgroundColor) ? CHROME_TEXT : design.textColor} />
         </div>
