@@ -1,3 +1,4 @@
+import type { useSongReading } from "../../hooks/useSongReading";
 import { useEffect, useRef, useState } from "react";
 import { AudioLines, Languages, LocateFixed, Music2, Pause, Play, RotateCcw, RotateCw } from "lucide-react";
 import type { useExternalClock } from "../../hooks/useExternalClock";
@@ -33,18 +34,8 @@ export function Transport({ player }: { player: YouTubePlayerState }) {
   );
 }
 
-function useTrack(key: string, initial: boolean) {
-  const [visible, setVisible] = useState(() => {
-    try { return localStorage.getItem(key) === null ? initial : localStorage.getItem(key) === "1"; }
-    catch { return initial; }
-  });
-  return [visible, () => {
-    setVisible(!visible);
-    try { localStorage.setItem(key, visible ? "0" : "1"); } catch { /* Session only. */ }
-  }] as const;
-}
-
 interface ReaderProps {
+  reading: ReturnType<typeof useSongReading>;
   lines: LyricLine[];
   index: number;
   synced: boolean;
@@ -54,9 +45,13 @@ interface ReaderProps {
   translation?: LyricTranslationControl;
 }
 
-export function StageLyrics({ lines, index, synced, font, color, anchor, translation }: ReaderProps) {
-  const [pron, togglePron] = useTrack("songbook:show-pron", true);
-  const [trans, toggleTrans] = useTrack("songbook:show-translation", false);
+export function StageLyrics({ reading, lines, index, synced, font, color, anchor, translation }: ReaderProps) {
+  const { pron, first, togglePron } = reading;
+  // A translation preview must not overwrite the saved song settings when the task finishes.
+  const [showDraft, setShowDraft] = useState(true);
+  const trans = translation?.pending ? showDraft : reading.trans;
+  const toggleTrans = translation?.pending ? () => setShowDraft(!showDraft) : reading.toggleTrans;
+  const hasPron = lines.some(line => line.pron?.trim());
   const [paused, setPaused] = useState(false);
   const reader = useRef<HTMLDivElement>(null);
   const follow = synced && !paused && !anchor;
@@ -68,16 +63,22 @@ export function StageLyrics({ lines, index, synced, font, color, anchor, transla
     const top = current ? current.offsetTop - (box.clientHeight - current.offsetHeight) * .4 : 0;
     if (!current && index >= 0) return;
     box.scrollTo({ top, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
-  }, [follow, index, lines, pron, trans, font]);
+  }, [follow, index, lines, pron, first, trans, font]);
   const pause = () => { if (follow) setPaused(true); };
   return (
     <section className="stage-lyrics" aria-label="노래 가사">
       <div className="stage-lyric-bar">
         <h2><AudioLines size={19}/>가사</h2>
-        {lines.some((l) => l.pron) && <button type="button" data-testid="pron-toggle" aria-pressed={pron} onClick={togglePron}>발음</button>}
+        {reading.available && !anchor && (
+          <button type="button" aria-pressed={reading.pinned} aria-label="이 곡만 기억"
+            title={reading.pinned ? "이 브라우저에 저장 중이에요. 누르면 이 곡의 설정을 지워요." : "지금은 이 곡에만 임시 적용돼요. 누르면 이 브라우저에 기억해요. OBS에는 영향이 없어요."}
+            onClick={reading.togglePin}>{reading.pinned ? "이 곡 기억 중" : "이 곡만 기억"}</button>
+        )}
+        {hasPron && <button type="button" data-testid="pron-toggle" aria-pressed={pron} onClick={togglePron}>발음</button>}
+        {hasPron && pron && <button type="button" aria-pressed={first} onClick={reading.toggleFirst}>발음 우선</button>}
         {lines.some((l) => l.trans) && <button type="button" aria-pressed={trans} onClick={toggleTrans}>번역</button>}
         {translation && !anchor && (translation.canFill || translation.running) && (
-          <button type="button" disabled={translation.running} onClick={() => void translation.fill().then((filled) => { if (filled && !trans) toggleTrans(); })}>
+          <button type="button" disabled={translation.running} onClick={() => { setShowDraft(true); void translation.fill(); }}>
             <Languages size={15}/>{translation.running ? "번역하는 중" : "뜻 채우기"}
           </button>
         )}
@@ -116,8 +117,13 @@ export function StageLyrics({ lines, index, synced, font, color, anchor, transla
               onKeyDown={selectable ? (e) => {
                 if (e.key === "Enter" || e.key === " ") { e.preventDefault(); anchor.select(i); }
               } : undefined}>
-              <LinkifiedText text={line.text}/>
-              {pron && line.pron && <span data-testid="line-pron" className="stage-pron">{line.pron}</span>}
+              {pron && first && line.pron?.trim() ? <>
+                <span data-testid="line-pron">{line.pron}</span>
+                <LinkifiedText text={line.text} className="stage-original"/>
+              </> : <>
+                <LinkifiedText text={line.text}/>
+                {pron && line.pron && <span data-testid="line-pron" className="stage-pron">{line.pron}</span>}
+              </>}
               {trans && line.trans && <span className="stage-trans">{line.trans}</span>}
             </p>
           );

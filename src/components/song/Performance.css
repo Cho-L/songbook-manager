@@ -97,7 +97,7 @@
 .stage-reader p[data-role=past] { opacity: .64; }
 .stage-reader p[role=button] { cursor: pointer; }
 .stage-reader p[data-anchor=true] { outline: 2px solid var(--stage-ink); }
-.stage-pron, .stage-trans { display: block; margin-top: .13em; font-size: .82em; font-weight: 500; }
+.stage-original, .stage-pron, .stage-trans { display: block; margin-top: .13em; font-size: .82em; font-weight: 500; }
 .stage-trans { font-size: .72em; color: var(--stage-muted); }
 .stage-reader [data-role=current] .stage-pron { color: var(--stage-accent-ink, var(--stage-ink)); font-weight: 700; }
 .stage-empty { padding: 3rem 0; display: grid; justify-items: center; gap: .6rem; color: var(--stage-muted); font-size: 1rem; }

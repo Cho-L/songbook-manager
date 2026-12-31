@@ -23,18 +23,20 @@ const callbackErrors: Record<string, string> = {
   taken: "이미 다른 노래책에 연결된 채널이에요. 기존 연결을 먼저 해제해 주세요.",
 };
 
-type Props = { bookId:string } & (
+type Props = { bookId:string; summaryOnly?:boolean } & (
   | { compact:true; onStatus?:never; accepting?:never; settingsDirty?:never }
   | { compact?:false; onStatus:(label:string)=>void; accepting:Intake; settingsDirty:boolean }
 );
 
-export function ChzzkRequests({ onStatus, bookId, accepting, settingsDirty, compact }: Props) {
+export function ChzzkRequests({ onStatus, bookId, accepting, settingsDirty, compact, summaryOnly }: Props) {
   const soop = useSyncExternalStore(soopConnection.subscribe, soopConnection.get);
   const preserveTab = soop.state.busy || !!soop.state.channelId;
   const settingsUrl = "/books/" + encodeURIComponent(bookId) + "/requests?panel=settings";
   const [params, setParams] = useSearchParams();
   const [status, setStatus] = useState<Status | null>(null);
   const [error, setError] = useState("");
+  const [offline, setOffline] = useState(!navigator.onLine);
+  const [failures, setFailures] = useState(0);
   const [busy, setBusy] = useState(false);
   const pending = useRef<{ action: Action } | null>(null);
   const blockRedirect = useRef(settingsDirty);
@@ -46,7 +48,7 @@ export function ChzzkRequests({ onStatus, bookId, accepting, settingsDirty, comp
   });
 
   const run = useCallback(async (action: Action, connectionId?: string) => {
-    if (!supabase) return;
+    if (!supabase || !navigator.onLine) return;
     if (pending.current && (action === "status" || pending.current.action !== "status")) return;
     const request = { action };
     pending.current = request;
@@ -76,6 +78,7 @@ export function ChzzkRequests({ onStatus, bookId, accepting, settingsDirty, comp
       if (response.status === 503) {
         setStatus(null);
         setError("서버에서 치지직 연결을 준비 중이에요.");
+        if (action === "status") setFailures(n => n + 1);
         return;
       }
       if (!response.ok) throw new Error();
@@ -105,16 +108,18 @@ export function ChzzkRequests({ onStatus, bookId, accepting, settingsDirty, comp
         setCallbackError("연결이 종료됐어요. 채팅 신청을 받으려면 다시 연결해 주세요.");
       }
       if (result.connected || action === "disconnect") setCallbackError("");
+      setFailures(0);
       connected.current = result.connected;
       setStatus(result);
       setError("");
     } catch {
       if (pending.current !== request) return;
       setStatus(null);
+      if (action === "status") setFailures(n => n + 1);
       setError("치지직 연결 상태를 확인하지 못했어요. 다시 확인해 주세요.");
     } finally {
       if (pending.current === request) pending.current = null;
-      if (action !== "status") setBusy(false);
+      if (action !== "status" && !pending.current) setBusy(false);
     }
   }, [bookId]);
 
@@ -128,8 +133,19 @@ export function ChzzkRequests({ onStatus, bookId, accepting, settingsDirty, comp
   }, [params, setParams, compact]);
 
   useEffect(() => {
-    const initial = window.setTimeout(() => void run("status"), 0);
+    const suspend = () => {
+      // Ignore any pre-disconnect status response. Never replay a user action.
+      setOffline(true);
+      pending.current = null;
+      setBusy(false);
+      if (!supabase) return;
+      setStatus(null);
+      setError("인터넷 연결이 끊겼어요. 온라인으로 돌아오면 다시 확인해요.");
+    };
+    const initial = window.setTimeout(() => navigator.onLine ? void run("status") : suspend(), 0);
+    window.addEventListener("offline", suspend);
     const refresh = () => {
+      setOffline(!navigator.onLine);
       if (document.visibilityState === "visible") void run("status");
     };
     document.addEventListener("visibilitychange", refresh);
@@ -140,6 +156,7 @@ export function ChzzkRequests({ onStatus, bookId, accepting, settingsDirty, comp
     }, 15000);
     return () => {
       document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("offline", suspend);
       window.removeEventListener("online", refresh);
       window.removeEventListener("focus", refresh);
       pending.current = null;
@@ -148,11 +165,31 @@ export function ChzzkRequests({ onStatus, bookId, accepting, settingsDirty, comp
     };
   }, [run]);
 
+  // A second device can connect while this tab stays in the foreground.
+  // Keep unknown/error states on their separate, bounded retry schedule.
+  useEffect(() => {
+    if (status?.connected !== false) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden && !pending.current) void run("status");
+    }, 30000);
+    return () => window.clearInterval(timer);
+  }, [status?.connected, run]);
+
+  // A failed first read has no established connection for the regular poll.
+  useEffect(() => {
+    if (!failures || failures > 3 || connected.current) return;
+    const timer = window.setTimeout(() => {
+      if (!document.hidden) void run("status");
+    }, [5000, 15000, 30000][failures - 1]);
+    return () => window.clearTimeout(timer);
+  }, [failures, run]);
+
   const stageIntake = useChatIntake(compact && status?.connected ? bookId : undefined);
-  const summary = callbackError && status && !status.connected ? "재연결 필요" : error || callbackError ? "확인 필요" : !status ? "" : busy ? "처리 중" :
+  const summary = offline && supabase ? "오프라인" : callbackError && status && !status.connected ? "재연결 필요" : error || callbackError ? "확인 필요" : !status ? "" : busy ? "처리 중" :
     !status.connected ? "미연결" : status.recovering ? "연결 확인 중" : chatIntake(compact ? stageIntake : accepting, status.accepting);
   useEffect(() => { onStatus?.(summary); }, [onStatus, summary]);
 
+  if (summaryOnly) return <span>치지직 · {summary || "상태 미확인"}</span>;
   if (!status && !error && !callbackError) return null;
   const button = "rounded-lg border border-current px-3 min-h-10 font-medium disabled:opacity-50";
   const last = status?.last;
@@ -199,7 +236,7 @@ export function ChzzkRequests({ onStatus, bookId, accepting, settingsDirty, comp
         {preserveTab && status && !status.connected && <p>이 탭은 SOOP에 사용 중이에요. 새 탭에서 치지직 연결과 접수 켜기를 마치고 돌아오세요.</p>}
         {recent && <p>{recent}</p>}
         {callbackError && <p>{callbackError}</p>}
-        {error && <p>{error} <button className="underline" onClick={() => void run("status")}>다시 확인</button></p>}
+        {error && <p>{error} {!offline && <button className="underline" onClick={() => void run("status")}>다시 확인</button>}</p>}
       </div>
     </section>
   );

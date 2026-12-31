@@ -211,3 +211,34 @@ test("SOOP survives repeated transient status failures until confirmation or lea
   assert.equal(f.state().checking,false);
   assert.equal(f.calls.includes("submit"),false);
 });
+
+test("SOOP discards an old heartbeat after offline and checks only once on reconnect", async t => {
+  const f = fixture(t);
+  await f.enable();
+  const old = Promise.withResolvers<Response>();
+  const fresh = Promise.withResolvers<Response>();
+  f.replies.set("heartbeat", () => old.promise);
+  f.resume();
+  await flush();
+  f.browser.dispatchEvent(new Event("offline"));
+  assert.equal(f.state().offline, true);
+  assert.equal(f.state().checking, true);
+  f.submit();
+  f.resume();
+  await f.client.toggle();
+  await flush();
+  assert.deepEqual(f.calls, ["exchange", "bind", "enable", "heartbeat"]);
+  f.replies.set("heartbeat", () => fresh.promise);
+  f.browser.dispatchEvent(new Event("online"));
+  f.resume();
+  await flush();
+  old.resolve(Response.json({}));
+  await flush();
+  assert.equal(f.state().checking, true);
+  assert.equal(f.state().offline, false);
+  fresh.resolve(Response.json({}));
+  await flush();
+  assert.equal(f.state().checking, false);
+  assert.equal(f.state().enabled, true);
+  assert.deepEqual(f.calls.slice(3), ["heartbeat", "heartbeat"]);
+});

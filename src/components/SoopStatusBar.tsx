@@ -14,7 +14,7 @@ export function SoopStatusBar({ children }: { children?: ReactNode }) {
   const visible = !!book && (!lost || state.notice) && pathname.replace(/\/$/, "") !== `/books/${book}/requests`;
   const activeBook = visible && state.channelId ? book : undefined;
   const accepting = useChatIntake(activeBook);
-  const summary = state.checking ? "연결 확인 중" : state.busy ? "처리 중"
+  const summary = state.offline ? "오프라인" : state.checking ? "연결 확인 중" : state.busy ? "처리 중"
     : lost ? "재연결 필요" : chatIntake(accepting, state.enabled);
   const live = summary === "접수 중";
   const label = `SOOP ${summary}${lost && state.notice ? " · " + state.notice : ""}`;

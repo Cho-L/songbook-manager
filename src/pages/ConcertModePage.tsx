@@ -1,3 +1,4 @@
+import { useSongReading } from "../hooks/useSongReading";
 import { ChzzkRequests } from "../components/ChzzkRequests";
 import { BroadcastChapters } from "../components/BroadcastChapters";
 import { markTrack } from "../services/markTrack";
@@ -351,8 +352,14 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
 
   const lyricsIndex = clampIndex(FONT_SIZE_ORDER.indexOf(preferences.lyricsFontSize));
   const focusIndex = focusSize ?? clampIndex(lyricsIndex + 1);
-  const sizeIndex = focusLyrics ? focusIndex : normalSize ?? lyricsIndex;
-  const setSize = focusLyrics ? setFocusSize : setNormalSize;
+  const reading = useSongReading(currentUser?.id, ownerId, song?.ownerId === ownerId ? song?.id : undefined,
+    normalSize ?? lyricsIndex, focusIndex);
+  const sizeIndex = focusLyrics ? reading.focus : reading.size;
+  const stepSize = (delta: -1 | 1) => {
+    if (reading.available) reading.resize(delta, focusLyrics);
+    else if (focusLyrics) setFocusSize(n => clampIndex((n ?? focusIndex) + delta));
+    else setNormalSize(n => clampIndex((n ?? lyricsIndex) + delta));
+  };
   const chordsIndex = clampIndex(FONT_SIZE_ORDER.indexOf(preferences.chordsFontSize));
   const displayedChords = transposeChordsText(song?.chords, 0);
   const upcoming = scheduled?.song ?? nextSong;
@@ -462,9 +469,9 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
             {focusLyrics ? "기본 화면" : "가사 집중"}<kbd>F</kbd>
           </button>
           <div className="concert-scale" role="group" aria-label={focusLyrics ? "집중 화면 가사 크기" : "기본 화면 가사 크기"}>
-            <button type="button" disabled={sizeIndex === 0} aria-label="가사 작게" onClick={() => setSize(sizeIndex - 1)}><Minus size={16}/></button>
+            <button type="button" disabled={sizeIndex === 0} aria-label="가사 작게" onClick={() => stepSize(-1)}><Minus size={16}/></button>
             <output>{["작게", "보통", "크게", "아주 크게"][sizeIndex]}</output>
-            <button type="button" disabled={sizeIndex === FONT_SIZE_ORDER.length - 1} aria-label="가사 크게" onClick={() => setSize(sizeIndex + 1)}><Plus size={16}/></button>
+            <button type="button" disabled={sizeIndex === FONT_SIZE_ORDER.length - 1} aria-label="가사 크게" onClick={() => stepSize(1)}><Plus size={16}/></button>
           </div>
           {wakeLock.isSupported && (
             <button
@@ -633,7 +640,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
         <div className="stage-main">
           <AutoLyricsBar auto={auto} currentTime={currentTime} mrDuration={duration} />
           {timer.available && <ExternalLyrics timer={timer} onStart={chapterBook && song ? () => markTrack(chapterBook, song, Date.now(), "external") : undefined}/>}
-          <StageLyrics key={playerContainerId} lines={previewLines} index={currentLineIndex} synced={isSynced} translation={translation}
+          <StageLyrics reading={reading} key={playerContainerId} lines={previewLines} index={currentLineIndex} synced={isSynced} translation={translation}
             font={`${CONCERT_LYRICS_SCALE[sizeIndex]} ${LYRICS_FONT_FAMILY_CLASS[preferences.fontFamily] ?? ""}`}
             color={hasLowTextContrast(design.textColor, design.backgroundColor) ? CHROME_TEXT : design.textColor} />
         </div>

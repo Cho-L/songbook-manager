@@ -1,3 +1,4 @@
+import { useSongReading } from "../hooks/useSongReading";
 import { ChzzkRequests } from "../components/ChzzkRequests";
 import { BroadcastChapters } from "../components/BroadcastChapters";
 import { markTrack } from "../services/markTrack";
@@ -97,6 +98,9 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
   // 세션 한정 임시 조정치 (+/- 버튼). 저장된 기본값(preferences)에 상대적으로 적용되고,
   // 이 화면을 벗어나면 사라진다 — "내 설정"에서 바꾼 기본값 자체는 건드리지 않는다.
   const [fontStepOffset, setFontStepOffset] = useState(0);
+  const baseSize = clampIndex(FONT_SIZE_ORDER.indexOf(preferences.lyricsFontSize));
+  const reading = useSongReading(currentUser?.id, ownerId, song?.ownerId === ownerId ? song?.id : undefined,
+    clampIndex(baseSize + fontStepOffset), clampIndex(baseSize + 1));
   const [showChords, setShowChords] = useState(true);
   const [showPlaybackSettings, setShowPlaybackSettings] = useState(false);
   const [transposeSteps, setTransposeSteps] = useState(0);
@@ -291,8 +295,9 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
     );
   }
 
-  const lyricsIndex = clampIndex(FONT_SIZE_ORDER.indexOf(preferences.lyricsFontSize) + fontStepOffset);
-  const chordsIndex = clampIndex(FONT_SIZE_ORDER.indexOf(preferences.chordsFontSize) + fontStepOffset);
+  const lyricsIndex = reading.size;
+  const chordOffset = reading.available && !reading.pinned ? lyricsIndex - baseSize : fontStepOffset;
+  const chordsIndex = clampIndex(FONT_SIZE_ORDER.indexOf(preferences.chordsFontSize) + chordOffset);
   const displayedChords = transposeChordsText(song.chords, transposeSteps);
 
   return (
@@ -438,11 +443,11 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
         >
           <div
             className={`flex items-center gap-1 rounded-full border px-1 py-1 ${tones.chipBg} ${tones.chipBorder}`}
-            title="글자 크기 (이 화면에서만 임시로 조정, 기본값은 '내 설정'에서 변경)"
+            title={reading.pinned ? "이 곡의 가사 크기 저장" : "글자 크기 · 기본값은 내 설정에서 변경"}
           >
             <button
               type="button"
-              onClick={() => setFontStepOffset((v) => v - 1)}
+              onClick={() => reading.available ? reading.resize(-1) : setFontStepOffset((v) => v - 1)}
               disabled={lyricsIndex === 0}
               className={`p-2 disabled:opacity-30 ${tones.base}`}
               aria-label="글자 작게"
@@ -455,7 +460,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
             </span>
             <button
               type="button"
-              onClick={() => setFontStepOffset((v) => v + 1)}
+              onClick={() => reading.available ? reading.resize(1) : setFontStepOffset((v) => v + 1)}
               disabled={lyricsIndex === FONT_SIZE_ORDER.length - 1}
               className={`p-2 disabled:opacity-30 ${tones.base}`}
               aria-label="글자 크게"
@@ -701,7 +706,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
         </div>
 
           {timer.available && <ExternalLyrics timer={timer} onStart={chapterBook && song ? () => markTrack(chapterBook, song, Date.now(), "external") : undefined}/>}
-          <StageLyrics key={song.id} lines={previewLines} index={currentLineIndex} synced={isSynced} translation={translation}
+          <StageLyrics reading={reading} key={song.id} lines={previewLines} index={currentLineIndex} synced={isSynced} translation={translation}
             font={`${LYRICS_SCALE_CLASS[lyricsIndex]} ${LYRICS_FONT_FAMILY_CLASS[preferences.fontFamily] ?? ""}`}
             color={hasLowTextContrast(preferences.lyricsColor, preferences.backgroundColor) ? "var(--book-chrome-text)" : preferences.lyricsColor}
             anchor={anchorMode ? { index: anchorIdx, select: setAnchorIdx } : undefined} />

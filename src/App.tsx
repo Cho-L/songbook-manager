@@ -1,10 +1,9 @@
-import { QuickGuidePage } from "./pages/QuickGuidePage";
-import { RequestWheelPage } from "./pages/RequestWheelPage";
+import { retryPage } from "./utils/retryPage";
 import { ServiceInfoPage } from "./pages/ServiceInfoPage";
-import { SoopPrivacyPage } from "./pages/SoopPrivacyPage";
+import { RequestWheelPage } from "./pages/RequestWheelPage";
 import { SoopStatusBar } from "./components/SoopStatusBar";
 import { PollOverlay } from "./components/LivePoll";
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect, useState, type ComponentType } from "react";
 import { Route, Routes, useNavigate, useParams } from "react-router-dom";
 import { useSongs } from "./hooks/useSongs";
 import { SongbookSelectPage } from "./pages/SongbookSelectPage";
@@ -13,26 +12,59 @@ import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { authService } from "./services/authService";
 import { RESET_PATH } from "./utils/authRecovery";
-import { AdminPage } from "./pages/AdminPage";
-import { HomePage } from "./pages/HomePage";
-import { SongDetailPage } from "./pages/SongDetailPage";
-import { SongFormPage } from "./pages/SongFormPage";
-import { SongModePage } from "./pages/SongModePage";
-import { ConcertModePage } from "./pages/ConcertModePage";
-import { PlaylistsPage } from "./pages/PlaylistsPage";
-import { PlaylistDetailPage } from "./pages/PlaylistDetailPage";
-import { SettingsPage } from "./pages/SettingsPage";
-import { BroadcastDemoPage } from "./pages/BroadcastDemoPage";
-import { BroadcastPrepPage } from "./pages/BroadcastPrepPage";
-import { BookDesignPage } from "./pages/BookDesignPage";
 import { OverlayPage } from "./pages/OverlayPage";
 import { QueueOverlayPage } from "./pages/QueueOverlayPage";
 import { FeedbackHost } from "./components/ui/feedback";
-import { OverlaySettingsPage } from "./pages/OverlaySettingsPage";
-import { OverlayStudioPage } from "./pages/OverlayStudioPage";
-import { SongRequestPage } from "./pages/SongRequestPage";
-import { RequestQueuePage } from "./pages/RequestQueuePage";
 import { RequireOwner } from "./components/RequireOwner";
+
+// Keep the app shell (including the SOOP session) alive when a route chunk fails.
+function lazyPage<P extends object>(name: string, load: () => Promise<{ default: ComponentType<P> }>) {
+  let recovered: ComponentType<P> | null = null;
+  function RetryPage(props: P) {
+    const [Page, setPage] = useState(() => recovered);
+    const [phase, setPhase] = useState<"idle" | "loading" | "failed">("idle");
+    async function retry() {
+      setPhase("loading");
+      try {
+        const page = await retryPage(name);
+        recovered = page;
+        setPage(() => page);
+      } catch {
+        setPhase("failed");
+      }
+    }
+    if (Page) return <Page {...props} />;
+    return <div role="alert" className="p-8 text-center">
+      <p>화면을 불러오지 못했어요. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.</p>
+      <button type="button" disabled={phase === "loading"} className="mt-4 rounded-lg bg-violet-700 px-4 py-3 text-white"
+        onClick={() => void retry()}>{phase === "loading" ? "불러오는 중…" : "화면 다시 불러오기"}</button>
+      {phase === "failed" && <div className="mt-5 text-sm">
+        <p>계속 실패하면 전체 페이지를 새로고침해 주세요. 이 탭의 SOOP 연결은 끊어져요.</p>
+        <button type="button" className="mt-2 underline" onClick={() => window.location.reload()}>전체 새로고침</button>
+      </div>}
+    </div>;
+  }
+  return lazy(() => load().catch(() => ({ default: RetryPage })));
+}
+
+const QuickGuidePage = lazyPage("QuickGuidePage", async () => ({ default: (await import("./pages/QuickGuidePage")).QuickGuidePage }));
+const SoopPrivacyPage = lazyPage("SoopPrivacyPage", async () => ({ default: (await import("./pages/SoopPrivacyPage")).SoopPrivacyPage }));
+const AdminPage = lazyPage("AdminPage", async () => ({ default: (await import("./pages/AdminPage")).AdminPage }));
+const HomePage = lazyPage("HomePage", async () => ({ default: (await import("./pages/HomePage")).HomePage }));
+const SongDetailPage = lazyPage("SongDetailPage", async () => ({ default: (await import("./pages/SongDetailPage")).SongDetailPage }));
+const SongFormPage = lazyPage("SongFormPage", async () => ({ default: (await import("./pages/SongFormPage")).SongFormPage }));
+const ConcertModePage = lazyPage("ConcertModePage", async () => ({ default: (await import("./pages/ConcertModePage")).ConcertModePage }));
+const SongModePage = lazyPage("SongModePage", async () => ({ default: (await import("./pages/SongModePage")).SongModePage }));
+const PlaylistsPage = lazyPage("PlaylistsPage", async () => ({ default: (await import("./pages/PlaylistsPage")).PlaylistsPage }));
+const PlaylistDetailPage = lazyPage("PlaylistDetailPage", async () => ({ default: (await import("./pages/PlaylistDetailPage")).PlaylistDetailPage }));
+const SettingsPage = lazyPage("SettingsPage", async () => ({ default: (await import("./pages/SettingsPage")).SettingsPage }));
+const BroadcastDemoPage = lazyPage("BroadcastDemoPage", async () => ({ default: (await import("./pages/BroadcastDemoPage")).BroadcastDemoPage }));
+const BroadcastPrepPage = lazyPage("BroadcastPrepPage", async () => ({ default: (await import("./pages/BroadcastPrepPage")).BroadcastPrepPage }));
+const BookDesignPage = lazyPage("BookDesignPage", async () => ({ default: (await import("./pages/BookDesignPage")).BookDesignPage }));
+const OverlaySettingsPage = lazyPage("OverlaySettingsPage", async () => ({ default: (await import("./pages/OverlaySettingsPage")).OverlaySettingsPage }));
+const OverlayStudioPage = lazyPage("OverlayStudioPage", async () => ({ default: (await import("./pages/OverlayStudioPage")).OverlayStudioPage }));
+const SongRequestPage = lazyPage("SongRequestPage", async () => ({ default: (await import("./pages/SongRequestPage")).SongRequestPage }));
+const RequestQueuePage = lazyPage("RequestQueuePage", async () => ({ default: (await import("./pages/RequestQueuePage")).RequestQueuePage }));
 
 /**
  * owner 노래책 하위 라우트들은 전부 같은 useSongs(ownerId) 결과를 공유해야
@@ -145,7 +177,7 @@ function BookRoutes() {
 function AppShell() {
   return (
     <div className="min-h-screen bg-[#14161F] text-[#F2F0EA]">
-      <SoopStatusBar><Routes>
+      <SoopStatusBar><Suspense fallback={<p role="status" className="p-8 text-center">화면을 불러오는 중…</p>}><Routes>
         <Route path="/" element={<SongbookSelectPage />} />
         <Route path="/privacy" element={<ServiceInfoPage type="privacy" />} />
         <Route path="/terms" element={<ServiceInfoPage type="terms" />} />
@@ -158,7 +190,7 @@ function AppShell() {
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/books/:ownerId/*" element={<BookRoutes />} />
         <Route path="*" element={<NotFoundPage />} />
-      </Routes></SoopStatusBar>
+      </Routes></Suspense></SoopStatusBar>
       <FeedbackHost />
     </div>
   );
