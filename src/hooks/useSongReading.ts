@@ -75,7 +75,14 @@ export function useSongReading(userId: string | undefined, bookId: string | unde
   return {
     ...current, available: !!key, pinned: !!state.saved,
     togglePin: () => save(state.saved ? { type: "remove", expected: state.saved } : { type: "create", value: current }),
-    resize: (n: number, focused = false) => edit(focused ? { focus:n } : { size:n }),
+    resize: (delta: -1 | 1, focused = false) => {
+      const field = focused ? "focus" : "size";
+      if (state.saved) return void save({ type: "resize", field, delta });
+      setState(old => {
+        const value = (old.draft[field] ?? current[field]) + delta;
+        return { ...old, draft: { ...old.draft, [field]: Math.min(3, Math.max(0, value)) } };
+      });
+    },
     toggleFirst: () => edit({ first: !current.first }),
     togglePron: () => edit({ pron: !current.pron }),
     toggleTrans: () => edit({ trans: !current.trans }),

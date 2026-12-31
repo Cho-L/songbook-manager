@@ -447,7 +447,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
           >
             <button
               type="button"
-              onClick={() => reading.available ? reading.resize(lyricsIndex - 1) : setFontStepOffset((v) => v - 1)}
+              onClick={() => reading.available ? reading.resize(-1) : setFontStepOffset((v) => v - 1)}
               disabled={lyricsIndex === 0}
               className={`p-2 disabled:opacity-30 ${tones.base}`}
               aria-label="글자 작게"
@@ -460,7 +460,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
             </span>
             <button
               type="button"
-              onClick={() => reading.available ? reading.resize(lyricsIndex + 1) : setFontStepOffset((v) => v + 1)}
+              onClick={() => reading.available ? reading.resize(1) : setFontStepOffset((v) => v + 1)}
               disabled={lyricsIndex === FONT_SIZE_ORDER.length - 1}
               className={`p-2 disabled:opacity-30 ${tones.base}`}
               aria-label="글자 크게"

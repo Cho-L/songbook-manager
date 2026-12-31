@@ -36,3 +36,13 @@ test("backup restores only eligible songs in the same book, rejecting invalid re
   for (const bad of [{owner:"other"},{format:"old"},{songs:[entry,entry]},{songs:[{id:"one",value:{}}]}])
     assert.throws(()=>parse({...file,...bad}));
 });
+
+test("delayed size steps build on the latest setting, clamp and respect removal", () => {
+  const up = {type:"resize", field:"size", delta:1} as const;
+  const twice = changeReading(changeReading(original, up), up);
+  assert.deepEqual(twice, {...original, size:3});
+  assert.deepEqual(changeReading(twice, up), twice);
+  assert.deepEqual(changeReading(twice, {...up, field:"focus", delta:-1}), {...original, size:3, focus:2});
+  assert.equal(changeReading({...original, size:0}, {...up, delta:-1})?.size, 0);
+  assert.equal(changeReading(null, up), null);
+});

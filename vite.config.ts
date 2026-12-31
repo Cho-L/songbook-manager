@@ -69,6 +69,7 @@ export default defineConfig(({ mode }) => {
   }
 
   return {
+    build: { manifest: 'assets/routes.json' },
     plugins: [react(), youtubeSearchDevMiddleware(), kuromojiDictPlugin(), preconnectPlugin(env.VITE_SUPABASE_URL)],
   }
 })

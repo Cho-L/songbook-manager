@@ -165,6 +165,16 @@ export function ChzzkRequests({ onStatus, bookId, accepting, settingsDirty, comp
     };
   }, [run]);
 
+  // A second device can connect while this tab stays in the foreground.
+  // Keep unknown/error states on their separate, bounded retry schedule.
+  useEffect(() => {
+    if (status?.connected !== false) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden && !pending.current) void run("status");
+    }, 30000);
+    return () => window.clearInterval(timer);
+  }, [status?.connected, run]);
+
   // A failed first read has no established connection for the regular poll.
   useEffect(() => {
     if (!failures || failures > 3 || connected.current) return;

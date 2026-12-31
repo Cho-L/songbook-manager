@@ -1,8 +1,9 @@
+import { retryPage } from "./utils/retryPage";
 import { ServiceInfoPage } from "./pages/ServiceInfoPage";
 import { RequestWheelPage } from "./pages/RequestWheelPage";
 import { SoopStatusBar } from "./components/SoopStatusBar";
 import { PollOverlay } from "./components/LivePoll";
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useState, type ComponentType } from "react";
 import { Route, Routes, useNavigate, useParams } from "react-router-dom";
 import { useSongs } from "./hooks/useSongs";
 import { SongbookSelectPage } from "./pages/SongbookSelectPage";
@@ -16,31 +17,54 @@ import { QueueOverlayPage } from "./pages/QueueOverlayPage";
 import { FeedbackHost } from "./components/ui/feedback";
 import { RequireOwner } from "./components/RequireOwner";
 
-function pageUnavailable() {
-  return { default: () => <div role="alert" className="p-8 text-center">
-    <p>화면을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요.</p>
-    <button type="button" className="mt-4 underline" onClick={() => window.location.reload()}>새로고침</button>
-  </div> };
+// Keep the app shell (including the SOOP session) alive when a route chunk fails.
+function lazyPage<P extends object>(name: string, load: () => Promise<{ default: ComponentType<P> }>) {
+  let recovered: ComponentType<P> | null = null;
+  function RetryPage(props: P) {
+    const [Page, setPage] = useState(() => recovered);
+    const [phase, setPhase] = useState<"idle" | "loading" | "failed">("idle");
+    async function retry() {
+      setPhase("loading");
+      try {
+        const page = await retryPage(name);
+        recovered = page;
+        setPage(() => page);
+      } catch {
+        setPhase("failed");
+      }
+    }
+    if (Page) return <Page {...props} />;
+    return <div role="alert" className="p-8 text-center">
+      <p>화면을 불러오지 못했어요. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.</p>
+      <button type="button" disabled={phase === "loading"} className="mt-4 rounded-lg bg-violet-700 px-4 py-3 text-white"
+        onClick={() => void retry()}>{phase === "loading" ? "불러오는 중…" : "화면 다시 불러오기"}</button>
+      {phase === "failed" && <div className="mt-5 text-sm">
+        <p>계속 실패하면 전체 페이지를 새로고침해 주세요. 이 탭의 SOOP 연결은 끊어져요.</p>
+        <button type="button" className="mt-2 underline" onClick={() => window.location.reload()}>전체 새로고침</button>
+      </div>}
+    </div>;
+  }
+  return lazy(() => load().catch(() => ({ default: RetryPage })));
 }
 
-const QuickGuidePage = lazy(() => import("./pages/QuickGuidePage").then(m => ({ default: m.QuickGuidePage }), pageUnavailable));
-const SoopPrivacyPage = lazy(() => import("./pages/SoopPrivacyPage").then(m => ({ default: m.SoopPrivacyPage }), pageUnavailable));
-const AdminPage = lazy(() => import("./pages/AdminPage").then(m => ({ default: m.AdminPage }), pageUnavailable));
-const HomePage = lazy(() => import("./pages/HomePage").then(m => ({ default: m.HomePage }), pageUnavailable));
-const SongDetailPage = lazy(() => import("./pages/SongDetailPage").then(m => ({ default: m.SongDetailPage }), pageUnavailable));
-const SongFormPage = lazy(() => import("./pages/SongFormPage").then(m => ({ default: m.SongFormPage }), pageUnavailable));
-const ConcertModePage = lazy(() => import("./pages/ConcertModePage").then(m => ({ default: m.ConcertModePage }), pageUnavailable));
-const SongModePage = lazy(() => import("./pages/SongModePage").then(m => ({ default: m.SongModePage }), pageUnavailable));
-const PlaylistsPage = lazy(() => import("./pages/PlaylistsPage").then(m => ({ default: m.PlaylistsPage }), pageUnavailable));
-const PlaylistDetailPage = lazy(() => import("./pages/PlaylistDetailPage").then(m => ({ default: m.PlaylistDetailPage }), pageUnavailable));
-const SettingsPage = lazy(() => import("./pages/SettingsPage").then(m => ({ default: m.SettingsPage }), pageUnavailable));
-const BroadcastDemoPage = lazy(() => import("./pages/BroadcastDemoPage").then(m => ({ default: m.BroadcastDemoPage }), pageUnavailable));
-const BroadcastPrepPage = lazy(() => import("./pages/BroadcastPrepPage").then(m => ({ default: m.BroadcastPrepPage }), pageUnavailable));
-const BookDesignPage = lazy(() => import("./pages/BookDesignPage").then(m => ({ default: m.BookDesignPage }), pageUnavailable));
-const OverlaySettingsPage = lazy(() => import("./pages/OverlaySettingsPage").then(m => ({ default: m.OverlaySettingsPage }), pageUnavailable));
-const OverlayStudioPage = lazy(() => import("./pages/OverlayStudioPage").then(m => ({ default: m.OverlayStudioPage }), pageUnavailable));
-const SongRequestPage = lazy(() => import("./pages/SongRequestPage").then(m => ({ default: m.SongRequestPage }), pageUnavailable));
-const RequestQueuePage = lazy(() => import("./pages/RequestQueuePage").then(m => ({ default: m.RequestQueuePage }), pageUnavailable));
+const QuickGuidePage = lazyPage("QuickGuidePage", async () => ({ default: (await import("./pages/QuickGuidePage")).QuickGuidePage }));
+const SoopPrivacyPage = lazyPage("SoopPrivacyPage", async () => ({ default: (await import("./pages/SoopPrivacyPage")).SoopPrivacyPage }));
+const AdminPage = lazyPage("AdminPage", async () => ({ default: (await import("./pages/AdminPage")).AdminPage }));
+const HomePage = lazyPage("HomePage", async () => ({ default: (await import("./pages/HomePage")).HomePage }));
+const SongDetailPage = lazyPage("SongDetailPage", async () => ({ default: (await import("./pages/SongDetailPage")).SongDetailPage }));
+const SongFormPage = lazyPage("SongFormPage", async () => ({ default: (await import("./pages/SongFormPage")).SongFormPage }));
+const ConcertModePage = lazyPage("ConcertModePage", async () => ({ default: (await import("./pages/ConcertModePage")).ConcertModePage }));
+const SongModePage = lazyPage("SongModePage", async () => ({ default: (await import("./pages/SongModePage")).SongModePage }));
+const PlaylistsPage = lazyPage("PlaylistsPage", async () => ({ default: (await import("./pages/PlaylistsPage")).PlaylistsPage }));
+const PlaylistDetailPage = lazyPage("PlaylistDetailPage", async () => ({ default: (await import("./pages/PlaylistDetailPage")).PlaylistDetailPage }));
+const SettingsPage = lazyPage("SettingsPage", async () => ({ default: (await import("./pages/SettingsPage")).SettingsPage }));
+const BroadcastDemoPage = lazyPage("BroadcastDemoPage", async () => ({ default: (await import("./pages/BroadcastDemoPage")).BroadcastDemoPage }));
+const BroadcastPrepPage = lazyPage("BroadcastPrepPage", async () => ({ default: (await import("./pages/BroadcastPrepPage")).BroadcastPrepPage }));
+const BookDesignPage = lazyPage("BookDesignPage", async () => ({ default: (await import("./pages/BookDesignPage")).BookDesignPage }));
+const OverlaySettingsPage = lazyPage("OverlaySettingsPage", async () => ({ default: (await import("./pages/OverlaySettingsPage")).OverlaySettingsPage }));
+const OverlayStudioPage = lazyPage("OverlayStudioPage", async () => ({ default: (await import("./pages/OverlayStudioPage")).OverlayStudioPage }));
+const SongRequestPage = lazyPage("SongRequestPage", async () => ({ default: (await import("./pages/SongRequestPage")).SongRequestPage }));
+const RequestQueuePage = lazyPage("RequestQueuePage", async () => ({ default: (await import("./pages/RequestQueuePage")).RequestQueuePage }));
 
 /**
  * owner 노래책 하위 라우트들은 전부 같은 useSongs(ownerId) 결과를 공유해야

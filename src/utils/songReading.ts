@@ -40,6 +40,7 @@ export function readingDefaults() {
 
 export type ReadingChange =
   | { type: "create"; value: SongReading }
+  | { type: "resize"; field: "size" | "focus"; delta: -1 | 1 }
   | { type: "patch"; fields: Partial<SongReading> }
   | { type: "remove"; expected: SongReading };
 
@@ -50,16 +51,21 @@ export function changeReading(current: SongReading | null, change: ReadingChange
     return keys.every(field => current[field] === change.expected[field]) ? null : current;
   }
   if (change.type === "create") return current ?? change.value;
-  return current && { ...current, ...change.fields };
+  if (!current) return null;
+  if (change.type === "resize") {
+    const value = Math.min(3, Math.max(0, current[change.field] + change.delta));
+    return { ...current, [change.field]: value };
+  }
+  return { ...current, ...change.fields };
 }
 
 // A delayed edit must not recreate a removed setting or replace unrelated fields.
 export async function writeReading(key: string, change: ReadingChange) {
   function commit() {
     const previous = parseReading(localStorage.getItem(key));
-    if (change.type === "create" && previous || change.type === "patch" && !previous) return false;
+    if (change.type === "create" ? previous : !previous) return false;
     const next = changeReading(previous, change);
-    if (change.type === "remove" && (!previous || next)) return false;
+    if (change.type === "remove" && next) return false;
     if (next) localStorage.setItem(key, JSON.stringify(next));
     else localStorage.removeItem(key);
     window.dispatchEvent(new CustomEvent(readingEvent, { detail: key }));

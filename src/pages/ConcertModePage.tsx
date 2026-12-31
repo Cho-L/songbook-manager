@@ -355,10 +355,10 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
   const reading = useSongReading(currentUser?.id, ownerId, song?.ownerId === ownerId ? song?.id : undefined,
     normalSize ?? lyricsIndex, focusIndex);
   const sizeIndex = focusLyrics ? reading.focus : reading.size;
-  const setSize = (n: number) => {
-    if (reading.available) reading.resize(n, focusLyrics);
-    else if (focusLyrics) setFocusSize(n);
-    else setNormalSize(n);
+  const stepSize = (delta: -1 | 1) => {
+    if (reading.available) reading.resize(delta, focusLyrics);
+    else if (focusLyrics) setFocusSize(n => clampIndex((n ?? focusIndex) + delta));
+    else setNormalSize(n => clampIndex((n ?? lyricsIndex) + delta));
   };
   const chordsIndex = clampIndex(FONT_SIZE_ORDER.indexOf(preferences.chordsFontSize));
   const displayedChords = transposeChordsText(song?.chords, 0);
@@ -469,9 +469,9 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
             {focusLyrics ? "기본 화면" : "가사 집중"}<kbd>F</kbd>
           </button>
           <div className="concert-scale" role="group" aria-label={focusLyrics ? "집중 화면 가사 크기" : "기본 화면 가사 크기"}>
-            <button type="button" disabled={sizeIndex === 0} aria-label="가사 작게" onClick={() => setSize(sizeIndex - 1)}><Minus size={16}/></button>
+            <button type="button" disabled={sizeIndex === 0} aria-label="가사 작게" onClick={() => stepSize(-1)}><Minus size={16}/></button>
             <output>{["작게", "보통", "크게", "아주 크게"][sizeIndex]}</output>
-            <button type="button" disabled={sizeIndex === FONT_SIZE_ORDER.length - 1} aria-label="가사 크게" onClick={() => setSize(sizeIndex + 1)}><Plus size={16}/></button>
+            <button type="button" disabled={sizeIndex === FONT_SIZE_ORDER.length - 1} aria-label="가사 크게" onClick={() => stepSize(1)}><Plus size={16}/></button>
           </div>
           {wakeLock.isSupported && (
             <button
