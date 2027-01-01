@@ -212,7 +212,7 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
 
   const nextAction = useNextRequest(ownerId ?? "", reload);
   const chatIssues = [["치지직", chzzk], ["SOOP", soop]]
-    .filter(([, state]) => ["확인 필요", "재연결 필요", "연결 확인 중"].includes(state))
+    .filter(([, state]) => ["확인 필요", "재연결 필요", "연결 확인 중", "재연결 중", "오프라인"].includes(state))
     .map(([name, state]) => name + " " + state);
   const pending = rows.filter((r) => r.status === "pending");
   const queue = rows

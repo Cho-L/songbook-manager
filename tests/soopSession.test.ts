@@ -57,12 +57,15 @@ function fixture(t: TestContext) {
     browser.dispatchEvent(Object.assign(new Event("message"), { source, data, ports, origin }));
   };
   const login = () => send(popup, { type: "soop-code", code: "ok" });
-  async function enable() {
+  async function bind() {
     login();
     await flush();
     send(frame.contentWindow, "soop-sdk-port", [port]);
     port.onmessage!({ data: { type: "ready", channelId: "host" } });
     await flush();
+  }
+  async function enable() {
+    await bind();
     assert.equal(state.channelId, "host");
     await client.toggle();
     assert.equal(state.enabled, true);
@@ -70,7 +73,8 @@ function fixture(t: TestContext) {
   const submit = (receivedAt = Date.now()) => port.onmessage?.({ data: { type: "request",
     request: { senderId: "viewer", nickname: "viewer", message: "!신청 별", receivedAt } } });
   const resume = () => document.dispatchEvent(new Event("visibilitychange"));
-  return { queued: () => queued, calls, replies, client, browser, session, login, enable, submit, resume, state: () => state };
+  const sdk = (type: string, channelId = "host") => port.onmessage?.({ data: { type, channelId } });
+  return { bind, sdk, queued: () => queued, calls, replies, client, browser, session, login, enable, submit, resume, state: () => state };
 }
 
 test("SOOP cancels an exchange waiting on an auth lock when the tab closes", async t => {
@@ -241,4 +245,100 @@ test("SOOP discards an old heartbeat after offline and checks only once on recon
   assert.equal(f.state().checking, false);
   assert.equal(f.state().enabled, true);
   assert.deepEqual(f.calls.slice(3), ["heartbeat", "heartbeat"]);
+});
+
+test("SOOP loss while binding cannot leave a disconnected room looking ready", async t => {
+  const f = fixture(t);
+  const bind = Promise.withResolvers<Response>();
+  f.replies.set("bind", () => bind.promise);
+  await f.bind();
+  f.sdk("recovering");
+  bind.resolve(Response.json({}));
+  await flush();
+  assert.equal(f.state().checking, true);
+  await f.client.toggle();
+  assert.ok(!f.calls.includes("enable"));
+  f.sdk("restored");
+  await flush();
+  assert.equal(f.state().checking, false);
+  await f.client.toggle();
+  assert.equal(f.state().enabled, true);
+});
+
+test("SOOP restoration requires a fresh heartbeat even if another probe was in flight", async t => {
+  const f = fixture(t);
+  await f.enable();
+  const old = Promise.withResolvers<Response>();
+  const fresh = Promise.withResolvers<Response>();
+  f.replies.set("heartbeat", () => old.promise);
+  f.resume();
+  await flush();
+  f.sdk("recovering");
+  f.replies.set("heartbeat", () => fresh.promise);
+  f.sdk("restored");
+  await flush();
+  old.resolve(Response.json({}));
+  await flush();
+  assert.equal(f.state().checking, true);
+  assert.equal(f.calls.filter(a => a === "heartbeat").length, 2);
+  fresh.resolve(Response.json({}));
+  await flush();
+  assert.equal(f.state().checking, false);
+  assert.equal(f.state().enabled, true);
+});
+
+test("SOOP drops a submit waiting for auth across a disconnect and reconnect", async t => {
+  const f = fixture(t);
+  await f.enable();
+  const auth = Promise.withResolvers<typeof f.session>();
+  f.browser.auth = () => auth.promise;
+  f.submit();
+  f.browser.dispatchEvent(new Event("offline"));
+  f.browser.dispatchEvent(new Event("online"));
+  auth.resolve(f.session);
+  await flush();
+  assert.ok(!f.calls.includes("submit"));
+  assert.equal(f.state().channelId, "host");
+  f.submit();
+  await flush();
+  assert.equal(f.calls.filter(action => action === "submit").length, 1);
+});
+
+test("SOOP can stop intake during recovery but cannot enable until verified", async t => {
+  const f = fixture(t);
+  await f.enable();
+  f.sdk("recovering");
+  f.submit();
+  await f.client.toggle();
+  assert.equal(f.state().enabled, false);
+  assert.equal(f.state().recovering, true);
+  await f.client.toggle();
+  assert.equal(f.calls.at(-1), "disable");
+  const fresh = Promise.withResolvers<Response>();
+  f.replies.set("heartbeat", () => fresh.promise);
+  f.sdk("restored");
+  await flush();
+  assert.equal(f.state().recovering, false);
+  assert.equal(f.state().checking, true);
+  await f.client.toggle();
+  assert.equal(f.calls.at(-1), "heartbeat");
+  fresh.resolve(Response.json({}));
+  await flush();
+  assert.equal(f.state().checking, false);
+  await f.client.toggle();
+  assert.equal(f.state().enabled, true);
+  assert.equal(f.calls.includes("submit"), false);
+});
+
+test("SOOP rejects another room even if binding is still pending", async t => {
+  const f = fixture(t);
+  const bind = Promise.withResolvers<Response>();
+  f.replies.set("bind", () => bind.promise);
+  await f.bind();
+  f.sdk("recovering");
+  f.sdk("restored", "different");
+  bind.resolve(Response.json({}));
+  await flush();
+  assert.equal(f.state().channelId, undefined);
+  assert.equal(f.calls.at(-1), "disconnect");
 });
