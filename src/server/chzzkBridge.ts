@@ -1,6 +1,6 @@
 import { requestQuery } from "../utils/chatCommand";
 import { parseChatVote } from "../utils/chatVote";
-import { readBookSongs } from "./readBookSongs";
+import { chatCatalog } from "./readBookSongs";
 import { isUuid } from "../utils/songRequest";
 import { createChatSongRequestIntake } from "./chatSongRequest";
 import { ChzzkApiError, createChzzkAuthorizationAttempt, createChzzkReadApi, subscribeVerifiedChat, type ChzzkProbeSocket } from "./chzzkApi";
@@ -251,6 +251,7 @@ export class ChzzkBridge {
       connection.lastAt = Date.now();
     };
     let queue = Promise.resolve();
+    const catalog = chatCatalog();
     let backlog = 0;
     socket.on("CHAT", (raw) => {
       if (!connection.accepting || !valid()) return;
@@ -280,7 +281,7 @@ export class ChzzkBridge {
         const guarded: typeof fetch = (input, init) => active()
           ? this.request(input, init) : Promise.reject(new Error("Stopped"));
         const submit = createChatSongRequestIntake([{ platform: "chzzk", channelId, bookId }], this.env,
-          () => readBookSongs(bookId, this.env, guarded), guarded);
+          () => catalog(bookId, connectionId, this.env, guarded), guarded);
         const result = await submit({ platform: "chzzk", channelId, senderId, nickname, message, messageTime });
         if (active()) feedback(result.kind === "rejected" ? result.code : result.kind);
       }).catch(() => {

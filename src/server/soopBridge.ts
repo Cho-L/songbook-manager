@@ -1,6 +1,6 @@
 import { isUuid } from "../utils/songRequest";
 import { createChatSongRequestIntake } from "./chatSongRequest";
-import { readBookSongs } from "./readBookSongs";
+import { chatCatalog } from "./readBookSongs";
 import { json, type SongRequestEnv } from "./songRequestHandler";
 
 interface Env extends SongRequestEnv {
@@ -10,6 +10,7 @@ interface Env extends SongRequestEnv {
 }
 
 interface Connection {
+  catalog: ReturnType<typeof chatCatalog>;
   connectionId: string;
   channelId?: string;
   enabledAt: number;
@@ -140,7 +141,7 @@ export class SoopBridge {
     if (this.connections.get(bookId)?.connectionId !== version) return stale();
     if (before) this.stop(bookId, before);
     const current: Connection = {
-      connectionId: crypto.randomUUID(), enabledAt: 0, inflight: 0,
+      catalog: chatCatalog(), connectionId: crypto.randomUUID(), enabledAt: 0, inflight: 0,
       expiresAt: Date.now() + Math.min(maxLifetime, (seconds ?? 43200) * 1000),
       idleAt: Date.now() + idleMs,
     };
@@ -181,7 +182,7 @@ export class SoopBridge {
     const guarded: typeof fetch = (input, init) => active()
       ? this.request(input, init) : Promise.reject(new Error("Stopped"));
     const submit = createChatSongRequestIntake([{ platform: "soop", channelId, bookId }], this.env,
-      () => readBookSongs(bookId, this.env, guarded), guarded);
+      () => current.catalog(bookId, connectionId, this.env, guarded), guarded);
     current.inflight++;
     try {
       const result = await submit({ platform: "soop", channelId, senderId, nickname, message,

@@ -22,7 +22,7 @@ import { getChromeCssVars, hasLowTextContrast } from "../utils/color";
 import { RehearsalFollowUpEditor } from "../components/song/RehearsalFollowUpEditor";
 import { ConcertRequestPanel } from "../components/song/ConcertRequestPanel";
 import { useLyricPlayback } from "../hooks/useExternalClock";
-import { ExternalLyrics, StageArtist, StageLyrics, Transport } from "../components/song/Performance";
+import { ExternalLyrics, MrRecovery, StageArtist, StageLyrics, Transport } from "../components/song/Performance";
 import { useConcertRequestHandoff } from "../hooks/useConcertRequestHandoff";
 import { useLivePublisher } from "../hooks/useLivePublisher";
 import { useAccountLiveKey } from "../hooks/useAccountLiveKey";
@@ -160,7 +160,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
     setWaitingForRequest(false);
     setOrderOpen(false);
     setIndex(position);
-  }, [index, pending, requested, cancelSchedule]);
+  }, [index, pending, requested, cancelSchedule, setIndex, setWaitingForRequest]);
 
   const bookStyle = {
     "--book-accent": design.accentColor,
@@ -177,13 +177,13 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
   const advancePlaylist = useCallback(() => {
     setWaitingForRequest(false);
     setIndex((i) => Math.min(total, (i ?? initialIndex) + 1));
-  }, [initialIndex, total]);
+  }, [initialIndex, total, setIndex, setWaitingForRequest]);
   const goPrev = useCallback(() => {
     if (pending || requested || interrupted || missingStartSong || index === 0) return;
     cancelSchedule();
     setWaitingForRequest(false);
     setIndex((i) => Math.max(0, (i ?? initialIndex) - 1));
-  }, [cancelSchedule, index, initialIndex, interrupted, missingStartSong, pending, requested]);
+  }, [cancelSchedule, index, initialIndex, interrupted, missingStartSong, pending, requested, setIndex, setWaitingForRequest]);
   const returnFromRequest = useCallback(async (status: "done" | "approved") => {
     if (await finish(status)) advancePlaylist();
   }, [advancePlaylist, finish]);
@@ -200,12 +200,12 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
       if (requested) void returnFromRequest("done");
       else advancePlaylist();
     }
-  }, [advancePlaylist, interrupted, pending, requested, returnFromRequest, scheduled]);
+  }, [advancePlaylist, interrupted, pending, requested, returnFromRequest, scheduled, setWaitingForRequest]);
   const restart = useCallback(() => {
     if (pending || interrupted) return;
     setWaitingForRequest(false);
     setRestartKey((k) => k + 1);
-  }, [interrupted, pending]);
+  }, [interrupted, pending, setRestartKey, setWaitingForRequest]);
 
   const exitConcert = useCallback(async () => {
     if (pending || (requested && !await finish("approved"))) return;
@@ -254,11 +254,12 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
       else if (e.key === "ArrowRight") goNext();
       else if (e.key === "p" || e.key === "P") goPrev();
       else if (e.key === "n" || e.key === "N") goNext();
-      else if (e.key === "Escape") exitConcert();
+      else if (e.key === "Escape" && (rehearsal || finished || !song ||
+        window.confirm(requested ? "공연을 종료하고 신청곡을 대기열로 돌릴까요?" : "공연을 종료하고 목록으로 돌아갈까요?"))) void exitConcert();
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [goPrev, goNext, exitConcert, focusLyrics, song, finished]);
+  }, [goPrev, goNext, exitConcert, focusLyrics, song, finished, rehearsal, requested]);
 
   const savedLines = useMemo(() => parseLyrics(song?.lyrics), [song?.lyrics]);
   const { lines: lyricLines, previewLines, control: translation } = useLyricTranslation(song?.id, savedLines, currentUser && currentUser.id === ownerId ? ownerId : undefined);
@@ -284,9 +285,9 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
   );
   const { duration, playbackError } = player;
   const { timer, currentTime, phase, seekCount, getNow, getRate } = useLyricPlayback(
-    player, song && timed && !song.youtubeVideoId && !finished ? JSON.stringify([ownerId, playerContainerId, rehearsal]) : undefined
+    player, song && timed && (!song.youtubeVideoId || playbackError) && !finished ? JSON.stringify([ownerId, playerContainerId, rehearsal]) : undefined
   );
-  const isSynced = timed && (Boolean(song?.youtubeVideoId) || timer.active);
+  const isSynced = timed && ((!playbackError && Boolean(song?.youtubeVideoId)) || timer.active);
   // 노래 부르기와 같은 곡별 보정값을 쓰고 외부 반주와 자동 가사는 각자 타이머를 사용한다.
   const lyricOffset = useLyricOffset(song?.id);
   const offsetSec = timer.available || auto.applied ? 0 : lyricOffset.offset;
@@ -329,20 +330,6 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
     return t === undefined ? null : { pos: t, rate: getRate() };
   }, [getNow, getRate]);
   useLivePublisher(liveState, liveClock, !rehearsal && !interrupted, !interrupted);
-
-  // 임베드 재생 불가 영상: 기존 SongMode와 동일하게 감지해서 새 탭으로 연다.
-  // 다만 공연은 계속 이어가야 하므로 상세 페이지로 나가지 않고 다음 곡으로 자동 진행한다.
-  useEffect(() => {
-    if (!rehearsal && !requested && playbackError && song?.youtubeVideoId) {
-      window.open(
-        `https://www.youtube.com/watch?v=${song.youtubeVideoId}`,
-        "_blank",
-        "noopener,noreferrer"
-      );
-      onPlayerEnded();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playbackError, song?.youtubeVideoId, rehearsal, requested]);
 
   async function toggleFullscreen() {
     try {
@@ -551,21 +538,8 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
           {song.youtubeVideoId && <div className="stage-media">
           {song.youtubeVideoId ? (
             playbackError ? (
-              <div
-                className="aspect-video w-full max-w-3xl rounded-lg mb-6 border flex flex-col items-center justify-center gap-2 text-center px-6"
-                style={{ borderColor: CHROME_BORDER, backgroundColor: CHROME_SURFACE }}
-              >
-                <p className="text-[13px]" style={{ color: CHROME_MUTED }}>
-                  {rehearsal || requested ? "이 MR은 여기서 재생할 수 없어요." : scheduled ? "MR을 새 탭에서 열었어요. 준비되면 예약 신청곡을 시작하세요." : "이 영상은 여기서 재생할 수 없어 새 탭으로 열었어요. 다음 곡으로 넘어갑니다..."}
-                </p>
-                {rehearsal && (
-                  <a href={`https://www.youtube.com/watch?v=${song.youtubeVideoId}`} target="_blank" rel="noopener noreferrer"
-                    className="min-h-10 rounded-md px-3 py-2 text-sm underline underline-offset-4" style={{ color: CHROME_TEXT }}>
-                    YouTube에서 확인하기
-                  </a>
-                )}
-              </div>
-            ) : (
+            <MrRecovery videoId={song.youtubeVideoId} timed={timed} retry={restart}/>
+          ) : (
               <div key={playerContainerId} className="aspect-video w-full max-w-3xl rounded-lg overflow-hidden mb-6">
                 <div id={playerContainerId} className="w-full h-full" />
               </div>

@@ -204,3 +204,14 @@ export function ExternalLyrics({ timer, onStart }: { timer: ReturnType<typeof us
     {timer.active && <small>가사가 늦으면 +1초, 빠르면 −1초를 눌러요.</small>}
   </section>;
 }
+
+export function MrRecovery({ videoId, timed, retry }: { videoId: string; timed: boolean; retry: () => void }) {
+  return <section className="mr-recovery" aria-label="MR 복구">
+    <strong role="status">MR을 재생할 수 없어요</strong>
+    <p>현재 곡은 그대로 유지돼요.{timed && " 외부 반주를 처음부터 틀 때 ‘가사 시작’을 눌러 주세요."}</p>
+    <div>
+      <button type="button" onClick={retry}>MR 다시 시도</button>
+      <a href={`https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`} target="_blank" rel="noopener noreferrer">YouTube에서 열기</a>
+    </div>
+  </section>;
+}

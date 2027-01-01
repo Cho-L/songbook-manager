@@ -325,14 +325,13 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
           </button>}
         </header>
         <div className="desk-summary">
-          <button type="button" onClick={() => openPanel("settings")} title="접수 설정 열기">
+          <div className="desk-status" role="group" aria-label="접수 현황">
             <span className="desk-badge" data-open={!!settings?.accepting && !error}>
               {error ? "상태 미확인" : !settings ? "확인 중" : settings.accepting ? "전체 접수 중" : "전체 접수 꺼짐"}
             </span>
             {chzzk && <span data-live={chzzk === "접수 중"}>치지직 <b>{chzzk}</b></span>}
             {soop && <span data-live={soop === "접수 중"}>SOOP <b>{soop}</b></span>}
-            <span className="desk-status-link">접수 설정 <Settings2 size={14} aria-hidden/></span>
-          </button>
+          </div>
         </div>
         <nav aria-label="신청곡 관리" className="desk-tabs">
           {panels.map(([id, label, Icon]) => (

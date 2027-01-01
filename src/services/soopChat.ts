@@ -16,6 +16,8 @@ interface SoopSdk {
 type Constructor = new (clientId: string) => SoopSdk;
 type RequestEvent = { senderId: string; nickname: string; message: string; receivedAt: number };
 
+export class SoopScriptLoadError extends Error {}
+
 function loadSdk(): Promise<Constructor> {
   return new Promise((resolve, reject) => {
     const script = document.createElement("script");
@@ -26,7 +28,7 @@ function loadSdk(): Promise<Constructor> {
       if (sdk) resolve(sdk);
       else reject(new Error("sdk_unavailable"));
     };
-    script.onerror = () => reject(new Error("sdk_unavailable"));
+    script.onerror = () => reject(new SoopScriptLoadError("sdk_unavailable"));
     document.head.append(script);
   });
 }
@@ -94,8 +96,9 @@ export async function connectSoopChat(
     if (closed || typeof room?.bjId !== "string" || !room.bjId.trim()) throw new Error();
     active = true;
     return { channelId: room.bjId.trim(), close };
-  } catch {
+  } catch (error) {
     close();
+    if (error instanceof SoopScriptLoadError) throw error;
     throw new Error("soop_connection_failed");
   } finally {
     clearTimeout(timer);

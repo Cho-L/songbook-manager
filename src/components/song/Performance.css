@@ -461,3 +461,9 @@
     to { opacity: 1; transform: translateY(0); }
   }
 }
+
+.mr-recovery { padding: 1rem; color: var(--stage-ink); }
+.mr-recovery p { margin: .45rem 0 .8rem; color: var(--stage-muted); font-size: .9rem; }
+.mr-recovery div { display:flex; flex-wrap:wrap; gap:.5rem; }
+.mr-recovery :is(button,a) { display:inline-flex; align-items:center; min-height:44px; padding:.5rem .8rem; border-radius:.7rem; font-size:.875rem; background:var(--stage-soft); }
+.mr-recovery button { color:var(--book-accent-foreground); background:var(--book-accent); font-weight:650; }
