@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { chatIntake, type Intake } from "../utils/chatIntake";
+import { soopIntake, type Intake } from "../utils/chatIntake";
 import { isSupabaseConfigured } from "../services/supabaseClient";
 import { soopConnection } from "../services/soopConnection";
 import { soopApi, type SoopState } from "../services/soopSession";
@@ -28,23 +28,19 @@ export function SoopRequests({ onStatus, bookId, accepting, onQueued }: { onStat
     return () => { active = false; };
   }, [bookId,attempt]);
 
-  const summary = !clientId ? (configError ? "확인 필요" : "") : state.offline ? "오프라인" : state.checking ? "연결 확인 중" : state.busy ? "처리 중" : !state.channelId ?
-    (state.notice ? "재연결 필요" : "미연결") : chatIntake(accepting, state.enabled);
+  const summary = clientId ? soopIntake(accepting, state) : configError ? "확인 필요" : "";
   useEffect(() => { onStatus(summary); }, [onStatus, summary]);
   if (!clientId) return configError ? <p role="alert">SOOP 연결 설정을 확인하지 못했어요.{" "}
     <button className="underline" onClick={()=>{setConfigError(false);retry(n=>n+1);}}>다시 확인</button></p> : null;
   const button = "rounded-lg border border-current px-3 min-h-10 font-medium disabled:opacity-50";
   const live = summary === "접수 중";
-  const label = state.offline ? "오프라인" : state.checking ? "연결 확인 중" : state.busy ? (state.channelId ? "처리 중" : "연결 중")
-    : !state.channelId ? (state.notice ? "재연결 필요" : "미연결")
-    : summary;
   return (
     <section aria-label="SOOP 채팅 신청" className="flex flex-col gap-2 rounded-xl border p-4 text-[13px] leading-relaxed"
       style={{ backgroundColor: "var(--book-chrome-surface)", borderColor: "var(--book-chrome-border)", color: "var(--book-chrome-text)" }}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold text-[15px]">SOOP 채팅 신청</h2>
         <span role="status" className="inline-flex items-center gap-1.5 rounded-full border border-current px-2 py-0.5 text-xs font-medium">
-          <span aria-hidden className={`size-2 rounded-full ${live && !state.busy ? "bg-emerald-500" : "bg-current opacity-50"}`} />{label}
+          <span aria-hidden className={`size-2 rounded-full ${live && !state.busy ? "bg-emerald-500" : "bg-current opacity-50"}`} />{summary}
         </span>
       </div>
       {state.channelId && <p className="break-all">연결 채널 · {state.channelId}</p>}
@@ -59,7 +55,7 @@ export function SoopRequests({ onStatus, bookId, accepting, onQueued }: { onStat
         {state.lastResult && <p>최근 처리 {state.lastAt && new Date(state.lastAt).toLocaleTimeString("ko-KR")} · {state.lastResult}</p>}
       </div>
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
-        {state.channelId && <button className={button} disabled={state.offline || state.busy || (!accepting && !state.enabled)}
+        {state.channelId && <button className={button} disabled={state.offline || state.busy || ((!accepting || state.checking) && !state.enabled)}
           onClick={soopConnection.toggle}>
           {state.enabled ? "SOOP 접수 끄기" : "SOOP 접수 켜기"}
         </button>}

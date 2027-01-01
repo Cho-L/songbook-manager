@@ -186,7 +186,7 @@ export function ChzzkRequests({ onStatus, bookId, accepting, settingsDirty, comp
 
   const stageIntake = useChatIntake(compact && status?.connected ? bookId : undefined);
   const summary = offline && supabase ? "오프라인" : callbackError && status && !status.connected ? "재연결 필요" : error || callbackError ? "확인 필요" : !status ? "" : busy ? "처리 중" :
-    !status.connected ? "미연결" : status.recovering ? "연결 확인 중" : chatIntake(compact ? stageIntake : accepting, status.accepting);
+    !status.connected ? "미연결" : status.recovering ? "재연결 중" : chatIntake(compact ? stageIntake : accepting, status.accepting);
   useEffect(() => { onStatus?.(summary); }, [onStatus, summary]);
 
   if (summaryOnly) return <span>치지직 · {summary || "상태 미확인"}</span>;
@@ -198,7 +198,7 @@ export function ChzzkRequests({ onStatus, bookId, accepting, settingsDirty, comp
     if (!status?.connected && !error && !callbackError) return null;
     return <div className="mb-2 flex flex-wrap items-center gap-2 rounded-xl bg-[#201b30] px-3 py-2 text-xs text-white" role="status">
       <b>치지직 · {summary}</b>
-      {recent}
+      {status?.recovering ? "일부 신청이 누락될 수 있어요." : recent}
       <a href={settingsUrl} target="_blank" rel="noreferrer" className="underline">새 탭에서 설정</a>
     </div>;
   }

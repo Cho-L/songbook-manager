@@ -34,6 +34,7 @@ export interface SoopState {
   busy?: boolean;
   enabled?: boolean;
   checking?: boolean;
+  recovering?: boolean;
   offline?: boolean;
   notice?: string;
   lastAt?: number;
@@ -56,6 +57,9 @@ export function startSoop(book: string, clientId: string, update: (state: SoopSt
   let failures = 0;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let sdkRecovering = false;
+  // A room can reconnect without changing the server-issued connection ID.
+  let transportVersion = 0;
+  const recoveryNotice = "SOOP 채팅을 다시 연결하고 있어요. 이 동안의 신청은 누락될 수 있어요.";
   let latestRequest = 0;
   let enabledAt = 0;
   const current = (id: string) => !stopped && connectionId === id && !state.busy;
@@ -134,6 +138,7 @@ export function startSoop(book: string, clientId: string, update: (state: SoopSt
   }
   function suspend() {
     offline = true;
+    transportVersion++;
     pendingHeartbeat = undefined;
     clearTimeout(retryTimer);
     if (!state.channelId) return;
@@ -179,35 +184,49 @@ export function startSoop(book: string, clientId: string, update: (state: SoopSt
     } catch { fail(); }
   }
 
+  // Binding and toggling can both finish during an SDK interruption.
+  function showBound(channelId: string, enabled: boolean) {
+    const checking = sdkRecovering || failures > 0 || offline;
+    show({ channelId, enabled, ...(checking ? {
+      checking: true, recovering: sdkRecovering,
+      notice: sdkRecovering ? recoveryNotice : "SOOP 접수 상태를 확인하고 있어요.",
+    } : {}) });
+    if (offline) suspend();
+    else if (!sdkRecovering && failures) void checkConnection();
+  }
+
   let token = "";
   function attach(event: MessageEvent) {
     if (!frame || event.source !== frame.contentWindow || event.data !== "soop-sdk-port" || !event.ports[0]) return;
     window.removeEventListener("message", attach);
     port = event.ports[0];
-    let binding = false;
+    let bindingChannel: string | undefined;
     port.onmessageerror = () => fail();
     port.onmessage = ({ data }) => {
       if (stopped) return;
       if (data.type === "closed") return fail();
-      if (data.type === "recovering" && state.channelId) {
+      if (data.type === "recovering" && bindingChannel) {
         sdkRecovering = true;
-        show({ ...state, checking:true, notice:"SOOP 채팅을 다시 연결하고 있어요. 이 동안의 신청은 누락될 수 있어요." });
+        transportVersion++;
+        show({ ...state, checking: true, recovering: true, notice: recoveryNotice });
       }
-      if (data.type === "restored" && state.channelId) {
-        if (expired() || data.channelId !== state.channelId) return fail();
+      if (data.type === "restored" && sdkRecovering) {
+        if (expired() || data.channelId !== bindingChannel) return fail();
         sdkRecovering = false;
-        show({ ...state, checking:true, notice:"SOOP 접수 상태를 확인하고 있어요." });
+        // A probe sent before the room rejoined cannot confirm its new state.
+        pendingHeartbeat = undefined;
         failures ||= 1;
+        show({ ...state, checking: true, recovering: false, notice: "SOOP 접수 상태를 확인하고 있어요." });
         void checkConnection();
       }
-      if (data.type === "ready" && !binding) {
-        binding = true;
+      if (data.type === "ready" && !bindingChannel) {
         const channelId = data.channelId;
+        if (typeof channelId !== "string" || !channelId.trim()) return fail();
+        bindingChannel = channelId;
         void post(book, "bind", { connectionId, channelId }, () => !stopped).then(() => {
           if (stopped || expired()) return;
           clearTimeout(timeout);
-          show({ channelId, enabled: false });
-          if (offline) suspend();
+          showBound(channelId, false);
         }).catch(fail);
       }
       if (data.type === "request" && !offline && !sdkRecovering && state.enabled && !state.busy) {
@@ -215,15 +234,17 @@ export function startSoop(book: string, clientId: string, update: (state: SoopSt
         const { senderId, nickname, message, receivedAt } = data.request;
         if (expired() || receivedAt < enabledAt) return;
         const sequence = ++latestRequest;
+        const version = transportVersion;
+        const valid = () => current(id) && version === transportVersion;
         // Submissions are not idempotent. A lost response must never replay a song.
         void post(book, "submit", { connectionId: id, senderId, nickname, message, receivedAt },
-          () => current(id)).then((result) => {
+          valid).then((result) => {
           if (!current(id) || expired()) return;
           if (result.kind === "approved") onQueued();
-          if (sequence !== latestRequest) return;
+          if (!valid() || sequence !== latestRequest) return;
           show({ ...state, lastAt: Date.now(), lastResult: chatFeedback(result.code ?? result.kind) });
         }).catch((error) => {
-          if (!current(id)) return;
+          if (!valid()) return;
           if (!transient(error)) return fail();
           if (sequence === latestRequest) show({ ...state, lastAt: Date.now(), lastResult: chatFeedback("server_error") });
         });
@@ -238,7 +259,7 @@ export function startSoop(book: string, clientId: string, update: (state: SoopSt
   return {
     close,
     async toggle() {
-      if (stopped || offline || state.busy || !state.channelId || expired()) return;
+      if (stopped || offline || state.busy || !state.channelId || expired() || (state.checking && !state.enabled)) return;
       const enabled = !state.enabled;
       show({ ...state, busy: true });
       try {
@@ -247,9 +268,7 @@ export function startSoop(book: string, clientId: string, update: (state: SoopSt
         connectionId = result.connectionId;
         if (expired()) return;
         enabledAt = Date.now();
-        show({ channelId: state.channelId, enabled, ...(sdkRecovering || failures ? { checking: true } : {}) });
-        if (offline) suspend();
-        else if (failures) void checkConnection();
+        showBound(state.channelId, enabled);
       } catch { fail(); }
     },
   };
