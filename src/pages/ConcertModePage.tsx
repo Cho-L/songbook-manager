@@ -22,7 +22,7 @@ import { getChromeCssVars, hasLowTextContrast } from "../utils/color";
 import { RehearsalFollowUpEditor } from "../components/song/RehearsalFollowUpEditor";
 import { ConcertRequestPanel } from "../components/song/ConcertRequestPanel";
 import { useLyricPlayback } from "../hooks/useExternalClock";
-import { ExternalLyrics, StageLyrics, Transport } from "../components/song/Performance";
+import { ExternalLyrics, StageArtist, StageLyrics, Transport } from "../components/song/Performance";
 import { useConcertRequestHandoff } from "../hooks/useConcertRequestHandoff";
 import { useLivePublisher } from "../hooks/useLivePublisher";
 import { useAccountLiveKey } from "../hooks/useAccountLiveKey";
@@ -369,7 +369,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
   const chordsIndex = clampIndex(FONT_SIZE_ORDER.indexOf(preferences.chordsFontSize));
   const displayedChords = transposeChordsText(song?.chords, 0);
   const upcoming = scheduled?.song ?? nextSong;
-  const nextTitle = upcoming?.title;
+  const nextTitle = upcoming?.title ?? (nextSongId ? "다음 곡 정보 없음" : requested ? "신청곡 후 종료" : "마지막 곡");
   const cueLabel = scheduled ? "다음 신청곡" : requested ? "공연 복귀" : "다음 곡";
   const nextLabel = scheduled ? "예약 신청곡 시작" : requested ? "신청곡 완료하고 공연 복귀" : index + 1 >= total ? (rehearsal ? "리허설 마치기" : "공연 마치기") : "다음 곡";
   const findRequestSong = (item: BroadcastQueueItem) =>
@@ -501,8 +501,10 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
             <Maximize className="h-4 w-4" />
           </button>
           <span className="stage-count">
-            {requested ? "신청곡" : "공연 순서"}　{index + 1} / {total}
-            <progress aria-label="플레이리스트 순서" value={index + 1} max={total}/>
+            공연 순서　{index + 1} / {total}
+            <progress className={total > 1 && total <= 16 ? "stage-segments" : undefined}
+              style={{ maskSize: `${100 / total}% 100%` }}
+              aria-label="플레이리스트 순서" value={index + 1} max={total}/>
           </span>
         </div>
       </div>
@@ -513,7 +515,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
         <div className="concert-heading-row">
           <div className="concert-title">
             <h1>{song.title}</h1>
-            <p>{song.artist}</p>
+            <StageArtist artist={song.artist} external={timer.active} phase={phase} mode={requested ? "신청곡" : rehearsal ? "리허설" : "공연"}/>
           </div>
           {(chapterBook || directBook) && <div className="stage-recording" role="group" aria-label="방송 및 공연 기록">
             {chapterBook && <BroadcastChapters songs={songs} key={chapterBook} book={chapterBook} track={song} />}
@@ -527,7 +529,10 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
           )}
 
           {requested && <p role="status" className="my-2 text-sm font-semibold" style={{ color: CHROME_TEXT }}>신청곡 · {requested.request.requesterName}</p>}
-          {nextTitle && <p className="stage-next">{cueLabel} · {nextTitle}</p>}
+          <p className="stage-next">
+            {upcoming ? <><b>{cueLabel}</b> {upcoming.title}{upcoming.artist && ` · ${upcoming.artist}`}</>
+              : nextTitle}
+          </p>
           {scheduled && (
             <p className="mb-4 text-sm break-words" style={{ color: CHROME_TEXT }}>
               복귀할 곡 · {nextSong?.title ?? "이후 예정곡 없음"}
@@ -673,7 +678,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
           </div>
           <div className="concert-cue concert-upcoming">
             <span>{upcoming ? <><b>{cueLabel}</b>{upcoming.artist}</> : "공연 순서"}</span>
-            <strong title={nextTitle}>{nextTitle ?? (requested ? "신청곡 후 종료" : "마지막 곡")}</strong>
+            <strong title={nextTitle}>{nextTitle}</strong>
             <SkipForward size={20} aria-hidden="true"/>
           </div>
         </div>

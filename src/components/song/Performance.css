@@ -5,7 +5,48 @@
   --stage-tint: color-mix(in srgb, var(--book-accent) 12%, transparent);
   --stage-muted: var(--book-chrome-muted);
   padding: 0 max(1rem, (100vw - 81rem) / 2) 4rem;
-  background-image: radial-gradient(ellipse 70% 28rem at 85% -7rem, var(--stage-tint), transparent);
+  /* Keep the wash above the reader, even on long pages. */
+  --stage-light: color-mix(in srgb, var(--book-accent) 19%, transparent);
+  background-image:
+    radial-gradient(ellipse 38% 13rem at 28% -2rem, var(--stage-light), transparent),
+    radial-gradient(ellipse 32% 14rem at 82% -3rem, var(--stage-light), transparent);
+  position: relative;
+  isolation: isolate;
+}
+.performance::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 17rem;
+  background:
+    conic-gradient(from 190deg at 29% -3rem, transparent, var(--stage-tint) 13deg, transparent 24deg),
+    conic-gradient(from 135deg at 81% -3rem, transparent, var(--stage-tint) 18deg, transparent 34deg);
+  mask-image: linear-gradient(black, transparent);
+}
+.performance[data-focus=true]::before { opacity: .35; }
+.concert-title .stage-artist {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem .65rem;
+  overflow-wrap: anywhere;
+}
+.stage-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: .32rem;
+  font-size: .76rem;
+  font-weight: 650;
+  color: var(--stage-ink);
+  border-radius: 1rem;
+  padding: .14rem .6rem;
+  background: var(--stage-soft);
+}
+.stage-mode[data-playing=true] {
+  color: var(--book-accent-foreground);
+  background: var(--book-accent);
 }
 .stage-nav, .stage-heading, .stage-options, .stage-grid { width: 100%; min-width: 0; }
 .stage-nav {
@@ -138,9 +179,13 @@
   border-radius: 1rem;
   font-size: .875rem;
   font-weight: 600;
-  color: var(--stage-accent-ink);
+  color: var(--stage-ink);
   background: var(--stage-tint);
   overflow-wrap: anywhere;
+}
+.stage-next b {
+  color: var(--stage-accent-ink);
+  margin-right: .35rem;
 }
 
 /* Concert controls keep the player mounted when the reading layout changes. */
@@ -169,6 +214,9 @@
   border-radius: 1rem;
   overflow: hidden;
   background: var(--stage-line);
+}
+.stage-count .stage-segments {
+  mask-image: linear-gradient(to right, black calc(100% - 2px), transparent calc(100% - 2px));
 }
 .concert-stage .stage-count progress::-webkit-progress-bar { background: transparent; }
 .concert-stage .stage-count progress::-webkit-progress-value { background: var(--book-accent); }

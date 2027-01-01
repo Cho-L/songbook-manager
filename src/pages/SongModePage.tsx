@@ -43,7 +43,7 @@ import { getChromeCssVars, getChromeTones, isLightBackground, hasLowTextContrast
 import { RehearsalFollowUpEditor } from "../components/song/RehearsalFollowUpEditor";
 import { FavoriteButton } from "../components/song/FavoriteButton";
 import { useLyricPlayback } from "../hooks/useExternalClock";
-import { ExternalLyrics, StageLyrics, Transport } from "../components/song/Performance";
+import { ExternalLyrics, StageArtist, StageLyrics, Transport } from "../components/song/Performance";
 import { useLivePublisher } from "../hooks/useLivePublisher";
 import { useRequesterName } from "../hooks/useRequesterName";
 import { useAccountLiveKey } from "../hooks/useAccountLiveKey";
@@ -370,7 +370,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
             />
           </div>
         </div>
-        <p className="text-sm break-words">{song.artist}</p>
+        <StageArtist artist={song.artist} external={timer.active} phase={phase} mode={rehearsal ? "리허설" : "노래 부르기"}/>
         </div>
         {(chapterBook || directBook) && <div className="stage-recording" role="group" aria-label="방송 및 공연 기록">
           {chapterBook && <BroadcastChapters songs={songs} key={chapterBook} book={chapterBook} track={song} />}

@@ -38,6 +38,22 @@ export function Transport({ player }: { player: YouTubePlayerState }) {
   );
 }
 
+export function StageArtist({ artist, phase, mode, external }: {
+  external: boolean;
+  artist: string;
+  phase: YouTubePlayerState["phase"];
+  mode: string;
+}) {
+  const status = phase === "playing" ? (external ? "가사 진행 중" : "MR 재생 중") : phase === "paused" ? "일시정지"
+    : phase === "buffering" ? "버퍼링" : null;
+  return <p className="stage-artist">
+    <span className="stage-mode" data-playing={phase === "playing"}>
+      <AudioLines aria-hidden size={15}/>{mode}{status && ` · ${status}`}
+    </span>
+    {artist}
+  </p>;
+}
+
 interface ReaderProps {
   reading: ReturnType<typeof useSongReading>;
   lines: LyricLine[];
