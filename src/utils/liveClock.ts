@@ -37,10 +37,13 @@ export function clockedLineIndex(s: ClockState, nowMs: number, recvMs: number): 
 }
 
 /** 다음 줄이 시작될 때까지 남은 시간(ms). playing 이 아니거나 더 이상 줄이 없으면 null */
-export function msToNextLine(s: ClockState, nowMs: number, recvMs: number): number | null {
+export function msToNextLine(s: ClockState, nowMs: number, recvMs: number, renderedIndex?: number): number | null {
   if (!hasClock(s) || s.playback !== "playing") return null;
   const pos = clockPos(s, nowMs, recvMs) as number;
   const rate = s.rate && s.rate > 0 && s.rate <= 4 ? s.rate : 1;
+  // A boundary may pass between render and the timer effect, including the last line.
+  if (renderedIndex !== undefined && indexAt(s.times, pos) !== renderedIndex) return 0;
+  if (nowMs - recvMs >= MAX_EXTRAPOLATE_SEC * 1000) return null;
   let next = Infinity;
   for (const t of s.times) if (t > pos && t < next) next = t;
   return Number.isFinite(next) ? ((next - pos) / rate) * 1000 : null;

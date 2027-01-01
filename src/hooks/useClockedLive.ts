@@ -12,17 +12,17 @@ const clockNow = (): number => Date.now();
  */
 export function useClockedLive(state: LiveState | null, recvAtRef: MutableRefObject<number>): LiveState | null {
   const [tick, setTick] = useState(0);
+  const idx = state && clockedLineIndex(state, clockNow(), recvAtRef.current);
   useEffect(() => {
     if (!state || !hasClock(state)) return;
-    const wait = msToNextLine(state, clockNow(), recvAtRef.current);
+    const wait = msToNextLine(state, clockNow(), recvAtRef.current, idx ?? undefined);
     if (wait === null) return;
-    const id = window.setTimeout(() => setTick((n) => n + 1), Math.min(Math.max(wait + 20, 30), 2000));
+    const id = window.setTimeout(() => setTick((n) => n + 1), wait === 0 ? 0 : Math.min(Math.max(wait + 20, 30), 2000));
     return () => window.clearTimeout(id);
     // recvAtRef 는 새 메시지가 올 때 state 도 함께 바뀌므로 state 만 의존성으로 둔다. tick 은 줄이 바뀐 뒤 다음 타이머를 다시 걸기 위한 것
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state, tick]);
+  }, [state, tick, idx]);
 
   if (!state) return state;
-  const idx = clockedLineIndex(state, clockNow(), recvAtRef.current);
   return idx === null || idx === state.lineIndex ? state : { ...state, lineIndex: idx };
 }
