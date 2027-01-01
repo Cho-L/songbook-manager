@@ -616,6 +616,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
           <AutoLyricsBar auto={auto} currentTime={currentTime} mrDuration={duration} />
           {timer.available && <ExternalLyrics timer={timer} onStart={chapterBook && song ? () => markTrack(chapterBook, song, Date.now(), "external") : undefined}/>}
           <StageLyrics reading={reading} key={playerContainerId} lines={previewLines} index={currentLineIndex} synced={isSynced} translation={translation}
+            playingAt={phase === "playing" ? currentTime - offsetSec : null}
             font={`${CONCERT_LYRICS_SCALE[sizeIndex]} ${LYRICS_FONT_FAMILY_CLASS[preferences.fontFamily] ?? ""}`}
             color={hasLowTextContrast(design.textColor, design.backgroundColor) ? CHROME_TEXT : design.textColor} />
         </div>
@@ -632,7 +633,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
           </p>
         )}
         <div className="concert-dock">
-          <div className="concert-cue">
+          <div className="concert-cue" key={playerContainerId}>
             <span><b>{requested ? "신청곡" : rehearsal ? "리허설" : "현재 곡"}</b>{song.artist}</span>
             <strong title={song.title}>{song.title}</strong>
           </div>
