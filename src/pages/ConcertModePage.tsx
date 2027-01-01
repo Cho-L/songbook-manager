@@ -633,7 +633,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
         )}
         <div className="concert-dock">
           <div className="concert-cue">
-            <span>{requested ? "신청곡" : rehearsal ? "리허설" : "현재 곡"} · {song.artist}</span>
+            <span><b>{requested ? "신청곡" : rehearsal ? "리허설" : "현재 곡"}</b>{song.artist}</span>
             <strong title={song.title}>{song.title}</strong>
           </div>
           <div className="concert-controls">
@@ -671,7 +671,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
             </button>
           </div>
           <div className="concert-cue concert-upcoming">
-            <span>{upcoming ? cueLabel + " · " + upcoming.artist : "공연 순서"}</span>
+            <span>{upcoming ? <><b>{cueLabel}</b>{upcoming.artist}</> : "공연 순서"}</span>
             <strong title={nextTitle}>{nextTitle ?? (requested ? "신청곡 후 종료" : "마지막 곡")}</strong>
             <SkipForward size={20} aria-hidden="true"/>
           </div>

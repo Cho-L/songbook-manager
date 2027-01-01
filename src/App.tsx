@@ -71,6 +71,11 @@ const RequestQueuePage = lazyPage("RequestQueuePage", async () => ({ default: (a
  * 추가/수정/삭제 직후 목록이 즉시 갱신된다. 그래서 이 래퍼가 한 번만
  * useSongs를 호출하고 하위 페이지에 songs/액션을 내려준다.
  */
+function ScopedBookRoutes() {
+  const { ownerId } = useParams();
+  return <BookRoutes key={ownerId} />;
+}
+
 function BookRoutes() {
   const { ownerId } = useParams();
   const {
@@ -188,7 +193,7 @@ function AppShell() {
         <Route path={RESET_PATH} element={<ResetPasswordPage />} />
         <Route path="/admin" element={<AdminPage />} />
         <Route path="/settings" element={<SettingsPage />} />
-        <Route path="/books/:ownerId/*" element={<BookRoutes />} />
+        <Route path="/books/:ownerId/*" element={<ScopedBookRoutes />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes></Suspense></SoopStatusBar>
       <FeedbackHost />

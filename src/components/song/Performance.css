@@ -99,7 +99,7 @@
 .stage-reader p[data-anchor=true] { outline: 2px solid var(--stage-ink); }
 .stage-original, .stage-pron, .stage-trans { display: block; margin-top: .13em; font-size: .82em; font-weight: 500; }
 .stage-trans { font-size: .72em; color: var(--stage-muted); }
-.stage-reader [data-role=current] .stage-pron { color: var(--stage-accent-ink, var(--stage-ink)); font-weight: 700; }
+.stage-reader [data-role=current] .stage-pron { color: var(--stage-ink); font-weight: 700; }
 .stage-empty { padding: 3rem 0; display: grid; justify-items: center; gap: .6rem; color: var(--stage-muted); font-size: 1rem; }
 .concert-stage { padding-bottom: 8.5rem; }
 .stage-order { padding: 1rem; }
@@ -336,4 +336,64 @@
   .order-list button { flex-wrap: wrap; padding-block: .6rem; }
   .order-list button > span:nth-last-child(2) { min-width: 0; flex: 1; }
   .order-list button > span:last-child { max-width: 100%; width: 100%; padding-left: 2rem; color: var(--stage-muted); }
+}
+
+/* Shared stage cues stay separate from the text sent to OBS. */
+.stage-line-count { font-size: .78rem; font-weight: 500; color: var(--stage-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stage-progress { display:block; appearance:none; border:0; width:100%; height:3px; background:var(--stage-soft); }
+.stage-progress::-webkit-progress-bar { background:transparent; }
+.stage-progress::-webkit-progress-value { background:var(--book-accent); }
+.stage-progress::-moz-progress-bar { background:var(--book-accent); }
+.stage-reader p[data-role=current] { background:linear-gradient(100deg,color-mix(in srgb,var(--book-accent) 17%,transparent),var(--stage-soft)); }
+.stage-reader p[data-role=next] { border-left-color:var(--stage-line); font-weight:600; }
+.stage-reader p[data-role=past] { color:var(--stage-muted); opacity:1; font-weight:400; }
+.stage-reader p[data-role=current] .stage-pron { color:var(--stage-ink); }
+@media (min-width: 768px) {
+  .performance .stage-reader:has([data-role=current],[data-role=next]) p { position:relative; padding-left:4.3rem; }
+  .stage-reader p:is([data-role=current],[data-role=next])::before {
+    position:absolute; left:.75rem; top:50%; transform:translateY(-50%); font:700 .75rem/1.6 system-ui,sans-serif;
+    padding:.12rem .5rem; border-radius:2rem; white-space:nowrap;
+  }
+  .stage-reader p[data-role=current]::before { content:"현재"; color:var(--book-accent-foreground); background:var(--book-accent); }
+  .stage-reader p[data-role=next]::before { content:"다음"; color:var(--stage-muted); background:var(--stage-soft); }
+}
+.transport-status { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.25rem; font-size:.8rem; margin-bottom:.45rem; font-variant-numeric:tabular-nums; }
+.transport-status strong { color:var(--stage-ink); }
+.transport > div:last-child { gap:clamp(.25rem,1vw,.85rem); flex-wrap:wrap; }
+.transport button { color:var(--stage-ink); background:var(--stage-soft); }
+.external-lyrics[data-running=true] strong::before { content:""; display:inline-block; width:.48rem; height:.48rem; background:var(--book-accent); border-radius:50%; margin-right:.45rem; vertical-align:middle; }
+.external-lyrics > div:first-child span { color:var(--stage-muted); }
+.solo-stage .concert-tools { margin-left:auto; justify-content:flex-end; min-width:0; }
+.solo-meta { font-size:.85rem; color:var(--stage-muted); overflow-wrap:anywhere; }
+.solo-meta:empty { display:none; }
+.solo-stage .stage-nav > button, .solo-stage .stage-options button, .solo-stage #song-playback-settings > div { color:var(--stage-ink); }
+.solo-stage .stage-options button:disabled { opacity:.45; }
+.solo-stage .stage-rail:empty { display:none; }
+.solo-stage .no-media .stage-main { grid-row:1; }
+.solo-stage .stage-heading h1 { font-family:inherit; font-weight:750; }
+.solo-stage[data-focus=true] .stage-options[data-anchor=false],
+.solo-stage[data-focus=true] .solo-meta,
+.solo-stage[data-focus=true] .stage-rail pre { display:none; }
+.solo-stage[data-focus=true] .stage-heading { margin-bottom:.75rem; }
+.solo-stage[data-focus=true] .stage-reader { max-height:max(18rem,calc(100dvh - 24rem)); }
+.solo-stage[data-focus=true] .stage-reader p { font-size:1.14em; }
+.solo-stage[data-focus=true] .stage-grid:not(:has(.stage-media)) { grid-template-columns:minmax(0,1fr); }
+.solo-stage[data-focus=true] .stage-rail:not(:has(.stage-media)) { display:none; }
+@media(min-width:1024px) {
+  .solo-stage .stage-options { margin-bottom:.75rem; }
+  .solo-stage .no-media { max-width:72rem; }
+  .solo-stage[data-focus=true] .stage-grid { max-width:88rem; margin:auto; }
+}
+.concert-cue b { display:inline-block; font-size:.75rem; padding:.1rem .55rem; margin-right:.5rem; border-radius:1rem; color:var(--book-accent-foreground); background:var(--book-accent); }
+.concert-upcoming b { color:var(--stage-ink); background:var(--stage-soft); border:1px solid var(--stage-line); }
+.solo-stage .concert-title h1 { color:var(--stage-ink); }
+.solo-stage button:focus-visible { outline:2px solid var(--stage-ink); outline-offset:2px; }
+.solo-stage:has(.no-media):not([data-focus=true]) { max-width:none; padding-inline:max(1rem, (100vw - 72rem) / 2); }
+@media(max-width:480px) {
+  .solo-stage .stage-nav { gap:.3rem; }
+  .solo-stage .concert-tools { gap:.4rem; }
+  .solo-stage .solo-meta { font-size:.78rem; }
+  .stage-lyric-bar h2 { font-size:.9rem; gap:.25rem; }
+  .stage-lyric-bar h2 svg { display:none; }
+  .stage-lyric-bar button { min-height:2.5rem; }
 }

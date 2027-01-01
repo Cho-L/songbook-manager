@@ -62,7 +62,7 @@ test("a Korean title written inside the provider title's brackets is recognised"
 });
 test("a live or remixed copy is never picked for the original", async () => {
   const { entry } = await serve([...Array.from({ length: 6 }, () => record(korean, 240, 25, "가상곡 (Live)")), record(korean, 200), record(korean, 201)]).run();
-  assert.equal(entry.candidate?.duration! < 210, true);
+  assert.ok(entry.candidate && typeof entry.candidate.duration === "number" && entry.candidate.duration < 210);
 });
 test("search continues past untimed lyrics, within a limit", async () => {
   const plain = [record(korean, 200, null)];

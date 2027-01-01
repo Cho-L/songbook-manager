@@ -19,7 +19,8 @@ import {
   EyeOff,
   Lock,
   LockOpen,
-  Video,
+  ScanText,
+  ListMusic,
   ArrowUp,
   GripHorizontal,
   RotateCcw,
@@ -102,6 +103,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
   const reading = useSongReading(currentUser?.id, ownerId, song?.ownerId === ownerId ? song?.id : undefined,
     clampIndex(baseSize + fontStepOffset), clampIndex(baseSize + 1));
   const [showChords, setShowChords] = useState(true);
+  const [focusLyrics, setFocusLyrics] = useState(false);
   const [showPlaybackSettings, setShowPlaybackSettings] = useState(false);
   const [transposeSteps, setTransposeSteps] = useState(0);
 
@@ -130,11 +132,14 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
   // 방송용 단축키: N = 다음 곡, P = 이전 곡 (플레이리스트로 실행 중일 때). 입력창에 타이핑 중이거나 Ctrl/Alt/Cmd와 함께면 무시.
   // Space(재생/일시정지)는 기존 YouTube 훅이 재생 제어를 노출하지 않아서 구현하지 않았다.
   useEffect(() => {
-    if (!isInPlaylist) return;
     function onKey(e: KeyboardEvent) {
-      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.isComposing || e.defaultPrevented ||
+          document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+      if (e.code === "KeyF" && !e.shiftKey) setFocusLyrics(value => !value);
+      if (e.key === "Escape") setFocusLyrics(false);
+      if (!isInPlaylist) return;
       if (e.key === "n" || e.key === "N") goToNextInPlaylist();
       else if (e.key === "p" || e.key === "P") goToPrevInPlaylist();
     }
@@ -302,7 +307,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
 
   return (
     <div
-      className="performance solo-stage book-focus min-h-screen"
+      className="performance solo-stage book-focus min-h-screen" data-focus={focusLyrics}
       style={{
         ...getChromeCssVars(preferences.backgroundColor),
         "--book-background": preferences.backgroundColor,
@@ -330,17 +335,23 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
         >
           <ChevronLeft size={18} /> 돌아가기
         </button>
-        <span className={`text-[13px] shrink-0 ${tones.muted}`}>
-          {song.key ? `Key ${song.key}` : ""}
-          {song.bpm ? ` · ${song.bpm} BPM` : ""}
-          {song.difficulty ? ` · ${"★".repeat(song.difficulty)}${"☆".repeat(5 - song.difficulty)}` : ""}
-        </span>
+        <div className="concert-tools">
+          <span className="solo-meta">{[song.key && "Key " + song.key, song.bpm ? song.bpm + " BPM" : "",
+            song.difficulty ? "★".repeat(song.difficulty) + "☆".repeat(5 - song.difficulty) : ""].filter(Boolean).join(" · ")}</span>
+          <button type="button" className="concert-focus" aria-pressed={focusLyrics} aria-keyshortcuts="F"
+            aria-label={focusLyrics ? "기본 화면" : "가사 집중"} onClick={() => setFocusLyrics(v => !v)}>
+            {focusLyrics ? <ListMusic size={17}/> : <ScanText size={17}/>}
+            {focusLyrics ? "기본 화면" : "가사 집중"}<kbd>F</kbd>
+          </button>
+        </div>
       </div>
 
       <header className="stage-heading">
         {chapterBook && <ChzzkRequests key={"chat-"+chapterBook} compact bookId={chapterBook}/> }
 
         {rehearsal && <p className={`mb-2 text-sm font-medium ${tones.strong}`}>리허설 · OBS 송출 꺼짐</p>}
+        <div className="concert-heading-row">
+        <div className="concert-title">
         <div className="flex items-start justify-between gap-3 mb-1">
           <h1 className={`text-[26px] font-semibold font-serif min-w-0 [overflow-wrap:anywhere] ${tones.strong}`}>
             {song.title}
@@ -359,11 +370,13 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
             />
           </div>
         </div>
-        <p className={`text-sm break-words ${tones.muted}`}>{song.artist}</p>
+        <p className="text-sm break-words">{song.artist}</p>
+        </div>
         {(chapterBook || directBook) && <div className="stage-recording" role="group" aria-label="방송 및 공연 기록">
           {chapterBook && <BroadcastChapters songs={songs} key={chapterBook} book={chapterBook} track={song} />}
           {directBook && <RecordPerformance external={timer.available} key={playerContainerId} bookId={directBook} onComplete={recorder.mark} />}
         </div>}
+        </div>
         {rehearsal && ownerId && song.ownerId === ownerId && canManageBook(currentUser, ownerId) && (
           <div className="mt-2">
             <RehearsalFollowUpEditor key={`${ownerId}:${song.id}`} ownerId={ownerId} songId={song.id} backgroundColor={preferences.backgroundColor} />
@@ -371,7 +384,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
         )}
       </header>
 
-      <div className="stage-options flex flex-wrap items-center gap-2">
+      <div className="stage-options flex flex-wrap items-center gap-2" data-anchor={anchorMode}>
         <button
           type="button"
           onClick={() => setShowPlaybackSettings((open) => !open)}
@@ -455,8 +468,8 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
             >
               <Minus className="h-3.5 w-3.5" />
             </button>
-            <span className={`text-[12px] px-1 w-6 text-center ${tones.muted}`} aria-live="polite">
-              {lyricsIndex + 1}/{FONT_SIZE_ORDER.length}
+            <span className="px-1 min-w-14 text-center text-sm" aria-live="polite">
+              {["작게", "보통", "크게", "아주 크게"][lyricsIndex]}
             </span>
             <button
               type="button"
@@ -590,11 +603,10 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
 
       </div>
 
-      <div className={`stage-grid ${!song.youtubeVideoId && !song.chords ? "no-media" : ""}`}>
+      <div className={`stage-grid ${!song.youtubeVideoId && !(song.chords && showChords) ? "no-media" : ""}`}>
         <div className="stage-rail">
-          <div className="stage-media">
-        {song.youtubeVideoId ? (
-          playbackError ? (
+          {song.youtubeVideoId && <div className="stage-media">
+          {playbackError ? (
             <div
               className={`aspect-video w-full max-w-2xl mx-auto rounded-lg mb-6 border flex flex-col items-center justify-center text-center px-6 gap-3 ${tones.panelBg} ${tones.panelBorder}`}
             >
@@ -680,15 +692,9 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
                 )}
               </div>
             </div>
-          )
-        ) : (
-          <p className={`flex items-center justify-center gap-2 py-2 text-sm ${tones.muted}`}>
-            <Video size={17} aria-hidden />등록된 MR 영상이 없어요
-          </p>
-        )}
-
-            {song.youtubeVideoId && !playbackError && <Transport player={player} />}
-          </div>
+          )}
+            {!playbackError && <Transport player={player} />}
+          </div>}
         {song.chords && showChords && (
           <pre
             className={`whitespace-pre-wrap break-words font-mono mb-6 leading-relaxed max-w-2xl mx-auto ${CHORDS_SCALE_CLASS[chordsIndex]}`}
