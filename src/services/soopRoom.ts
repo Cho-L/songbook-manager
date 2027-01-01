@@ -1,4 +1,4 @@
-import { connectSoopChat } from "./soopChat";
+import { connectSoopChat, SoopScriptLoadError } from "./soopChat";
 
 // This lives only in the isolated SDK frame. Never persist or return the token.
 export function watchSoopRoom(port: MessagePort, clientId: string, token: string, connect = connectSoopChat) {
@@ -9,9 +9,24 @@ export function watchSoopRoom(port: MessagePort, clientId: string, token: string
   let generation = 0;
   let errors = 0;
   let stopped = false;
+  function resume() {
+    if (stopped) return;
+    clearTimeout(timer);
+    globalThis.removeEventListener?.("online", resume);
+    void join();
+  }
+  function reconnect(delay: number) {
+    timer = setTimeout(() => {
+      if (globalThis.navigator?.onLine === false) {
+        globalThis.addEventListener("online", resume, { once: true });
+        timer = setTimeout(() => stop(true), 30000);
+      } else void join();
+    }, delay);
+  }
   function stop(notify: boolean) {
     if (stopped) return;
     stopped = true;
+    globalThis.removeEventListener?.("online", resume);
     token = "";
     clearTimeout(timer);
     clearTimeout(stable);
@@ -32,7 +47,7 @@ export function watchSoopRoom(port: MessagePort, clientId: string, token: string
         clearTimeout(stable);
         room = undefined;
         port.postMessage({ type:"recovering" });
-        timer = setTimeout(join, errors * 3000);
+        reconnect(errors * 3000);
       });
       if (!current() || (channel && next.channelId !== channel)) {
         next.close();
@@ -43,7 +58,12 @@ export function watchSoopRoom(port: MessagePort, clientId: string, token: string
       port.postMessage({ type:channel ? "restored" : "ready", channelId:next.channelId });
       channel = next.channelId;
       stable = setTimeout(() => { errors = 0; },60000);
-    } catch { if (current()) stop(true); }
+    } catch (error) {
+      if (!current()) return;
+      // A failed SDK download happens before authentication. Never retry auth or room failures.
+      if (channel && error instanceof SoopScriptLoadError && ++errors <= 2) reconnect(errors * 3000);
+      else stop(true);
+    }
   }
   port.onmessage = () => stop(false);
   void join();

@@ -47,13 +47,28 @@ function loadYouTubeIframeAPI(): Promise<void> {
   if (window.YT?.Player) return Promise.resolve();
   if (apiLoadPromise) return apiLoadPromise;
 
-  apiLoadPromise = new Promise((resolve) => {
+  apiLoadPromise = new Promise<void>((resolve, reject) => {
     const previous = window.onYouTubeIframeAPIReady;
-    window.onYouTubeIframeAPIReady = () => {
-      previous?.();
-      resolve();
-    };
     const tag = document.createElement("script");
+    const timeout = window.setTimeout(fail, 14000);
+    function cleanup() {
+      window.clearTimeout(timeout);
+      tag.onerror = null;
+      if (window.onYouTubeIframeAPIReady === ready) window.onYouTubeIframeAPIReady = previous;
+    }
+    function fail() {
+      cleanup();
+      tag.remove();
+      apiLoadPromise = null;
+      reject(new Error("YouTube API unavailable"));
+    }
+    function ready() {
+      cleanup();
+      resolve();
+      previous?.();
+    }
+    window.onYouTubeIframeAPIReady = ready;
+    tag.onerror = fail;
     tag.src = "https://www.youtube.com/iframe_api";
     document.head.appendChild(tag);
   });
@@ -77,7 +92,7 @@ const BUFFERING_HANG_TIMEOUT_MS = 8000;
 // https://developers.google.com/youtube/iframe_api_reference#onError
 // 2=잘못된 매개변수, 5=HTML5 플레이어 오류, 100=영상 없음/비공개,
 // 101/150=업로더가 다른 사이트에서 임베드 재생을 막아둔 경우
-const EMBED_BLOCKED_ERROR_CODES = new Set([2, 5, 100, 101, 150]);
+const EMBED_BLOCKED_ERROR_CODES = new Set([2, 5, 100, 101, 150, 153]);
 
 export interface YouTubePlayerState {
   ready: boolean;
@@ -109,10 +124,10 @@ export interface YouTubePlayerState {
  *
  * onEnded는 영상이 끝났을 때 한 번 호출된다 (플레이리스트 연속재생용).
  *
- * playbackError는 두 가지 경로로 감지한다:
+ * playbackError는 API 로드 실패와 플레이어 준비 시간 초과(15초) 외에 다음 경우에도 설정한다.
  * 1) YouTube가 명시적으로 onError를 쏘는 경우 (임베드 금지 등)
  * 2) onError 없이 그냥 버퍼링 상태에서 멈춰버리는 경우 — 일부 차단된 임베드는
- *    에러 이벤트 없이 검은 화면/무한 버�퍼링으로만 나타나서, 버퍼링 상태가
+ *    에러 이벤트 없이 검은 화면/무한 버퍼링으로만 나타나서, 버퍼링 상태가
  *    일정 시간(8초) 넘게 재생으로 못 넘어가면 재생 불가로 간주한다.
  *    (아직 재생 버튼을 안 눌러서 대기 중인 정상 영상은 버퍼링 상태 자체에
  *    들어가지 않으므로 이 타임아웃은 오탐이 거의 없다.)
@@ -182,6 +197,7 @@ export function useYouTubePlayer(
     function failPlayback() {
       if (cancelled || failed || !videoId) return;
       failed = true;
+      window.clearTimeout(startup);
       clearBufferingTimeout();
       if (intervalRef.current !== null) {
         window.clearInterval(intervalRef.current);
@@ -189,17 +205,20 @@ export function useYouTubePlayer(
       }
       playerRef.current?.destroy();
       playerRef.current = null;
+      setPhase("idle");
       setFailedPlayer({ containerId, videoId });
     }
 
+    const startup = window.setTimeout(failPlayback, 15000);
     loadYouTubeIframeAPI().then(() => {
-      if (cancelled || !window.YT) return;
+      if (cancelled || failed || !window.YT) return;
 
       playerRef.current = new window.YT.Player(containerId, {
         videoId,
         playerVars: { rel: 0 },
         events: {
           onReady: () => {
+            window.clearTimeout(startup);
             if (!cancelled && !failed) setReadyFor(containerId);
           },
           onError: (e) => {
@@ -260,9 +279,10 @@ export function useYouTubePlayer(
           },
         },
       });
-    });
+    }).catch(failPlayback);
 
     return () => {
+      window.clearTimeout(startup);
       cancelled = true;
       clearBufferingTimeout();
       if (intervalRef.current !== null) {

@@ -37,3 +37,21 @@ export async function readBookSongs(bookId: string, env: SongRequestEnv, request
     }
   }
 }
+
+// One loader per chat connection. Writes and vote checks always go to the DB.
+export function chatCatalog() {
+  let snapshot: { book: string; version: string; until: number; songs: Promise<Song[]> } | undefined;
+  return (book: string, version: string, env: SongRequestEnv, request: typeof fetch) => {
+    if (snapshot && snapshot.book === book && snapshot.version === version && Date.now() < snapshot.until) {
+      return snapshot.songs;
+    }
+    const songs = readBookSongs(book, env, request);
+    snapshot = { book, version, until: Infinity, songs };
+    songs.then(() => {
+      if (snapshot?.songs !== songs) return;
+      snapshot.until = Date.now() + 1000;
+      setTimeout(() => { if (snapshot?.songs === songs) snapshot = undefined; }, 1000);
+    }, () => { if (snapshot?.songs === songs) snapshot = undefined; });
+    return songs;
+  };
+}

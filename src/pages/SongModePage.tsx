@@ -43,7 +43,7 @@ import { getChromeCssVars, getChromeTones, isLightBackground, hasLowTextContrast
 import { RehearsalFollowUpEditor } from "../components/song/RehearsalFollowUpEditor";
 import { FavoriteButton } from "../components/song/FavoriteButton";
 import { useLyricPlayback } from "../hooks/useExternalClock";
-import { ExternalLyrics, StageArtist, StageLyrics, Transport } from "../components/song/Performance";
+import { ExternalLyrics, MrRecovery, StageArtist, StageLyrics, Transport } from "../components/song/Performance";
 import { useLivePublisher } from "../hooks/useLivePublisher";
 import { useRequesterName } from "../hooks/useRequesterName";
 import { useAccountLiveKey } from "../hooks/useAccountLiveKey";
@@ -149,7 +149,8 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isInPlaylist, song?.id, playlistSongIds, playlistId, ownerId, rehearsalQuery]);
 
-  const playerContainerId = song ? `songmode-yt-player-${song.id}` : "songmode-yt-player";
+  const [attempt, setAttempt] = useState(0);
+  const playerContainerId = song ? `songmode-yt-player-${song.id}-${attempt}` : "songmode-yt-player";
   // 영상이 있는 곡은 항상 IFrame Player API를 쓴다 — 재생 가능 여부(onError)를
   // 감지하려면 정적 iframe이 아니라 이 방식이어야 한다. 가사 싱크/연속재생 여부와 무관.
   const directBook = ownerId && currentUser?.id === ownerId && song?.ownerId === ownerId &&
@@ -168,9 +169,9 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
   );
   const { duration, playbackError } = player;
   const { timer, currentTime, phase, seekCount, getNow, getRate } = useLyricPlayback(
-    player, song && timed && !song.youtubeVideoId ? JSON.stringify([ownerId, playerContainerId, rehearsal]) : undefined
+    player, song && timed && (!song.youtubeVideoId || playbackError) ? JSON.stringify([ownerId, playerContainerId, rehearsal]) : undefined
   );
-  const isSynced = timed && (Boolean(song?.youtubeVideoId) || timer.active);
+  const isSynced = timed && ((!playbackError && Boolean(song?.youtubeVideoId)) || timer.active);
   // 곡별 가사 싱크 보정(이 브라우저에 저장). 자동 찾은 가사는 기존 "싱크 보정(warp)"이 이미 시간표에 반영돼 있으니 중복 적용하지 않는다.
   const lyricOffset = useLyricOffset(song?.id);
   const offsetSec = timer.available || auto.applied ? 0 : lyricOffset.offset;
@@ -215,7 +216,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
     setAnchorMode(false);
     setAnchorIdx(null);
     setAnchorMsg("");
-  }, [song?.id]);
+  }, [song?.id, playbackError]);
   const applyAnchor = () => {
     const line = anchorIdx !== null ? lyricLines[anchorIdx] : undefined;
     const now = getNow();
@@ -256,21 +257,6 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
   }, [slotEl]);
   const floating = Boolean(slotEl) && !slotVisible;
   const float = useFloatingPlayerLayout(floating);
-
-  // 임베드 재생이 불가능한 영상이면 검은 화면/먹통 상태로 SongMode에 머물지 않는다.
-  // 현재 탭은 Songbook Manager에 남기고, YouTube 원본은 새 탭에서 연다.
-  // (비동기 콜백에서 호출하는 window.open은 브라우저에 따라 팝업 차단될 수 있어서,
-  //  차단됐을 경우를 대비해 화면에 수동으로 누를 수 있는 링크도 함께 보여준다.)
-  useEffect(() => {
-    if (!rehearsal && playbackError && song?.youtubeVideoId && ownerId) {
-      const url = `https://www.youtube.com/watch?v=${song.youtubeVideoId}`;
-      const opened = window.open(url, "_blank", "noopener,noreferrer");
-      if (opened) {
-        navigate(`/books/${ownerId}/songs/${song.id}`, { replace: true, state });
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playbackError, song?.youtubeVideoId, ownerId, rehearsal]);
 
   if (loading) {
     return (
@@ -607,21 +593,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
         <div className="stage-rail">
           {song.youtubeVideoId && <div className="stage-media">
           {playbackError ? (
-            <div
-              className={`aspect-video w-full max-w-2xl mx-auto rounded-lg mb-6 border flex flex-col items-center justify-center text-center px-6 gap-3 ${tones.panelBg} ${tones.panelBorder}`}
-            >
-              <p className={`text-[13px] ${tones.muted}`}>
-                {rehearsal ? "이 MR은 여기서 재생할 수 없어요." : "이 영상은 여기서 재생할 수 없어요. 새 탭으로 안 열렸다면 아래를 눌러주세요."}
-              </p>
-              <a
-                href={`https://www.youtube.com/watch?v=${song.youtubeVideoId}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-[13px] px-3 py-1.5 rounded-full bg-amber-500 text-black font-medium"
-              >
-                YouTube에서 열기
-              </a>
-            </div>
+            <MrRecovery videoId={song.youtubeVideoId} timed={timed} retry={() => setAttempt(n => n + 1)}/>
           ) : (
             // slot: 원래 자리를 계속 차지해서(레이아웃이 튀지 않게) 가시성 판단 기준이 된다.
             <div ref={setSlotEl} className="aspect-video w-full max-w-2xl mx-auto mb-6" data-testid="player-slot">
