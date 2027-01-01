@@ -18,13 +18,35 @@ interface Props {
 }
 
 export function CaptionBlock({ state, settings, rows, size, heightEm, prev, next, color, highlight, align, animation }: Props) {
-  const host = useRef<HTMLDivElement>(null);
-  const block = useRef<HTMLDivElement>(null);
   const active = captionRows(rows, state, state.lineIndex);
   const before = settings.lyricsMode === "prevnext" && captionRows(rows, state, prev)[0];
   const after = settings.lyricsMode !== "current" && captionRows(rows, state, next)[0];
-  const banner = settings.preset === "banner";
+  const featured = highlightedTrack(active);
+  return (
+    <CaptionFrame heightEm={heightEm} settings={settings} align={align}>
+      {before && <div data-neighbor="prev" style={{ color, opacity: .65 }}>{before.text}</div>}
+      {active.map((row) => (
+        <div key={row.id + ":" + state.lineIndex} data-track={row.id} className={animation}
+          style={{ fontSize: size * row.size / 100 + "em", fontWeight: row.weight,
+            color: row.color ? "#" + row.color : row.id === featured ? highlight : color }}>
+          {row.text}
+        </div>
+      ))}
+      {after && <div data-neighbor="next" style={{ color, opacity: .8 }}>{after.text}</div>}
+    </CaptionFrame>
+  );
+}
 
+export function CaptionFrame({ heightEm, settings, align, children, legacy = false }: {
+  heightEm: number;
+  settings: Props["settings"];
+  align: Props["align"];
+  children: React.ReactNode;
+  legacy?: boolean;
+}) {
+  const host = useRef<HTMLDivElement>(null);
+  const block = useRef<HTMLDivElement>(null);
+  const banner = settings.preset === "banner";
   // Measure real wrapping in the OBS source's own pixels, independent of preview zoom.
   useLayoutEffect(() => {
     const box = host.current;
@@ -75,21 +97,12 @@ export function CaptionBlock({ state, settings, rows, size, heightEm, prev, next
       observer.disconnect();
       document.fonts?.removeEventListener("loadingdone", fit);
     };
-  }, [heightEm, banner, size, settings, state.lineIndex, state.lines, state.pron, state.trans, rows]);
+  });
 
-  const featured = highlightedTrack(active);
   return (
     <div ref={host} data-testid="overlay-lyrics" style={{ width: "100%", minWidth: 0, textAlign: align, overflowWrap: "anywhere", lineHeight: Math.max(1.3, settings.lineHeight / 100) }}>
-      <div ref={block} style={{ display: "flex", flexDirection: "column", gap: ".18em", letterSpacing: settings.letterSpacing / 100 + "em" }}>
-        {before && <div data-neighbor="" style={{ color, opacity: .65 }}>{before.text}</div>}
-        {active.map((row) => (
-          <div key={row.id + ":" + state.lineIndex} data-track={row.id} className={animation}
-            style={{ fontSize: size * row.size / 100 + "em", fontWeight: row.weight,
-              color: row.color ? "#" + row.color : row.id === featured ? highlight : color }}>
-            {row.text}
-          </div>
-        ))}
-        {after && <div data-neighbor="" style={{ color, opacity: .8 }}>{after.text}</div>}
+      <div ref={block} style={{ display: "flex", flexDirection: "column", gap: legacy ? ".3em" : ".18em", letterSpacing: settings.letterSpacing / 100 + "em" }}>
+        {children}
       </div>
     </div>
   );

@@ -308,6 +308,16 @@ export function readLive(now = Date.now(), bookId?: string | null): LiveState | 
  */
 export function subscribeLive(onChange: (state: LiveState | null) => void, target?: LiveTarget, bookId = target?.bookId): () => void {
   const seen = new Map<string, number>();
+  // Different publishers have independent clocks. Compare time only within one session.
+  let active: { sid: string; ts: number } | undefined;
+  try {
+    const initial = parseStoredLive(localStorage.getItem(LIVE_STORAGE_KEY));
+    if (initial?.sid && (!bookId || initial.state.bookId === bookId) && Date.now() - initial.state.ts <= LIVE_STALE_MS) {
+      active = { sid: initial.sid, ts: initial.state.ts };
+      // Allow the matching initial event if storage changed after the first render.
+      seen.set(initial.sid, initial.state.ts - 1);
+    }
+  } catch { /* Storage is optional in OBS. */ }
 
   const handle = (env: LiveEnvelope) => {
     if (env.type !== "state" && env.type !== "heartbeat" && env.type !== "clear") return;
@@ -316,7 +326,14 @@ export function subscribeLive(onChange: (state: LiveState | null) => void, targe
     const last = seen.get(env.sid) ?? -1;
     if (env.ts <= last) return;
     seen.set(env.sid, env.ts);
-    onChange(env.type === "clear" ? null : env.state);
+    if (env.type === "clear") {
+      if (active && (active.sid !== env.sid || env.ts <= active.ts)) return;
+      active = undefined;
+      onChange(null);
+    } else {
+      active = { sid: env.sid, ts: env.ts };
+      onChange(env.state);
+    }
   };
 
   const ch = getLocalChannel();
@@ -327,7 +344,14 @@ export function subscribeLive(onChange: (state: LiveState | null) => void, targe
     if (e.key !== LIVE_STORAGE_KEY) return;
     if (e.newValue === null) {
       const previous = parseStoredLive(e.oldValue);
-      if (!bookId || previous?.state.bookId === bookId) onChange(null);
+      if (bookId && previous?.state.bookId !== bookId) return;
+      if (previous) {
+        const sid = previous.sid ?? `ls:${previous.state.bookId}`;
+        if (active && (active.sid !== sid || previous.state.ts < active.ts)) return;
+        seen.set(sid, Math.max(seen.get(sid) ?? -1, previous.state.ts));
+      }
+      active = undefined;
+      onChange(null);
       return;
     }
     const stored = parseStoredLive(e.newValue);

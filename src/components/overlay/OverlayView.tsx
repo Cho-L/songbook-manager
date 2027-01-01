@@ -1,5 +1,5 @@
 import { finishStyle, type Finish } from "../../utils/studioFinish";
-import { CaptionBlock } from "./CaptionBlock";
+import { CaptionBlock, CaptionFrame } from "./CaptionBlock";
 import { decodeTracks } from "../../utils/lyricTracks";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Music2 } from "lucide-react";
@@ -74,6 +74,7 @@ function useSongSwap(state: LiveState | null, enabled: boolean): { shown: LiveSt
   const [shown, setShown] = useState<LiveState | null>(state);
   const [phase, setPhase] = useState<Phase>("idle");
   const shownRef = useRef<LiveState | null>(state);
+  const pending = useRef<LiveState | null>(null);
   const timer = useRef<number | null>(null);
 
   useEffect(() => {
@@ -82,6 +83,12 @@ function useSongSwap(state: LiveState | null, enabled: boolean): { shown: LiveSt
 
   useEffect(() => {
     const idOf = (s: LiveState | null) => (s ? `${s.mode}:${s.song?.id ?? ""}` : "none");
+    // Keep the original transition deadline while updating the incoming lyrics.
+    if (enabled && state && pending.current && idOf(pending.current) === idOf(state)) {
+      pending.current = state;
+      return;
+    }
+    pending.current = null;
     if (timer.current !== null) {
       window.clearTimeout(timer.current);
       timer.current = null;
@@ -92,9 +99,12 @@ function useSongSwap(state: LiveState | null, enabled: boolean): { shown: LiveSt
       setPhase("idle");
       return;
     }
+    pending.current = state;
     setPhase("out");
     timer.current = window.setTimeout(() => {
-      setShown(state);
+      shownRef.current = pending.current;
+      setShown(pending.current);
+      pending.current = null;
       setPhase("in");
       timer.current = window.setTimeout(() => setPhase("idle"), IN_MS);
     }, OUT_MS);
@@ -102,6 +112,7 @@ function useSongSwap(state: LiveState | null, enabled: boolean): { shown: LiveSt
 
   useEffect(
     () => () => {
+      pending.current = null;
       if (timer.current !== null) window.clearTimeout(timer.current);
     },
     []
@@ -321,53 +332,37 @@ function Lyrics({
   const active = displayPair(current, idx);
   const upcoming = displayPair(next, nextIdx);
   const compact = availableEm !== undefined;
-  const lineHeight = Math.max(1.3, settings.lineHeight / 100);
-  // Budget for two lines of the primary text, and one line of the secondary text.
-  // Neighboring lyrics only use the height left after the current pair.
-  const pairHeight = 2 * currentSize * lineHeight + (active.secondary ? 0.62 * lineHeight + 0.3 : 0);
-  const budget = Math.max(0, (availableEm ?? pairHeight) - 0.15);
-  const scale = compact ? Math.min(1, budget / pairHeight) : 1;
-  const neighborHeight = lineHeight + 0.3;
-  const fitsNext = !compact || budget >= pairHeight + neighborHeight;
-  const fitsPrev = !compact || budget >= pairHeight + neighborHeight * (showNext && upcoming.main ? 2 : 1);
-
-  const secondaryRow = (text: string, size: string, opacity: number, testId: string): React.ReactNode =>
+  const fit = ["lyrics", "subtitle", "karaoke", "banner"].includes(settings.preset);
+  const neighbor = (side: string, child: React.ReactNode) =>
+    fit ? <div data-neighbor={side}>{child}</div> : child;
+  const secondaryRow = (text: string, size: string, opacity: number, testId: string) =>
     text ? (
-      <div data-testid={testId} style={{ ...rowClamp(compact ? 1 : 2), fontSize: size, color: pal.sub, opacity, fontWeight: 400 }}>
+      <div data-testid={testId} style={{ ...(fit && testId === "overlay-current-pron" ? rowBase : rowClamp(compact ? 1 : 2)), fontSize: size, color: pal.sub, opacity, fontWeight: 400 }}>
         {text}
       </div>
     ) : null;
-  return (
-    <div data-testid="overlay-lyrics" style={{ display: "flex", flexDirection: "column", gap: "0.3em", width: "100%", fontSize: compact ? `${scale}em` : undefined }}>
-      {showPrev && fitsPrev && (!compact || previous.main) && (
-        <div data-testid="overlay-prev" style={{ ...rowClamp(compact ? 1 : 2), fontSize: "0.95em", color: pal.sub, opacity: 0.5, fontWeight: 400 }}>
-          {previous.main}
-        </div>
-      )}
-      {showPrev && !compact && secondaryRow(previous.secondary, "0.7em", 0.45, "overlay-prev-pron")}
-      <div
-        key={rowKey}
-        data-testid="overlay-current"
-        className={anim}
-        style={{
-          ...rowClamp(compact ? 2 : 3),
-          fontSize: `${currentSize}em`,
-          fontWeight: settings.fontWeight,
-          color: settings.lyricAccent ? pal.accent : pal.text,
-          textShadow: accentGlow,
-        }}
-      >
-        {active.main || "\u00A0"}
+  const content = <>
+    {showPrev && (!fit || previous.main) && neighbor("prev", <>
+      <div data-testid="overlay-prev" style={{ ...rowClamp(compact ? 1 : 2), fontSize: "0.95em", color: pal.sub, opacity: 0.5, fontWeight: 400 }}>
+        {previous.main}
       </div>
-      {secondaryRow(active.secondary, "0.62em", 0.9, "overlay-current-pron")}
-      {showNext && fitsNext && (!compact || upcoming.main) && (
-        <div data-testid="overlay-next" style={{ ...rowClamp(compact ? 1 : 2), fontSize: "1em", color: pal.sub, opacity: 0.85, fontWeight: 400 }}>
-          {upcoming.main || "\u00A0"}
-        </div>
-      )}
-      {showNext && !compact && secondaryRow(upcoming.secondary, "0.7em", 0.6, "overlay-next-pron")}
+      {!compact && secondaryRow(previous.secondary, "0.7em", 0.45, "overlay-prev-pron")}
+    </>)}
+    <div key={rowKey} data-testid="overlay-current" className={anim}
+      style={{ ...(fit ? rowBase : rowClamp(3)), fontSize: `${currentSize}em`, fontWeight: settings.fontWeight,
+        color: settings.lyricAccent ? pal.accent : pal.text, textShadow: accentGlow }}>
+      {active.main || "\u00A0"}
     </div>
-  );
+    {secondaryRow(active.secondary, fit ? "clamp(.62em, 14px, 1em)" : ".62em", 0.9, "overlay-current-pron")}
+    {showNext && (!fit || upcoming.main) && neighbor("next", <>
+      <div data-testid="overlay-next" style={{ ...rowClamp(compact ? 1 : 2), fontSize: "1em", color: pal.sub, opacity: 0.85, fontWeight: 400 }}>
+        {upcoming.main || "\u00A0"}
+      </div>
+      {!compact && secondaryRow(upcoming.secondary, "0.7em", 0.6, "overlay-next-pron")}
+    </>)}
+  </>;
+  return fit ? <CaptionFrame legacy heightEm={heightEm} settings={settings} align={align}>{content}</CaptionFrame>
+    : <div data-testid="overlay-lyrics" style={{ display: "flex", flexDirection: "column", gap: "0.3em", width: "100%" }}>{content}</div>;
 }
 
 function metaText(state: LiveState, s: OverlaySettings): string {

@@ -82,3 +82,11 @@ test("곡별 보정값: 범위 제한·0.1초 단위·초기화·곡별 분리",
   assert.equal(formatOffsetSec(-1), "-1.0초");
   assert.equal(readLyricOffset(undefined), 0);
 });
+
+test("OBS catches a final line crossed during render and stops after extrapolation", () => {
+  const state = { ...base, pos: 29.99 };
+  assert.equal(msToNextLine(state, 20, 0, 1), 0);
+  assert.equal(msToNextLine(state, 20, 0, 2), null);
+  assert.equal(msToNextLine({ ...state, playback: "paused" }, 20, 0, 1), null);
+  assert.equal(msToNextLine(base, 12000, 0, 1), null);
+});
