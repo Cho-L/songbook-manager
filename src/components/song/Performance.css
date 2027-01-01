@@ -311,3 +311,29 @@
   .concert-heading-row .stage-recording summary,
   .concert-heading-row .stage-recording .chapter-launch { font-size: .8rem; padding-inline: .55rem; }
 }
+
+/* 공연 순서를 넘겨도 신청곡 패널과 재생 위치는 그대로 유지한다. */
+.order-list { position: relative; max-height: clamp(10rem, 37dvh, 28rem); overflow: auto; scrollbar-width: thin; }
+.order-list button { display: flex; width: 100%; align-items: center; text-align: left; padding: .5rem .7rem; color: var(--stage-muted); border-radius: .6rem; }
+.order-list button[aria-current] { background: var(--stage-tint); color: var(--stage-ink); font-weight: 600; }
+.concert-stage .order-list button:focus-visible { outline-offset: -2px; }
+.order-search, .order-pages { display: flex; align-items: center; gap: .65rem; color: var(--stage-muted); }
+.order-search { padding-left: .75rem; margin-bottom: .65rem; border: 1px solid var(--stage-line); border-radius: .75rem; }
+.order-search:focus-within { border-color: var(--stage-ink); }
+.order-search input { background: transparent; border: 0; min-height: 2.6rem; width: 0; flex: 1; color: var(--stage-ink); font-size: .9rem; }
+.order-search input::placeholder { color: var(--stage-muted); }
+.order-search button, .order-pages button { padding: .4rem .7rem; color: var(--stage-ink); font-size: .85rem; border-radius: .65rem; }
+.order-pages { justify-content: space-between; border-top: 1px solid var(--stage-line); margin-top: .6rem; font-size: .8rem; font-variant-numeric: tabular-nums; }
+.order-pages button:disabled { opacity: .35; }
+.order-mobile { padding: .7rem; border-radius: .75rem; color: var(--stage-ink); background: var(--stage-soft); }
+@media (min-width: 1024px) {
+  /* Reserve room for the request summary and pager above the fixed controls. */
+  .stage-rail:not(:has(.stage-media)) .stage-order:not(:first-child) .order-list {
+    max-height: clamp(9rem, calc(62dvh - 18rem), 28rem);
+  }
+}
+@media (max-width: 480px) {
+  .order-list button { flex-wrap: wrap; padding-block: .6rem; }
+  .order-list button > span:nth-last-child(2) { min-width: 0; flex: 1; }
+  .order-list button > span:last-child { max-width: 100%; width: 100%; padding-left: 2rem; color: var(--stage-muted); }
+}

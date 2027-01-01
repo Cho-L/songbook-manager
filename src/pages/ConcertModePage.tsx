@@ -1,10 +1,12 @@
+import { ConcertOrder } from "../components/song/ConcertOrder";
+import { concertOrder } from "../utils/concertOrder";
 import { useSongReading } from "../hooks/useSongReading";
 import { ChzzkRequests } from "../components/ChzzkRequests";
 import { BroadcastChapters } from "../components/BroadcastChapters";
 import { markTrack } from "../services/markTrack";
 import { RecordPerformance } from "../components/song/RecordPerformance";
 import { usePerformanceRecorder } from "../hooks/useDirectPlays";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight, RotateCcw, Maximize, Lock, LockOpen, ScanText, ListMusic, SkipForward, Minus, Plus } from "lucide-react";
 import { parseLyrics, hasTimestamps, findCurrentLyricIndex } from "../utils/lyrics";
@@ -133,10 +135,12 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
   const scheduled = showRequestPanel && insertion?.phase === "scheduled" ? insertion : null;
   const requested = showRequestPanel && insertion?.phase === "playing" ? insertion : null;
   const interrupted = insertion?.phase === "interrupted";
-  const rawSong = interrupted ? undefined : requested?.song ?? songs.find((s) => s.id === currentSongId);
+  const byId = useMemo(() => new Map(songs.map(item => [item.id, item])), [songs]);
+  const order = useMemo(() => concertOrder(playlistSongIds, byId), [playlistSongIds, byId]);
+  const rawSong = interrupted ? undefined : requested?.song ?? (currentSongId ? byId.get(currentSongId) : undefined);
   const auto = useAutoLyrics(rawSong);
   const song = auto.song;
-  const nextSong = nextSongId ? songs.find((s) => s.id === nextSongId) : undefined;
+  const nextSong = nextSongId ? byId.get(nextSongId) : undefined;
   useEffect(() => {
     if (!recoveryId || !ownerId || !showRequestPanel || loading || playlistLoading || missingStartSong
       || !rawSong || rawSong.id !== startSongId || rawSong.ownerId !== ownerId) return;
@@ -149,13 +153,14 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
   const [focusLyrics, setFocusLyrics] = useState(false);
   const [normalSize, setNormalSize] = useState<number | null>(null);
   const [focusSize, setFocusSize] = useState<number | null>(null);
-  const queueRef = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const queue = queueRef.current;
-    const current = queue?.querySelector<HTMLElement>("button[aria-current]");
-    if (!queue || !current || showRequestPanel) return;
-    queue.scrollTop = current.offsetTop - queue.clientHeight / 3;
-  }, [index, showRequestPanel, rawSong?.id, focusLyrics]);
+  const [orderOpen, setOrderOpen] = useState(false);
+  const jump = useCallback((position: number) => {
+    if (position === index || pending || requested) return;
+    cancelSchedule();
+    setWaitingForRequest(false);
+    setOrderOpen(false);
+    setIndex(position);
+  }, [index, pending, requested, cancelSchedule]);
 
   const bookStyle = {
     "--book-accent": design.accentColor,
@@ -290,10 +295,11 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
   useAccountLiveKey(ownerId, !rehearsal && Boolean(currentUser && currentUser.id === ownerId));
 
   // 방송 오버레이로 현재 공연 상태 내보내기. 공연이 끝나면 mode="finished"로 알려 종료 화면을 띄울 수 있게 한다.
+  const baseQueue = useMemo(() => buildLiveQueue(playlistSongIds, songs), [playlistSongIds, songs]);
   const liveState = useMemo<LiveStateInput | null>(() => {
     if (!ownerId || total === 0) return null;
-    const queue = buildLiveQueue(playlistSongIds, songs);
     const inserted = requested ?? scheduled;
+    const queue = inserted ? baseQueue.slice() : baseQueue;
     if (inserted) queue.splice(index + 1, 0, {
       id: inserted.request.id, title: inserted.song.title, artist: inserted.song.artist, requester: inserted.request.requesterName,
     });
@@ -317,7 +323,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
       total: inserted ? total + 1 : total,
       queue,
     };
-  }, [ownerId, total, finished, song, playlistSongIds, songs, lyricLines, isSynced, currentLineIndex, index, offsetSec, phase, seekCount, requested, scheduled]);
+  }, [ownerId, total, finished, song, baseQueue, lyricLines, isSynced, currentLineIndex, index, offsetSec, phase, seekCount, requested, scheduled]);
   const liveClock = useCallback((): { pos: number; rate: number } | null => {
     const t = getNow();
     return t === undefined ? null : { pos: t, rate: getRate() };
@@ -582,7 +588,11 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
             </pre>
           )}
 
-        <aside data-reserved={Boolean(scheduled)} ref={queueRef} className="stage-queue hidden lg:block" aria-label="공연 진행">
+        {!focusLyrics && <button type="button" className="order-mobile lg:hidden" aria-expanded={orderOpen}
+          aria-controls="concert-order" onClick={() => setOrderOpen(v => !v)}>
+          {showRequestPanel ? "신청곡 · " : ""}공연 순서 {orderOpen ? "접기" : "보기"}
+        </button>}
+        <aside id="concert-order" data-reserved={Boolean(scheduled)} className={`stage-queue ${orderOpen && !focusLyrics ? "block" : "hidden"} lg:block`} aria-label="공연 진행">
           <div className="space-y-4">
             {showRequestPanel && ownerId && (
               <>
@@ -597,43 +607,8 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
                   onSchedule={(item) => { const matched = findRequestSong(item); if (matched) schedule(item, matched); }} />
               </>
             )}
-            <div className="stage-order">
-              <h2 className="concert-order-title">공연 순서 <span>총 {total}곡</span></h2>
-              <div className="flex flex-col gap-1">
-                {playlistSongIds.map((sid, i) => {
-                  const s = songs.find((x) => x.id === sid);
-                  if (!s) return null;
-                  const isCurrent = i === index && !requested;
-                  const cue = isCurrent ? "현재" : i === index + 1 ? (requested || scheduled ? "복귀" : "다음") : null;
-                  return (
-                    <button
-                      key={sid}
-                      type="button"
-                      aria-current={isCurrent ? "true" : undefined}
-                      disabled={pending || Boolean(requested)}
-                      onClick={() => {
-                        if (i === index) return;
-                        cancelSchedule();
-                        setWaitingForRequest(false);
-                        setIndex(i);
-                      }}
-                      className="flex items-center text-left rounded-lg px-3 py-2"
-                      style={{
-                        backgroundColor: isCurrent ? CHROME_SURFACE : "transparent",
-                        color: isCurrent ? CHROME_TEXT : CHROME_MUTED,
-                        opacity: i < index && !isCurrent ? 0.5 : 1,
-                        fontWeight: isCurrent ? 600 : 400,
-                      }}
-                    >
-                      <span className="tabular-nums mr-3">{String(i + 1).padStart(2, "0")}</span>
-                      {cue && <span className="concert-order-cue">{cue}</span>}
-                      <span className="truncate">{s.title}</span>
-                      <span className="ml-auto max-w-[42%] truncate pl-3 text-xs" style={{ color: CHROME_MUTED }}>{s.artist}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <ConcertOrder key={index} rows={order} index={index} jump={jump}
+              pending={pending} requested={Boolean(requested)} scheduled={Boolean(scheduled)} />
           </div>
         </aside>
         </div>
