@@ -65,11 +65,12 @@ export function OverlayPage({ kind }: { kind?: "song" | "lyrics" } = {}) {
   const verRef = useRef(applied.ver);
   const [live, setLive] = useState<LiveState | null>(() => readLive(Date.now(), bookFilter));
   const [stale, setStale] = useState(false);
-  const [everConnected, setEverConnected] = useState(() => readLive(Date.now(), bookFilter) !== null);
+  const [everConnected, setEverConnected] = useState(live !== null);
   const [size, setSize] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }));
   const liveRef = useRef<LiveState | null>(live);
   // 마지막으로 무언가를 "받은" 시각 — 발신자 시계가 아니라 내 시계 기준이라 기기 간 시계 차이의 영향을 받지 않는다
-  const recvAtRef = useRef<number>(live ? live.ts : Date.now());
+  const [initialReceipt] = useState(() => live?.ts ?? Date.now());
+  const recvAtRef = useRef(initialReceipt);
   const ackedRef = useRef<Set<string>>(new Set());
 
   // 방송 캡처에 앱 배경색이 섞이지 않도록 문서 배경을 투명하게, 스크롤은 막는다 (페이지를 떠나면 원복)

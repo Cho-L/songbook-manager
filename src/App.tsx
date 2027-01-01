@@ -1,6 +1,5 @@
 import { retryPage } from "./utils/retryPage";
 import { ServiceInfoPage } from "./pages/ServiceInfoPage";
-import { RequestWheelPage } from "./pages/RequestWheelPage";
 import { SoopStatusBar } from "./components/SoopStatusBar";
 import { PollOverlay } from "./components/LivePoll";
 import { lazy, Suspense, useEffect, useState, type ComponentType } from "react";
@@ -47,6 +46,7 @@ function lazyPage<P extends object>(name: string, load: () => Promise<{ default:
   return lazy(() => load().catch(() => ({ default: RetryPage })));
 }
 
+const RequestWheelPage = lazyPage("RequestWheelPage", async () => ({ default: (await import("./pages/RequestWheelPage")).RequestWheelPage }));
 const QuickGuidePage = lazyPage("QuickGuidePage", async () => ({ default: (await import("./pages/QuickGuidePage")).QuickGuidePage }));
 const SoopPrivacyPage = lazyPage("SoopPrivacyPage", async () => ({ default: (await import("./pages/SoopPrivacyPage")).SoopPrivacyPage }));
 const AdminPage = lazyPage("AdminPage", async () => ({ default: (await import("./pages/AdminPage")).AdminPage }));
@@ -71,6 +71,11 @@ const RequestQueuePage = lazyPage("RequestQueuePage", async () => ({ default: (a
  * 추가/수정/삭제 직후 목록이 즉시 갱신된다. 그래서 이 래퍼가 한 번만
  * useSongs를 호출하고 하위 페이지에 songs/액션을 내려준다.
  */
+function ScopedBookRoutes() {
+  const { ownerId } = useParams();
+  return <BookRoutes key={ownerId} />;
+}
+
 function BookRoutes() {
   const { ownerId } = useParams();
   const {
@@ -188,7 +193,7 @@ function AppShell() {
         <Route path={RESET_PATH} element={<ResetPasswordPage />} />
         <Route path="/admin" element={<AdminPage />} />
         <Route path="/settings" element={<SettingsPage />} />
-        <Route path="/books/:ownerId/*" element={<BookRoutes />} />
+        <Route path="/books/:ownerId/*" element={<ScopedBookRoutes />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes></Suspense></SoopStatusBar>
       <FeedbackHost />
@@ -207,7 +212,7 @@ function App() {
 
   return (
     <Routes>
-      <Route path="/books/:ownerId/request-wheel" element={<RequireOwner ownerOnly><RequestWheelPage/></RequireOwner>}/>
+      <Route path="/books/:ownerId/request-wheel" element={<RequireOwner ownerOnly><Suspense fallback={<p role="status">룰렛 준비 중…</p>}><RequestWheelPage/></Suspense></RequireOwner>}/>
       <Route path="/overlay" element={<OverlayPage />} />
       <Route path="/overlay/queue" element={<QueueOverlayPage />} />
       <Route path="/overlay/poll/:ownerId" element={<PollOverlay />} />

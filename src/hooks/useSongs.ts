@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Song, SongFormInput } from "../types/song";
 import { songRepository } from "../services/songRepository";
 
@@ -10,30 +10,34 @@ import { songRepository } from "../services/songRepository";
  */
 export function useSongs(ownerId: string | undefined) {
   const [songs, setSongs] = useState<Song[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(ownerId));
   const [error, setError] = useState<string | null>(null);
 
-  const reload = useCallback(async () => {
-    if (!ownerId) {
-      setSongs([]);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setError(null);
-    try {
-      const result = await songRepository.getByOwner(ownerId);
-      setSongs(result);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "노래 목록을 불러오지 못했어요.");
-    } finally {
-      setLoading(false);
-    }
+  // BookRoutes remounts for each owner. Within one book only the newest
+  // request may settle the loading, error and result state.
+  const request = useRef({ serial: 0 });
+  const load = useCallback(() => {
+    if (!ownerId) return;
+    const gate = request.current;
+    const id = ++gate.serial;
+    return songRepository.getByOwner(ownerId).then(
+      result => { if (gate.serial === id) setSongs(result); },
+      e => { if (gate.serial === id) setError(e instanceof Error ? e.message : "노래 목록을 불러오지 못했어요."); },
+    ).finally(() => { if (gate.serial === id) setLoading(false); });
   }, [ownerId]);
 
+  const reload = useCallback(async () => {
+    if (!ownerId) return;
+    setLoading(true);
+    setError(null);
+    await load();
+  }, [ownerId, load]);
+
   useEffect(() => {
-    reload();
-  }, [reload]);
+    const gate = request.current;
+    void load();
+    return () => { gate.serial++; };
+  }, [load]);
 
   const addSong = useCallback(
     async (input: SongFormInput) => {

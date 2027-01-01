@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { clearLive, LIVE_HEARTBEAT_MS, publishLive, type LiveStateInput } from "../utils/liveBroadcast";
 
 /**
@@ -13,7 +13,7 @@ export type LiveClock = () => { pos: number; rate: number } | null;
 export const LIVE_CLOCK_MS = 2000;
 
 export function useLivePublisher(state: LiveStateInput | null, clock?: LiveClock, enabled = true, clearOnExit = true): void {
-  const key = enabled && state ? JSON.stringify(state) : "";
+  const key = useMemo(() => enabled && state ? JSON.stringify(state) : "", [enabled, state]);
   const clockRef = useRef<LiveClock | undefined>(clock);
   clockRef.current = clock;
   const clearOnExitRef = useRef(clearOnExit);
