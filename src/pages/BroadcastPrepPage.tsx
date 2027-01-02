@@ -17,7 +17,7 @@ import { LyricsReceiverStatus } from "../components/overlay/LyricsReceiverStatus
 import { ConcertRecoveryPanel } from "../components/song/ConcertRecoveryPanel";
 import { confirmAsync, notify } from "../components/ui/feedback";
 import { useImeSafeInput } from "../hooks/useImeSafeInput";
-import { usePreflight, useSavedLyricsDesign } from "../hooks/usePreflight";
+import { usePreflight, useLyricsDesignStatus } from "../hooks/usePreflight";
 import { playlistRepository } from "../services/playlistRepository";
 import { IntakeContext, useChatIntake } from "../hooks/useChatIntake";
 import type { Playlist } from "../types/playlist";
@@ -164,7 +164,8 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
   const [playlistsFailed, setPlaylistsFailed] = useState(false);
   const [entries, setEntries] = useState<{ id: string; songIds: string[] | null } | null>(null);
   const accepting = useChatIntake(ownsBook ? ownerId : undefined);
-  const overlay = useSavedLyricsDesign(ownerId);
+  const design = useLyricsDesignStatus(ownerId);
+  const overlay = design?.config;
   const [preferences, setPreferences] = useState(() => readBroadcastPrepPreferences(ownerId));
   const [presetId, setPresetId] = useState("");
   const [presetName, setPresetName] = useState("");
@@ -347,6 +348,12 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
           <span>SOOP · {soopLabel}</span>
           <a href="#prep-checks" className="underline">선택 {checks.length}곡 · 확인 필요 {needsReview.length}곡 · 개인 설정 {checks.filter(c=>saved.has(c.song.id)).length}곡</a>
         </div>
+        {design?.pending && (
+          <p role="status" className="my-2 rounded-lg border border-current px-3 py-2 text-sm">
+            이 브라우저에만 저장된 자막 편집본이 있어요.{" "}
+            <Link className="font-semibold underline" to={book + "/overlay-studio?kind=lyrics"}>OBS 스튜디오에서 다시 저장하기</Link>
+          </p>
+        )}
         <LyricsReceiverStatus key={ownerId} bookId={ownerId} />
         {!loading && !error && <ReadingManager key={ownerId} owner={ownerId} songs={bookSongs} saved={saved}/>}
       </section>}
@@ -357,7 +364,7 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <h2 id="prep-preview" className="text-lg font-semibold">두 화면 리허설</h2>
             <span className="min-w-0 max-w-full text-xs text-[#cebfe0] [overflow-wrap:anywhere]">
-              {activePreset ? `미리보기 · ${activePreset.name}` : overlay === undefined ? "설정 확인 중" : overlay === "error" ? "조회 실패 · 기본 디자인" : overlay ? "저장된 설정" : "기본 디자인"}
+              {activePreset ? `미리보기 · ${activePreset.name}` : overlay === undefined ? "설정 확인 중" : overlay === "error" ? "조회 실패 · 기본 디자인" : design?.pending ? (overlay ? "서버 설정 · 편집본 미반영" : "기본 디자인 · 편집본 미반영") : overlay ? "저장된 설정" : "기본 디자인"}
             </span>
           </div>
 

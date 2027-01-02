@@ -223,6 +223,7 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
   const approved = queue.filter((r) => r.status === "approved");
   const approvedIds = approved.map((r) => r.id);
   const playing = queue.filter((r) => r.status === "playing");
+  const snapshot = { bookId: ownerId ?? "", playing: playing[0]?.id ?? null, approved: approvedIds };
 
   const book = useMemo(() => new Map(songs.filter(song => song.ownerId === ownerId)
     .map(song => [song.id, song])), [songs, ownerId]);
@@ -286,7 +287,7 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
     })) return;
     let started = false;
     await act(async () => {
-      await repo.startPlaying(ownerId, r.id);
+      await repo.startPlaying(snapshot, r.id);
       started = true;
     });
     // 기존 노래 부르기 화면을 그대로 연다 (신청 id 는 오버레이에 신청자 이름을 보여주는 데만 쓰인다)
@@ -300,16 +301,16 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
         <div className="desk-options">
           {index !== undefined && <>
             <button type="button" data-testid="move-up" disabled={busy || index === 0}
-              onClick={() => void act(() => repo.reorder(moveInOrder(approvedIds, r.id, -1)))}>
+              onClick={() => void act(() => repo.reorder(snapshot, moveInOrder(approvedIds, r.id, -1)))}>
               <ArrowUp size={15} /> 위로
             </button>
             <button type="button" data-testid="move-down" disabled={busy || index === approved.length - 1}
-              onClick={() => void act(() => repo.reorder(moveInOrder(approvedIds, r.id, 1)))}>
+              onClick={() => void act(() => repo.reorder(snapshot, moveInOrder(approvedIds, r.id, 1)))}>
               <ArrowDown size={15} /> 아래로
             </button>
           </>}
           <button type="button" data-testid="skip" disabled={busy || !ownerId || index === approved.length - 1}
-            onClick={() => ownerId && void act(() => repo.skip(ownerId, r.id), "맨 뒤로 보냈어요.")}>
+            onClick={() => ownerId && void act(() => repo.skip(snapshot, r.id), "맨 뒤로 보냈어요.")}>
             <SkipForward size={15} /> 맨 뒤로
           </button>
           <button type="button" data-testid={index === undefined ? "cancel" : "remove"} disabled={busy}

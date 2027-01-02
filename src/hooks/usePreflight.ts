@@ -4,8 +4,8 @@ import type { Song } from "../types/song";
 import type { StudioConfig } from "../utils/overlayStudio";
 import { preflight } from "../utils/preflight";
 
-export function useSavedLyricsDesign(owner?: string) {
-  const [saved, setSaved] = useState<{owner: string; config: StudioConfig | null | "error"}>();
+export function useLyricsDesignStatus(owner?: string) {
+  const [saved, setSaved] = useState<{owner: string; pending?: boolean; config: StudioConfig | null | "error"}>();
   useEffect(() => {
     if (!owner) return;
     let version = 0;
@@ -14,7 +14,7 @@ export function useSavedLyricsDesign(owner?: string) {
       const book = owner;
       const id = ++version;
       void adminOverlayConfigs.load(book, "lyrics").then(
-        data => { if (version === id) setSaved({owner: book, config: data.config}); },
+        data => { if (version === id) setSaved({owner: book, pending: !!data.pending, config: data.config}); },
         () => { if (version === id) setSaved({owner: book, config: "error"}); },
       );
     }
@@ -22,7 +22,11 @@ export function useSavedLyricsDesign(owner?: string) {
     window.addEventListener("focus", refresh);
     return () => { version++; window.removeEventListener("focus", refresh); };
   }, [owner]);
-  return saved && saved.owner === owner ? saved.config : undefined;
+  return saved && saved.owner === owner ? saved : undefined;
+}
+
+export function useSavedLyricsDesign(owner?: string) {
+  return useLyricsDesignStatus(owner)?.config;
 }
 
 // An external accompaniment is a manual decision for this view, never inferred from a missing video.

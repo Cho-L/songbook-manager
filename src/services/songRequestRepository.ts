@@ -55,6 +55,16 @@ type RequestStatusGuard = {
   | { from: Exclude<RequestStatus, "playing">; updatedAt?: string }
 );
 
+type QueueSnapshot = { bookId: string; playing: string | null; approved: string[] };
+
+function checkedQueue(snapshot: QueueSnapshot) {
+  const rows = readRows(snapshot.bookId);
+  if ((rows.find(r => r.status === "playing")?.id ?? null) !== snapshot.playing) {
+    throw new RequestConflictError(CONFLICT_MSG);
+  }
+  return rows;
+}
+
 export interface AdminRequestRepository {
   recentForStats(bookId: string, signal: AbortSignal, range?: {start:number; end:number}): Promise<StatRow[]>;
   list(bookId: string): Promise<SongRequest[]>;
@@ -63,11 +73,11 @@ export interface AdminRequestRepository {
   saveSettings(bookId: string, settings: RequestSettings): Promise<void>;
   setStatus(id: string, status: RequestStatus, guard?: RequestStatusGuard): Promise<string | undefined>;
   /** 이 곡을 "재생 중"으로 만든다. 이미 재생 중이던 신청곡은 완료 처리한다. */
-  startPlaying(bookId: string, id: string): Promise<void>;
+  startPlaying(snapshot: QueueSnapshot, id: string): Promise<void>;
   /** 주어진 순서대로 position 을 1..n 으로 다시 매긴다 */
-  reorder(orderedIds: string[]): Promise<void>;
+  reorder(snapshot: QueueSnapshot, orderedIds: string[]): Promise<void>;
   /** 건너뛰기: 승인된 곡/재생 중인 곡을 대기열 맨 뒤로 보낸다 (재생 중이면 다시 "대기"로 돌아감) */
-  skip(bookId: string, id: string): Promise<void>;
+  skip(snapshot: QueueSnapshot, id: string): Promise<void>;
   /** 처리가 끝난(완료/거절) 기록 삭제 */
   clearFinished(bookId: string): Promise<void>;
 }
@@ -249,8 +259,9 @@ class LocalAdminRepository implements AdminRequestRepository {
     writeRows(b, rows);
     return now;
   }
-  async skip(bookId: string, id: string) {
-    const rows = readRows(bookId);
+  async skip(snapshot: QueueSnapshot, id: string) {
+    const { bookId } = snapshot;
+    const rows = checkedQueue(snapshot);
     const t = rows.find((r) => r.id === id);
     if (!t || (t.status !== "approved" && t.status !== "playing")) throw new RequestConflictError("이미 다른 화면에서 처리된 신청이에요. 목록을 새로 고쳤어요.");
     t.status = "approved";
@@ -258,8 +269,9 @@ class LocalAdminRepository implements AdminRequestRepository {
     touchLocalRequest(t);
     writeRows(bookId, rows);
   }
-  async startPlaying(bookId: string, id: string) {
-    const rows = readRows(bookId);
+  async startPlaying(snapshot: QueueSnapshot, id: string) {
+    const { bookId } = snapshot;
+    const rows = checkedQueue(snapshot);
     const target = rows.find((r) => r.id === id);
     if (!target || (target.status !== "approved" && target.status !== "playing")) throw new RequestConflictError("이미 다른 화면에서 처리된 신청이에요. 목록을 새로 고쳤어요.");
     for (const r of rows) if (r.status === "playing" && r.id !== id) { r.status = "done"; r.doneAt = touchLocalRequest(r); }
@@ -268,10 +280,16 @@ class LocalAdminRepository implements AdminRequestRepository {
     target.approvedAt ??= updatedAt;
     writeRows(bookId, rows);
   }
-  async reorder(orderedIds: string[]) {
-    const b = orderedIds[0] ? this.findBook(orderedIds[0]) : null;
-    if (!b) return;
-    const rows = readRows(b);
+  async reorder(snapshot: QueueSnapshot, orderedIds: string[]) {
+    const b = snapshot.bookId;
+    const rows = checkedQueue(snapshot);
+    const ids = rows.filter(r => r.status === "approved")
+      .sort((a,b) => a.position - b.position || a.requestedAt.localeCompare(b.requestedAt) || a.id.localeCompare(b.id))
+      .map(r => r.id);
+    if (ids.length !== snapshot.approved.length || ids.length !== orderedIds.length ||
+        ids.some((id, i) => id !== snapshot.approved[i] || !orderedIds.includes(id))) {
+      throw new RequestConflictError(CONFLICT_MSG);
+    }
     orderedIds.forEach((id, i) => {
       const r = rows.find((x) => x.id === id);
       if (r) {
@@ -329,13 +347,13 @@ class SupabaseAdminRepository implements AdminRequestRepository {
     return supabase;
   }
   async list(bookId: string) {
-    const { data, error } = await this.db().from("song_requests").select(COLS).eq("book_id", bookId).order("position", { ascending: true }).order("requested_at", { ascending: true }).limit(500);
+    const { data, error } = await this.db().from("song_requests").select(COLS).eq("book_id", bookId).order("position", { ascending: true }).order("requested_at", { ascending: true }).order("id").limit(500);
     if (error) throw setupError(error);
     if (data.length < 500) return (data as ReqRow[]).map(rowToRequest);
     // Old finished songs can occupy all 500 slots. Fetch the active queue separately
     // at that boundary, using the later snapshot for all live statuses.
     const live = await this.db().from("song_requests").select(COLS).eq("book_id", bookId)
-      .in("status", ["pending", "approved", "playing"]).order("position").order("requested_at");
+      .in("status", ["pending", "approved", "playing"]).order("position").order("requested_at").order("id");
     if (live.error) throw setupError(live.error);
     const ids = new Set(live.data.map((row) => row.id));
     const history = data.filter((row) => !ids.has(row.id) && ["done", "rejected", "canceled"].includes(row.status));
@@ -373,35 +391,25 @@ class SupabaseAdminRepository implements AdminRequestRepository {
     if (!data || data.length === 0) throw new RequestConflictError(CONFLICT_MSG);
     return (data[0] as { updated_at: string }).updated_at;
   }
-  async startPlaying(bookId: string, id: string) {
-    const db = this.db();
-    // 우선 한 트랜잭션짜리 DB 함수(20261012 마이그레이션). 아직 적용 전이면 예전 2단계 방식으로 대신한다.
-    const rpc = await db.rpc("start_song_request", { p_id: id });
-    if (!rpc.error) {
-      if (rpc.data !== true) throw new RequestConflictError(CONFLICT_MSG);
-      return;
+  private async editQueue(snapshot: QueueSnapshot, action: "start" | "skip" | "reorder", target: string | null, order: string[] | null) {
+    const { data, error } = await this.db().rpc("edit_request_queue", {
+      p_book: snapshot.bookId, p_action: action, p_target: target,
+      p_playing: snapshot.playing, p_expected: snapshot.approved, p_order: order,
+    });
+    if (error?.code === "PGRST202" || error?.code === "42883") {
+      throw new RequestSetupError("대기열 업데이트가 필요해요. 관리자에게 20270103_queue_edit.sql 적용을 요청하세요.");
     }
-    if (rpc.error.code !== "PGRST202" && rpc.error.code !== "42883") throw setupError(rpc.error);
-    const prev = await db.from("song_requests").update({ status: "done" }).eq("book_id", bookId).eq("status", "playing").neq("id", id);
-    if (prev.error) throw setupError(prev.error);
-    const { data, error } = await db.from("song_requests").update({ status: "playing" }).eq("id", id).in("status", ["approved", "playing"]).select("id");
     if (error) throw setupError(error);
-    if (!data || data.length === 0) throw new RequestConflictError(CONFLICT_MSG);
+    if (data !== true) throw new RequestConflictError(CONFLICT_MSG);
   }
-  async skip(bookId: string, id: string) {
-    const db = this.db();
-    const { data: max, error: e1 } = await db.from("song_requests").select("position").eq("book_id", bookId).order("position", { ascending: false }).limit(1).maybeSingle();
-    if (e1) throw setupError(e1);
-    const next = ((max as { position: number } | null)?.position ?? 0) + 1;
-    const { data, error } = await db.from("song_requests").update({ status: "approved", position: next }).eq("id", id).in("status", ["approved", "playing"]).select("id");
-    if (error) throw setupError(error);
-    if (!data || data.length === 0) throw new RequestConflictError(CONFLICT_MSG);
+  startPlaying(snapshot: QueueSnapshot, id: string) {
+    return this.editQueue(snapshot, "start", id, null);
   }
-  async reorder(orderedIds: string[]) {
-    const db = this.db();
-    const results = await Promise.all(orderedIds.map((id, i) => db.from("song_requests").update({ position: i + 1 }).eq("id", id)));
-    const bad = results.find((r) => r.error);
-    if (bad?.error) throw setupError(bad.error);
+  skip(snapshot: QueueSnapshot, id: string) {
+    return this.editQueue(snapshot, "skip", id, null);
+  }
+  reorder(snapshot: QueueSnapshot, orderedIds: string[]) {
+    return this.editQueue(snapshot, "reorder", null, orderedIds);
   }
   async clearFinished(bookId: string) {
     const { error } = await this.db().from("song_requests").delete().eq("book_id", bookId).in("status", ["done", "rejected", "canceled"]);
