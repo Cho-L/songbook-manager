@@ -358,7 +358,9 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
   const upcoming = scheduled?.song ?? nextSong;
   const nextTitle = upcoming?.title ?? (nextSongId ? "다음 곡 정보 없음" : requested ? "신청곡 후 종료" : "마지막 곡");
   const cueLabel = scheduled ? "다음 신청곡" : requested ? "공연 복귀" : "다음 곡";
-  const nextLabel = scheduled ? "예약 신청곡 시작" : requested ? "신청곡 완료하고 공연 복귀" : index + 1 >= total ? (rehearsal ? "리허설 마치기" : "공연 마치기") : "다음 곡";
+  const afterRequest = nextSongId ? "공연 복귀" : "공연 마치기";
+  const nextLabel = scheduled ? "예약 신청곡 시작" : requested ? `신청곡 완료하고 ${afterRequest}`
+    : index + 1 >= total ? (rehearsal ? "리허설 마치기" : "공연 마치기") : "다음 곡";
   const findRequestSong = (item: BroadcastQueueItem) =>
     songs.find((candidate) => candidate.id === item.songId && candidate.ownerId === ownerId);
 
@@ -528,7 +530,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
           {requested && (
             <button type="button" disabled={pending} onClick={() => void returnFromRequest("approved")}
               className="mb-4 min-h-10 rounded-md px-3 py-2 text-sm underline underline-offset-4 disabled:opacity-50" style={{ color: CHROME_TEXT }}>
-              신청곡을 대기열로 돌리고 공연 복귀
+              신청곡을 대기열로 돌리고 {afterRequest}
             </button>
           )}
 
@@ -581,7 +583,7 @@ function ConcertSession({ songs, loading }: ConcertModePageProps) {
                     <button type="button" disabled={pending} onClick={() => { cancelSchedule(); setWaitingForRequest(false); }} className="min-h-9 shrink-0 px-2 text-xs underline">예약 취소</button>
                   </div>
                 )}
-                <ConcertRequestPanel key={ownerId} bookId={ownerId} scheduledId={scheduled?.request.id}
+                <ConcertRequestPanel expanded={orderOpen && !focusLyrics} key={ownerId} bookId={ownerId} scheduledId={scheduled?.request.id}
                   locked={pending || Boolean(requested)} canSchedule={(item) => Boolean(findRequestSong(item))}
                   onSchedule={(item) => { const matched = findRequestSong(item); if (matched) schedule(item, matched); }} />
               </>
