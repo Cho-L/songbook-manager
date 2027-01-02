@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { chatIntake } from "../src/utils/chatIntake.ts";
+import { chatIntake, soopIntake } from "../src/utils/chatIntake.ts";
 import { loadListedCards, requestAction } from "../src/utils/lobbyVisibility.ts";
 
 test("only confirmed global and platform settings permit a live label", () => {
@@ -59,4 +59,13 @@ test("bound concurrent reads and discard work when leaving the page", async () =
   gate.resolve();
   await done;
   assert.equal(started, 4);
+});
+
+test("SOOP connection problems take priority over enabled intake", () => {
+  const active = { channelId: "demo", enabled: true };
+  assert.equal(soopIntake(true, { ...active, recovering: true, checking: true }), "재연결 중");
+  assert.equal(soopIntake(true, { ...active, recovering: true, offline: true }), "오프라인");
+  assert.equal(soopIntake(true, { ...active, checking: true }), "연결 확인 중");
+  assert.equal(soopIntake(true, active), "접수 중");
+  assert.equal(soopIntake(false, active), "전체 접수 꺼짐");
 });
