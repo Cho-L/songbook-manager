@@ -34,11 +34,12 @@ function readLocal(book: string, kind: OverlayKind): StudioConfig | null {
     return null;
   }
 }
-function writeLocal(book: string, kind: OverlayKind, c: StudioConfig): void {
+function writeLocal(book: string, kind: OverlayKind, c: StudioConfig): boolean {
   try {
     localStorage.setItem(localKey(book, kind), JSON.stringify(toStoredConfig(c)));
+    return true;
   } catch {
-    /* 저장 공간 문제는 무시 (서버 저장이 우선) */
+    return false;
   }
 }
 function isMissingTable(e: { code?: string; message?: string }): boolean {
@@ -72,7 +73,7 @@ export const adminOverlayConfigs = {
 
   async save(book: string, kind: OverlayKind, config: StudioConfig): Promise<SaveResult> {
     const safe = sanitizeStudioConfig(kind, toStoredConfig(config));
-    writeLocal(book, kind, safe); // 같은 브라우저 백업 + 서버가 없을 때의 저장소
+    const backedUp = writeLocal(book, kind, safe); // 같은 브라우저 백업 + 서버가 없을 때의 저장소
     let result: SaveResult;
     if (!supabase || !isSupabaseConfigured) {
       result = { source: "local", serverIssue: "not_configured" };
@@ -82,6 +83,7 @@ export const adminOverlayConfigs = {
       else if (isMissingTable(error)) result = { source: "local", serverIssue: "missing_table" };
       else result = { source: "local", serverIssue: "error", message: error.message };
     }
+    if (!backedUp && result.source === "local") throw new Error("브라우저에도 저장할 수 없어요.");
     announce(book, kind);
     return result;
   },

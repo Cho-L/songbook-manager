@@ -527,7 +527,7 @@ export function RequestQueuePage({ songs, loading, songError, reloadSongs }: {
                   <p className="mt-1 break-words text-sm" style={muted}>{r ? `${r.artist} · ${sources[r.source]} · ${r.requesterName} 님 신청` : "대기열에서 재생할 곡을 선택하세요."}</p>
                   {r && preparation(r)}
                 </div>
-                <div className="desk-wave" aria-hidden="true" />
+                <div className="broadcast-wave" aria-hidden="true" />
                 {r && <div className="desk-controls">
                   {r.songId && <Link className={smallBtn} style={box} to={songPath(r)}><ExternalLink size={16} /> 화면 열기</Link>}
                   <button type="button" data-testid="finish" disabled={busy} onClick={() => setStatus(r, "done")}

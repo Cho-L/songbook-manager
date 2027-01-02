@@ -1,4 +1,3 @@
-.obs-editor > h1 { font-size: clamp(1.5rem, 2.2vw, 2rem); font-weight: 750; }
 .obs-editor [role=tablist] { margin: 1.1rem 0 .7rem; }
 .obs-editor [role=tab] { font-size: .92rem; padding-inline: 1.25rem; }
 .obs-monitor, .obs-options {
@@ -72,3 +71,6 @@
   .caption-colors { gap: .5rem; }
   .caption-anchors { max-width: 13rem; }
 }
+.obs-editor .broadcast-shortcuts button:disabled { opacity:.55; }
+.obs-editor .obs-save [role=status] { overflow-wrap:anywhere; }
+.obs-editor .obs-address[open] { scroll-margin-block:1rem; }
