@@ -193,7 +193,7 @@ export function ChzzkRequests({ onStatus, bookId, accepting, settingsDirty, comp
   if (!status && !error && !callbackError) return null;
   const button = "rounded-lg border border-current px-3 min-h-10 font-medium disabled:opacity-50";
   const last = status?.last;
-  const recent = last && <span>최근 처리 {status?.lastAt && new Date(status.lastAt).toLocaleTimeString("ko-KR")} · {chatFeedback(last)}</span>;
+  const recent = !status?.recovering && last && <span>{last === "interrupted" ? "연결 중단" : "최근 처리"} {status?.lastAt && new Date(status.lastAt).toLocaleTimeString("ko-KR")} · {chatFeedback(last)}</span>;
   if (compact) {
     if (!status?.connected && !error && !callbackError) return null;
     return <div className="mb-2 flex flex-wrap items-center gap-2 rounded-xl bg-[#201b30] px-3 py-2 text-xs text-white" role="status">

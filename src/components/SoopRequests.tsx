@@ -52,7 +52,7 @@ export function SoopRequests({ onStatus, bookId, accepting, onQueued }: { onStat
       <div aria-live="polite" className="space-y-1 empty:hidden">
         {state.channelId && accepting === false && <p>접수 설정에서 ‘시청자 신청곡 받기’를 켜고 저장해 주세요.{state.enabled && " SOOP 접수도 다시 시작돼요."}</p>}
         {state.notice && <p>{state.notice}</p>}
-        {state.lastResult && <p>최근 처리 {state.lastAt && new Date(state.lastAt).toLocaleTimeString("ko-KR")} · {state.lastResult}</p>}
+        {state.lastResult && !state.recovering && !state.offline && <p>최근 상태 {state.lastAt && new Date(state.lastAt).toLocaleTimeString("ko-KR")} · {state.lastResult}</p>}
       </div>
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
         {state.channelId && <button className={button} disabled={state.offline || state.busy || ((!accepting || state.checking) && !state.enabled)}

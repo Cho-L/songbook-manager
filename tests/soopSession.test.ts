@@ -70,8 +70,8 @@ function fixture(t: TestContext) {
     await client.toggle();
     assert.equal(state.enabled, true);
   }
-  const submit = (receivedAt = Date.now()) => port.onmessage?.({ data: { type: "request",
-    request: { senderId: "viewer", nickname: "viewer", message: "!신청 별", receivedAt } } });
+  const submit = (receivedAt = Date.now(), message = "!신청 별") => port.onmessage?.({ data: { type: "request",
+    request: { senderId: "viewer", nickname: "viewer", message, receivedAt } } });
   const resume = () => document.dispatchEvent(new Event("visibilitychange"));
   const sdk = (type: string, channelId = "host") => port.onmessage?.({ data: { type, channelId } });
   return { bind, sdk, queued: () => queued, calls, replies, client, browser, session, login, enable, submit, resume, state: () => state };
@@ -153,7 +153,7 @@ test("SOOP ignores out-of-order feedback and does not replay uncertain submissio
   f.submit();
   await flush();
   f.replies.set("submit", async () => Response.json({ kind: "not-found" }));
-  f.submit();
+  f.submit(Date.now(), "!신청 다른 곡");
   await flush();
   older.resolve(Response.json({ kind: "approved" }));
   await flush();
@@ -281,6 +281,7 @@ test("SOOP restoration requires a fresh heartbeat even if another probe was in f
   await flush();
   assert.equal(f.state().checking, true);
   assert.equal(f.calls.filter(a => a === "heartbeat").length, 2);
+  assert.match(f.state().lastResult!, /대기열을 확인/);
   fresh.resolve(Response.json({}));
   await flush();
   assert.equal(f.state().checking, false);
@@ -341,4 +342,37 @@ test("SOOP rejects another room even if binding is still pending", async t => {
   await flush();
   assert.equal(f.state().channelId, undefined);
   assert.equal(f.calls.at(-1), "disconnect");
+});
+
+test("SOOP ignores buffered pre-offline events after recovery and replaces old success feedback", async t => {
+  const f = fixture(t);
+  await f.enable();
+  const before = Date.now();
+  f.replies.set("submit", async () => Response.json({ kind: "approved" }));
+  f.submit(before);
+  await flush();
+  assert.equal(f.queued(), 1);
+  f.browser.dispatchEvent(new Event("offline"));
+  t.mock.method(Date, "now", () => before + 5000);
+  f.browser.dispatchEvent(new Event("online"));
+  await flush();
+  f.submit(before + 1000);
+  await flush();
+  assert.equal(f.queued(), 1);
+  assert.match(f.state().lastResult!, /대기열을 확인/);
+  f.submit();
+  await flush();
+  assert.equal(f.queued(), 2);
+  assert.match(f.state().lastResult!, /추가했어요/);
+});
+
+test("SOOP coalesces simultaneous copies but allows a later command from the same viewer", async t => {
+  const f = fixture(t);
+  await f.enable();
+  const at = Date.now();
+  f.submit(at);
+  f.submit(at);
+  f.submit(at + 1);
+  await flush();
+  assert.equal(f.calls.filter(action => action === "submit").length, 2);
 });

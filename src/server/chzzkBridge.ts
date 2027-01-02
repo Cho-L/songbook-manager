@@ -232,6 +232,11 @@ export class ChzzkBridge {
         if (!valid()) return;
         clearTimeout(connection.stable);
         connection.recovering = true;
+        // A short outage can start and finish between two status polls.
+        if (connection.accepting) {
+          connection.last = "interrupted";
+          connection.lastAt = Date.now();
+        }
         connection.connectionId = crypto.randomUUID();
         retry();
       });
@@ -252,7 +257,8 @@ export class ChzzkBridge {
     };
     let queue = Promise.resolve();
     const catalog = chatCatalog();
-    let backlog = 0;
+    // Only retain event identities while the serialized work is pending.
+    const pending = new Set<string>();
     socket.on("CHAT", (raw) => {
       if (!connection.accepting || !valid()) return;
       const event = parseEvent(raw);
@@ -263,10 +269,6 @@ export class ChzzkBridge {
       const senderId = event.senderChannelId;
       const nickname = vote ? "투표" : parseEvent(event.profile)?.nickname;
       if (typeof senderId !== "string" || typeof nickname !== "string") return;
-      if (backlog >= 30) {
-        feedback("busy");
-        return;
-      }
       if (typeof event.messageTime !== "number" || !Number.isSafeInteger(event.messageTime) ||
           event.messageTime < connection.enabledAt) {
         feedback("stale_message");
@@ -275,7 +277,13 @@ export class ChzzkBridge {
       const messageTime = Math.min(event.messageTime, Date.now());
       const { connectionId } = connection;
       const active = () => this.connections.get(bookId) === connection && connection.accepting && connection.connectionId === connectionId;
-      backlog++;
+      const key = JSON.stringify([connectionId, senderId, event.messageTime, message]);
+      if (pending.has(key)) return;
+      if (pending.size >= 30) {
+        feedback("busy");
+        return;
+      }
+      pending.add(key);
       queue = queue.then(async () => {
         if (!active()) return;
         const guarded: typeof fetch = (input, init) => active()
@@ -286,7 +294,7 @@ export class ChzzkBridge {
         if (active()) feedback(result.kind === "rejected" ? result.code : result.kind);
       }).catch(() => {
         if (active()) feedback("server_error");
-      }).finally(() => { backlog--; });
+      }).finally(() => { pending.delete(key); });
     });
   }
 }

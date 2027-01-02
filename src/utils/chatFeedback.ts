@@ -1,6 +1,7 @@
 import { SUBMIT_ERRORS } from "./songRequest";
 
 const feedback: Record<string, string> = {
+  interrupted: "연결이 끊긴 동안 놓친 신청이나 투표가 있을 수 있어요. 대기열을 확인해 주세요.",
   voted: "한 표를 반영했어요.",
   duplicate_vote: "이 계정은 이미 투표했어요.",
   invalid_option: "후보 번호를 확인해 주세요.",
