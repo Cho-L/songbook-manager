@@ -189,7 +189,7 @@ export function ChzzkRequests({ onStatus, bookId, accepting, settingsDirty, comp
     !status.connected ? "미연결" : status.recovering ? "재연결 중" : chatIntake(compact ? stageIntake : accepting, status.accepting);
   useEffect(() => { onStatus?.(summary); }, [onStatus, summary]);
 
-  if (summaryOnly) return <span>치지직 · {summary || "상태 미확인"}</span>;
+  if (summaryOnly) return <div className="flex justify-between gap-2"><span>치지직</span><span>{summary || "상태 미확인"}</span></div>;
   if (!status && !error && !callbackError) return null;
   const button = "rounded-lg border border-current px-3 min-h-10 font-medium disabled:opacity-50";
   const last = status?.last;
