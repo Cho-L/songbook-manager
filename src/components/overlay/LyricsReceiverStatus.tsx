@@ -12,7 +12,7 @@ const LABEL: Record<Status, string> = {
   "no-response": "최근 응답 없음",
 };
 
-export function LyricsReceiverStatus({ bookId }: { bookId: string }) {
+export function LyricsReceiverStatus({ bookId, compact = false }: { bookId: string; compact?: boolean }) {
   const { profile, loading } = useAuth();
   const isOwner = profile?.id === bookId;
   const [status, setStatus] = useState<Status>("checking");
@@ -67,15 +67,15 @@ export function LyricsReceiverStatus({ bookId }: { bookId: string }) {
   }, [bookId, isOwner, loading]);
 
   return (
-    <div className="mb-3 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5">
+    <div className={compact ? "mb-2" : "mb-3 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5"}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-medium">가사 오버레이 수신기</h3>
+        <h3 className="text-sm font-medium">{compact ? "가사 소스" : "가사 오버레이 수신기"}</h3>
         <span role="status" className={`rounded-full px-2 py-1 text-xs ${status === "recent" ? "bg-emerald-400/10 text-emerald-200" : "bg-white/5 text-[#c5b7d6]"}`}>
           {LABEL[status]}
         </span>
       </div>
       <p className="mt-1.5 text-xs leading-relaxed text-[#c5b7d6]">
-        같은 노래책의 가사 소스에서 받은 최근 신호예요. 실제 송출은 OBS에서 확인해 주세요.
+        {compact ? "실제 송출 여부는 OBS에서 확인하세요." : "같은 노래책의 가사 소스에서 받은 최근 신호예요. 실제 송출은 OBS에서 확인해 주세요."}
       </p>
     </div>
   );

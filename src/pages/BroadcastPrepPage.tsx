@@ -1,3 +1,4 @@
+import { inspectionSummary, selectionMessage } from "../utils/prepOverview";
 import { BroadcastHeader } from "../components/BroadcastHeader";
 import { ReadingManager } from "../components/song/ReadingManager";
 import { useReadingRevision } from "../hooks/useSongReading";
@@ -218,7 +219,13 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
   const details = checks.filter(c => c.issues.length || c.external || c.captions?.partial.length);
   const needsReview = checks.filter((entry) => entry.issues.length > 0);
   const previewSong = selectedSongs[0];
-  const canRehearse = !loading && !error && Boolean(previewSong);
+  const emptyBook = !loading && !error && !bookSongs.length;
+  const selectionNotice = selectionMessage({
+    loading, error, emptyBook, playlist: mode === "playlist", selectedId: mode === "playlist" ? playlistId : songId,
+    listsFailed: playlistsFailed, listsLoaded: !!playlists, listFound: !!currentPlaylist,
+    entries: playlistEntries, count: selectedSongs.length,
+  });
+  const canRehearse = !selectionNotice && Boolean(previewSong);
   const songStage = (id: string) => `${book}/songs/${encodeURIComponent(id)}/sing`;
   const stageBase = mode === "playlist" && currentPlaylistId
     ? `${book}/playlists/${encodeURIComponent(currentPlaylistId)}/concert`
@@ -328,34 +335,69 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
         )}
       </div>
 
-      <BroadcastHeader title="방송 준비" description="오늘 부를 곡을 고르고 송출 없이 리허설해 보세요.">
+      <BroadcastHeader title="방송 준비" description="리허설은 송출 없이 진행돼요. 실제 송출은 OBS에서 시작하세요.">
+        {emptyBook ? <Link to={book + "/songs/new"}><Mic size={16} /> 첫 곡 추가</Link> :
         <button type="button" onClick={() => {
           songPickerTitle.current?.scrollIntoView({ block: "start" });
           songPickerTitle.current?.focus({ preventScroll: true });
-        }}><Mic size={16} /> 곡 고르기</button>
-        <Link to={book + "/overlay-studio?kind=lyrics"}><Monitor size={16} /> OBS 스튜디오</Link>
+        }}><Mic size={16} /> {canRehearse ? "곡 바꾸기" : "곡 고르기"}</button>}
+        {canRehearse && <a href="#prep-checks"><ListMusic size={16} /> 곡 점검 보기</a>}
       </BroadcastHeader>
-      {ownsBook && <section aria-label="방송 전 점검" className={panel+" mb-5 p-4"}>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold">방송 전 점검</h2>
-          <Link to={book+"/requests?panel=settings"} className="text-sm text-[#e2c7ff] underline">접수 설정</Link>
+      {ownsBook && <section id="prep-overview" tabIndex={-1} aria-label="방송 전 점검"
+        className="mb-5 grid scroll-mt-4 gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+        <div className="flex min-w-0 flex-col rounded-2xl border border-[#ffd584]/30 bg-gradient-to-br from-[#35293a] to-[#201b30] p-4 sm:col-span-2 lg:col-span-1">
+          <h2 className="flex items-center gap-2 font-semibold text-[#ffdb8e]"><Mic size={16} /> 오늘의 선곡</h2>
+          <div role="status" className="my-3 flex-1">
+            {selectionNotice ? <>
+              <p className="font-semibold">{selectionNotice}</p>
+              <p className="mt-1 text-xs leading-5 text-[#d2c5df]">{emptyBook ? "제목과 가수를 등록하면 한 곡씩 리허설할 수 있어요." : "곡을 고르면 반주와 가사 싱크를 점검해요."}</p>
+            </> : <>
+              <p className="truncate text-lg font-bold" title={previewSong.title}>{previewSong.title}</p>
+              <p className="truncate text-xs text-[#d2c5df]">{[mode === "playlist" && `첫 곡 · 총 ${checks.length}곡`, previewSong.artist].filter(Boolean).join(" · ")}</p>
+              <a href="#prep-checks" className={`mt-2 inline-block underline underline-offset-4 ${needsReview.length ? "text-[#ffcf98]" : "text-emerald-200"}`}>
+                {inspectionSummary(checks)}
+              </a>
+            </>}
+          </div>
+          {!canRehearse && !loading && !error && !emptyBook && recentChoices.length > 0 && (
+            <button type="button" className="min-h-10 truncate rounded-xl bg-white/5 px-3 text-left text-[#ecdfff] hover:bg-white/10"
+              onClick={() => selectRehearsal(recentChoices[0])}>최근 선곡 불러오기 · {recentChoices[0].label}</button>
+          )}
+          {rehearsalPath && stagePath && previewSong && <div className="flex flex-wrap gap-2 [&_.chapter-launch]:mb-0 [&_.chapter-launch]:min-h-11 [&_.chapter-launch]:rounded-xl [&_.chapter-launch]:border-white/20">
+            <Link to={rehearsalPath} onClick={() => rememberRehearsal(currentChoice)}
+              className="inline-flex min-h-11 items-center gap-1 rounded-xl bg-[#ffcf66] px-3 font-semibold text-[#251b10] hover:bg-[#ffe09c]">리허설 시작 <ArrowRight size={15}/></Link>
+            <BroadcastChapters key={ownerId} book={ownerId} songs={bookSongs} stage={{ path: stagePath, title: previewSong.title }}/>
+          </div>}
         </div>
-        <div className="mb-3 flex flex-wrap gap-2 text-sm text-[#dfd4ee] [&>span]:rounded-lg [&>span]:bg-white/5 [&>span]:px-3 [&>span]:py-2 [&>a]:self-center [&>a]:ml-auto">
-          <span>전체 접수 · {accepting === undefined ? "확인 중" : accepting === null ? "조회 실패" : accepting ? "켜짐" : "꺼짐"}</span>
-          <IntakeContext.Provider value={{ book: ownerId, accepting }}>
-            <ChzzkRequests key={ownerId} compact summaryOnly bookId={ownerId}/>
-          </IntakeContext.Provider>
-          <span>SOOP · {soopLabel}</span>
-          <a href="#prep-checks" className="underline">선택 {checks.length}곡 · 확인 필요 {needsReview.length}곡 · 개인 설정 {checks.filter(c=>saved.has(c.song.id)).length}곡</a>
+
+        <div className={panel+" flex min-w-0 flex-col p-4"}>
+          <h2 className="flex items-center gap-2 font-semibold"><Send size={16} className="text-[#dcbdff]"/> 신청곡 접수</h2>
+          <div className="my-3 flex-1 space-y-2 text-[#e0d6ec]" aria-live="polite">
+            <div className="flex justify-between gap-2"><span>전체 접수</span>
+              <strong className={accepting ? "text-emerald-200" : accepting === null ? "text-orange-200" : ""}>
+                {accepting === undefined ? "확인 중" : accepting === null ? "조회 실패" : accepting ? "켜짐" : "꺼짐"}
+              </strong>
+            </div>
+            <IntakeContext.Provider value={{ book: ownerId, accepting }}>
+              <ChzzkRequests key={ownerId} compact summaryOnly bookId={ownerId}/>
+            </IntakeContext.Provider>
+            <div className="flex justify-between gap-2"><span>SOOP</span><span>{soopLabel}</span></div>
+          </div>
+          <Link to={book+"/requests?panel=settings"} className="flex min-h-10 items-center justify-between rounded-xl bg-white/5 px-3 font-medium text-[#ecdfff] hover:bg-white/10">접수 설정 <ArrowRight size={15}/></Link>
         </div>
-        {design?.pending && (
-          <p role="status" className="my-2 rounded-lg border border-current px-3 py-2 text-sm">
-            이 브라우저에만 저장된 자막 편집본이 있어요.{" "}
-            <Link className="font-semibold underline" to={book + "/overlay-studio?kind=lyrics"}>OBS 스튜디오에서 다시 저장하기</Link>
-          </p>
-        )}
-        <LyricsReceiverStatus key={ownerId} bookId={ownerId} />
-        {!loading && !error && <ReadingManager key={ownerId} owner={ownerId} songs={bookSongs} saved={saved}/>}
+
+        <div className={panel+" flex min-w-0 flex-col p-4"}>
+          <h2 className="flex items-center gap-2 font-semibold"><Monitor size={16} className="text-[#dcbdff]"/> OBS 가사</h2>
+          <div className="my-3 flex-1">
+            <LyricsReceiverStatus compact key={ownerId} bookId={ownerId} />
+            <p role="status" className={design?.pending || overlay === "error" ? "text-orange-200" : "text-[#e0d6ec]"}>
+              {design?.pending ? "이 브라우저에만 저장된 편집본이 있어요." : overlay === "error" ? "가사 디자인 조회 실패" : overlay === undefined ? "디자인 확인 중" : overlay ? "저장된 가사 디자인" : "기본 가사 디자인"}
+            </p>
+          </div>
+          <Link to={book + "/overlay-studio?kind=lyrics"} className="flex min-h-10 items-center justify-between rounded-xl bg-white/5 px-3 font-medium text-[#ecdfff] hover:bg-white/10">
+            {design?.pending ? "OBS 스튜디오에서 다시 저장하기" : "OBS 스튜디오"} <ArrowRight size={15}/>
+          </Link>
+        </div>
       </section>}
       {ownsBook && <ConcertRecoveryPanel key={ownerId} bookId={ownerId} songs={bookSongs} playlists={playlists} />}
 
@@ -527,18 +569,16 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
               {previewSong.artist && <span className="text-[#c5b7d6]"> · {previewSong.artist}</span>}
             </p>
           )}
-          {rehearsalPath && (
-            <Link to={rehearsalPath} onClick={() => rememberRehearsal(currentChoice)} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#e2c7ff] px-4 text-sm font-semibold text-[#251536] hover:bg-[#eedcff]">
-              리허설 시작 <ArrowRight className="size-4" aria-hidden="true" />
+          {rehearsalPath && <div className="mt-3 flex flex-wrap gap-2">
+            <Link to={rehearsalPath} onClick={() => rememberRehearsal(currentChoice)} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#e2c7ff] px-4 text-sm font-semibold text-[#251536] hover:bg-[#eedcff]">
+              리허설 시작 <ArrowRight size={16} />
             </Link>
-          )}
-          {ownsBook && stagePath && previewSong && <div className="mt-3">
-            <BroadcastChapters key={ownerId} book={ownerId} songs={bookSongs} stage={{ path: stagePath, title: previewSong.title }}/>
+            <a className="inline-flex min-h-11 items-center rounded-xl border border-white/20 px-3 text-sm" href="#prep-overview">본방 준비로</a>
           </div>}
         </section>
 
         <section className={`${panel} p-4 sm:p-5`} aria-labelledby="prep-checks">
-          <h2 id="prep-checks" className="text-lg font-semibold">곡 점검</h2>
+          <h2 id="prep-checks" tabIndex={-1} className="scroll-mt-4 text-lg font-semibold">곡 점검</h2>
           {!!followUps.length && (
             <section className="mt-3 rounded-xl border border-white/10 px-3.5 py-3" aria-labelledby="prep-follow-ups">
               <h3 id="prep-follow-ups" className="text-sm font-semibold">다시 확인할 곡 {followUps.length}곡</h3>
@@ -570,7 +610,7 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
           ) : (
             <>
               <p className="mt-2 text-sm text-[#c5b7d6]">
-                {checks.length}곡 중 {needsReview.length}곡 확인 필요
+                {checks.length}곡 중 {needsReview.length}곡 확인 필요 · 개인 설정 {checks.filter(c => saved.has(c.song.id)).length}곡
               </p>
               <p className="mt-1 text-xs text-[#c5b7d6]">
                 {activePreset ? "미리보기 디자인 기준" : overlay && overlay !== "error" ? "저장한 자막 설정 기준" : "저장한 설정 미확인 · 자막 공백은 집계에서 제외"}
@@ -593,12 +633,7 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
         </section>
 
         <section className={`${panel} divide-y divide-white/10 px-4 sm:px-5`} aria-label="방송 설정">
-          {ownsBook && <Link to={`${book}/requests?panel=settings`} className="flex min-h-14 items-center gap-2.5 rounded-md py-3 text-sm">
-            <Send className="size-4 shrink-0 text-[#dcc1ff]" aria-hidden="true" />
-            <span className="flex-1">신청곡 접수</span>
-            <span className="text-xs text-[#c5b7d6]">{accepting === undefined ? "확인 중" : accepting === null ? "조회 실패" : accepting ? "접수 중" : "접수 닫힘"}</span>
-            <ArrowRight className="size-4" aria-hidden="true" />
-          </Link>}
+          {ownsBook && !loading && !error && <ReadingManager key={ownerId} owner={ownerId} songs={bookSongs} saved={saved}/>}
           <Link to={`${book}/overlay-studio?sets=1`} className="flex min-h-14 items-center gap-2.5 rounded-md py-3 text-sm">
             <Bookmark className="size-4 shrink-0 text-[#dcc1ff]" aria-hidden="true" />
             <span className="flex-1">방송 프리셋</span>
