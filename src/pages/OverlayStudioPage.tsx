@@ -134,6 +134,8 @@ export function OverlayStudioPage() {
   const [panelH, setPanelH] = useState(450);
   const [panelW, setPanelW] = useState(560);
   const addressRef = useRef<HTMLDetailsElement>(null);
+  const [recovered, setRecovered] = useState(false);
+  const [reloadId, setReloadId] = useState(0);
   const [localOnly, setLocalOnly] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -147,13 +149,18 @@ export function OverlayStudioPage() {
     let alive = true;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- 종류가 바뀌는 순간 "불러오는 중"으로 되돌리는 동기화
     setLoadState("loading");
+    setRecovered(false);
     setSaveInfo(null);
     adminOverlayConfigs
       .load(ownerId, kind)
       .then((r) => {
         if (!alive) return;
-        setLocalOnly(r.source === "local" && !!r.config);
-        const cfg = r.config ?? defaultStudioConfig(kind);
+        setLocalOnly(!!r.pending || (r.source === "local" && !!r.config));
+        if (r.pending) {
+          setRecovered(true);
+          setSaveInfo({ source: "local", serverIssue: "error" });
+        }
+        const cfg = r.pending ?? r.config ?? defaultStudioConfig(kind);
         const preset = kind === "lyrics" ? pendingPreset.current : null;
         if (kind === "lyrics") pendingPreset.current = null;
         setDraft(preset?.config ?? cfg);
@@ -172,7 +179,7 @@ export function OverlayStudioPage() {
     return () => {
       alive = false;
     };
-  }, [ownerId, kind]);
+  }, [ownerId, kind, reloadId]);
 
   useEffect(() => {
     const el = panelRef.current;
@@ -229,6 +236,11 @@ export function OverlayStudioPage() {
 
   async function save() {
     if (!ownerId || saving) return;
+    if (recovered && !await confirmAsync({
+      title: "서버에 이 설정을 저장할까요?",
+      message: "다른 기기에서 저장한 변경이 있다면 지금 보이는 디자인으로 덮어써요.",
+      confirmLabel: "서버에 저장",
+    })) return;
     if (loadState === "error" && !await confirmAsync({
       title: "기존 OBS 설정을 덮어쓸까요?",
       message: "기존 설정을 불러오지 못했어요. 저장하면 지금 편집한 설정으로 바뀝니다.",
@@ -238,6 +250,7 @@ export function OverlayStudioPage() {
     setSaving(true);
     try {
       const r = await adminOverlayConfigs.save(ownerId, kind, draft);
+      setRecovered(r.source === "local" && r.serverIssue !== "not_configured");
       setSaveInfo(r);
       setLocalOnly(r.source === "local");
       if (r.source === "server") setLoadState("ready");
@@ -247,6 +260,20 @@ export function OverlayStudioPage() {
       notify("저장하지 못했어요. 잠시 후 다시 시도해주세요.", "error");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function discardDraft() {
+    if (!ownerId || !await confirmAsync({
+      title: "브라우저 편집본을 버릴까요?",
+      message: "이 기기의 편집본을 삭제하고 서버 설정을 다시 불러와요.",
+      confirmLabel: "편집본 삭제", tone: "danger",
+    })) return;
+    try {
+      adminOverlayConfigs.discard(ownerId, kind);
+      setReloadId(id => id + 1);
+    } catch {
+      notify("편집본을 삭제하지 못했어요.", "error");
     }
   }
 
@@ -280,7 +307,7 @@ export function OverlayStudioPage() {
     });
     return () => cancelAnimationFrame(frame);
   }, [draft, panelW, longSample]);
-  const retry = saveInfo?.serverIssue === "error" && !dirty;
+  const retry = recovered && !dirty;
   const overlayWarnings = ov.background !== "solid" || kind === "queue" ? [] : [
     ...((kind === "song" || ov.showTitle || ov.showArtist) && hasLowTextContrast(overlayText, overlayBackground) ? ["기본 글자"] : []),
     ...(tracks ? tracks.filter((row) => {
@@ -307,12 +334,13 @@ export function OverlayStudioPage() {
       </BroadcastHeader>
       {ownerId && <ShowSets key={ownerId} book={ownerId} kind={kind}
         openOnLoad={!initialPreset && new URLSearchParams(search).get("sets") === "1"}
-        disabled={dirty || saving || loadState !== "ready"}
+        disabled={dirty || recovered || saving || loadState !== "ready"}
         preview={config => <StudioSample draft={config}/>}
         applied={(config, result) => {
           setDraft(config);
           setDraftPresetName(null);
           setSavedJson(JSON.stringify(toStoredConfig(config)));
+          setRecovered(false);
           setSaveInfo(result);
           setLocalOnly(result.source === "local");
         }}/>}
@@ -396,6 +424,9 @@ export function OverlayStudioPage() {
             <button type="button" data-testid="studio-reset" disabled={saving || loadState === "loading"} onClick={() => void restore()} className={smallBtn} style={box}><RotateCcw className="h-3.5 w-3.5" /> 기본값 복원</button>
             <span className="text-[12px]" style={muted} role="status" data-testid="studio-dirty">{loadState === "loading" ? "불러오는 중…" : dirty ? "저장 전" : loadState === "error" ? "불러오기 실패" : localOnly ? "브라우저에만 저장됨" : "저장됨"}</span>
           </div>
+          {recovered && !dirty && (
+            <button type="button" className={smallBtn} disabled={saving} onClick={() => void discardDraft()}>편집본 버리고 서버 설정 불러오기</button>
+          )}
           {draftPresetName && dirty && (
             <p role="status" className="rounded-xl border px-3 py-2 text-[12px]" style={box}>
               방송 준비에서 “{draftPresetName}” 디자인을 불러왔어요. 미리보기를 확인한 뒤 저장하면 OBS에 적용돼요.
@@ -406,7 +437,7 @@ export function OverlayStudioPage() {
               {saveInfo.serverIssue === null && "서버에 저장했어요. 열린 OBS 소스는 보통 15초 안에 새 설정을 가져와요."}
               {saveInfo.serverIssue === "missing_table" && "서버에 설정 저장 공간이 아직 없어요(마이그레이션 20261013 미적용). 이 브라우저에만 저장했어요. 다른 기기의 OBS 에는 '독립형 주소'를 쓰세요."}
               {saveInfo.serverIssue === "not_configured" && "이 환경은 서버 연결이 없어서 이 브라우저에만 저장했어요."}
-              {saveInfo.serverIssue === "error" && `서버 저장에 실패해서 이 브라우저에만 저장했어요. ${saveInfo.message ?? ""}`}
+              {saveInfo.serverIssue === "error" && "이 브라우저에만 저장한 편집본이에요. OBS에 반영하려면 서버 저장을 재시도하세요."}
             </div>
           )}
 

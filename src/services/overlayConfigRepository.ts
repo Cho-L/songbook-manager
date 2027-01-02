@@ -13,6 +13,7 @@ import { sanitizeStudioConfig, toStoredConfig, type OverlayKind, type StudioConf
 export type ConfigSource = "server" | "local";
 export interface LoadedConfig {
   config: StudioConfig | null;
+  pending?: StudioConfig;
   rev: number;
   source: ConfigSource;
 }
@@ -34,9 +35,20 @@ function readLocal(book: string, kind: OverlayKind): StudioConfig | null {
     return null;
   }
 }
-function writeLocal(book: string, kind: OverlayKind, c: StudioConfig): boolean {
+// Keep the marker in the same write as the draft. Older unmarked backups
+// must never override settings saved on another device.
+function readPending(book: string, kind: OverlayKind) {
   try {
-    localStorage.setItem(localKey(book, kind), JSON.stringify(toStoredConfig(c)));
+    const value = JSON.parse(localStorage.getItem(localKey(book, kind)) ?? "null");
+    return value?.pendingSync === true ? sanitizeStudioConfig(kind, value) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function writeLocal(book: string, kind: OverlayKind, c: StudioConfig, pendingSync = false): boolean {
+  try {
+    localStorage.setItem(localKey(book, kind), JSON.stringify({ ...toStoredConfig(c), pendingSync }));
     return true;
   } catch {
     return false;
@@ -60,20 +72,26 @@ function announce(book: string, kind: OverlayKind) {
 
 export const adminOverlayConfigs = {
   async load(book: string, kind: OverlayKind): Promise<LoadedConfig> {
-    if (supabase) {
-      const { data, error } = await supabase.from("overlay_configs").select("config,rev").eq("book_id", book).eq("kind", kind).maybeSingle();
-      if (!error) {
-        if (data) return { config: sanitizeStudioConfig(kind, (data as { config: unknown }).config), rev: (data as { rev: number }).rev, source: "server" };
-        return { config: readLocal(book, kind), rev: 0, source: readLocal(book, kind) ? "local" : "server" };
-      }
-      if (!isMissingTable(error)) throw new Error(error.message || "설정을 불러오지 못했어요.");
+    if (!supabase) return { config: readLocal(book, kind), rev: 0, source: "local" };
+    const pending = readPending(book, kind);
+    const { data, error } = await supabase.from("overlay_configs").select("config,rev").eq("book_id", book).eq("kind", kind).maybeSingle();
+    if (error) {
+      if (isMissingTable(error) || pending) return { config: null, pending: pending ?? readLocal(book, kind) ?? undefined, rev: 0, source: "local" };
+      throw new Error(error.message || "설정을 불러오지 못했어요.");
     }
-    return { config: readLocal(book, kind), rev: 0, source: "local" };
+    const config = data ? sanitizeStudioConfig(kind, data.config) : null;
+    return { config, rev: data?.rev ?? 0, source: "server", pending: data ? pending : pending ?? readLocal(book, kind) ?? undefined };
+  },
+
+  discard(book: string, kind: OverlayKind) {
+    localStorage.removeItem(localKey(book, kind));
   },
 
   async save(book: string, kind: OverlayKind, config: StudioConfig): Promise<SaveResult> {
     const safe = sanitizeStudioConfig(kind, toStoredConfig(config));
-    const backedUp = writeLocal(book, kind, safe); // 같은 브라우저 백업 + 서버가 없을 때의 저장소
+
+    // Persist before the network request so a reload during a timeout is safe.
+    const backedUp = writeLocal(book, kind, safe, !!supabase);
     let result: SaveResult;
     if (!supabase || !isSupabaseConfigured) {
       result = { source: "local", serverIssue: "not_configured" };
@@ -82,6 +100,13 @@ export const adminOverlayConfigs = {
       if (!error) result = { source: "server", serverIssue: null };
       else if (isMissingTable(error)) result = { source: "local", serverIssue: "missing_table" };
       else result = { source: "local", serverIssue: "error", message: error.message };
+    }
+    if (result.source === "server") {
+      // A newer edit in another tab may already have replaced this draft.
+      const latest = readPending(book, kind);
+      if (!latest || JSON.stringify(toStoredConfig(latest)) === JSON.stringify(toStoredConfig(safe))) {
+        writeLocal(book, kind, safe);
+      }
     }
     if (!backedUp && result.source === "local") throw new Error("브라우저에도 저장할 수 없어요.");
     announce(book, kind);
@@ -123,7 +148,9 @@ export async function saveShowSet(book: string, set: ShowSet): Promise<SaveResul
     // A single PostgREST statement commits or rejects all three rows.
     const { error } = await supabase.from("overlay_configs").upsert(rows, { onConflict: "book_id,kind" });
     if (error) throw error;
-    for (const { kind } of rows) writeLocal(book, kind, set[kind]);
+    for (const { kind } of rows) {
+      if (!readPending(book, kind)) writeLocal(book, kind, set[kind]);
+    }
   } else {
     const before = rows.map(row => localStorage.getItem(localKey(book, row.kind)));
     try {

@@ -69,8 +69,11 @@ wrangler secret put REQUEST_HASH_SALT             # 임의의 긴 문자열(선�
 2. `supabase/migrations/20261012_request_queue_v2.sql` — 신청 대기 곡 공개(`pendingSongIds`, `songId`), `start_song_request`(재생 시작 원자화), "노래책당 재생 중 1곡" 인덱스
 3. `supabase/migrations/20261012_song_aliases.sql` — 곡 별칭 컬럼 (별칭을 쓸 때만 필요)
 
-각 파일은 여러 번 실행해도 안전합니다. 2번을 적용하기 전에도 앱은 동작합니다(신청 페이지는 제목+가수로 대기열 상태를 비교, 재생 시작은 예전 2단계 방식으로 대체).
-롤백: 같은 이름 + `_rollback.sql`. 주의: `song_aliases` 롤백은 컬럼과 그 안의 별칭 데이터를 지웁니다.
+4. 기존 운영 DB에 1~3번이 적용돼 있으면 이번에는 [20270103_queue_edit.sql](../supabase/migrations/20270103_queue_edit.sql)만 검토 후 실행합니다. 기존 개인정보 보호 정책을 유지하고 이전 SQL은 다시 실행하지 마세요.
+
+신규 클라이언트 배포 전에 `queue edit applied` 결과를 확인하세요. 이 함수가 없으면 재생 전환, 맨 뒤로 보내기, 순서 변경을 중단하고 안내합니다. 소유자만 실행하며 기존 RLS와 테이블 구조는 유지됩니다. 대기열이 바뀌면 작업을 취소하고 새로 조회합니다. 열어 둔 기존 관리 화면은 배포 후 새로고침하세요.
+
+복구할 때는 먼저 이전 클라이언트로 되돌립니다. 새 함수를 유지해도 이전 버전에 영향이 없습니다. 새 클라이언트를 더 이상 사용하지 않을 때만 `drop function if exists public.edit_request_queue(uuid,text,uuid,uuid,uuid[],uuid[]);` 로 제거할 수 있습니다. 기존 곡이나 신청 행은 삭제하지 않습니다. 이전 파일의 롤백 SQL은 실행하지 마세요.
 
 ### OBS 대기열 화면
 - 주소: `https://<사이트>/overlay/queue?book=<노래책 id>` (관리자 → 신청곡 대기열 화면에서 옵션을 고르고 "주소 복사")

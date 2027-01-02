@@ -82,6 +82,30 @@ ok("익명 및 일반 계정은 RPC 직접 실행 불가", (await db.query(
   "select has_function_privilege('anon','public.get_public_request_queue(uuid)','execute') or has_function_privilege('authenticated','public.get_public_request_queue(uuid)','execute') as allowed"
 )).rows[0].allowed === false);
 
+// A stale second tab must never finish another song or partially reorder the queue.
+const editSql = sql("migrations/20270103_queue_edit.sql");
+await db.exec(editSql);
+await db.exec(editSql);
+const edit = (action, target, playing, expected = [], order = null, uid = A) =>
+  as("authenticated", uid, async () => (await db.query(
+    "select public.edit_request_queue($1,$2,$3,$4,$5,$6) r",
+    [A, action, target, playing, expected, order])).rows[0].r);
+const order = async () => (await db.query("select id from song_requests where status='approved' order by position")).rows.map(r=>r.id).join();
+ok("익명 대기열 수정 금지", !(await db.query("select has_function_privilege('anon','public.edit_request_queue(uuid,text,uuid,uuid,uuid[],uuid[])','execute') r")).rows[0].r);
+ok("타 채널 수정 금지", !await edit("start", p, r3, [], null, B));
+ok("재생곡이 바뀌었으면 전환 거부", !await edit("start", p, r2));
+const extra = await ins(await mk(A, "곡5"), "approved", 5, "e");
+ok("추가 신청이 들어오면 이전 목록 재정렬 거부", !await edit("reorder", null, r3, [p], [p]));
+ok("중복 ID 거부", !await edit("reorder", null, r3, [p,extra], [p,p]));
+ok("순서 전체 반영", await edit("reorder", null, r3, [p,extra], [extra,p]) && await order() === [extra,p].join());
+ok("다른 탭의 이전 순서 거부", !await edit("reorder", null, r3, [p,extra], [p,extra]) && await order() === [extra,p].join());
+ok("맨 뒤로 이동", await edit("skip", extra, r3) && await order() === [p,extra].join());
+await db.query("update song_requests set status='canceled' where id=$1",[extra]);
+ok("취소된 곡 시작 거부 및 기존 재생 유지", !await edit("start", extra, r3) && (await st())[r3] === "playing");
+ok("재생 전환", await edit("start", p, r3) && (await st())[r3] === "done" && (await st())[p] === "playing");
+ok("재생 중인 곡 맨 뒤로", await edit("skip", p, p) && (await st())[p] === "approved");
+ok("첫 재생", await edit("start", p, null) && (await st())[p] === "playing");
+
 // --- 롤백
 await db.exec(sql("migrations/20261012_request_queue_v2_rollback.sql"));
 q = await pub();
