@@ -60,6 +60,7 @@ export function startSoop(book: string, clientId: string, update: (state: SoopSt
   // A room can reconnect without changing the server-issued connection ID.
   let transportVersion = 0;
   const recoveryNotice = "SOOP 채팅을 다시 연결하고 있어요. 이 동안의 신청은 누락될 수 있어요.";
+  const pendingRequests = new Set<string>();
   let latestRequest = 0;
   let enabledAt = 0;
   const current = (id: string) => !stopped && connectionId === id && !state.busy;
@@ -136,6 +137,11 @@ export function startSoop(book: string, clientId: string, update: (state: SoopSt
       if (pendingHeartbeat === probe) pendingHeartbeat = undefined;
     }
   }
+  function interruptedState() {
+    return state.enabled
+      ? { ...state, lastAt: Date.now(), lastResult: chatFeedback("interrupted") }
+      : state;
+  }
   function suspend() {
     offline = true;
     transportVersion++;
@@ -143,9 +149,11 @@ export function startSoop(book: string, clientId: string, update: (state: SoopSt
     clearTimeout(retryTimer);
     if (!state.channelId) return;
     failures ||= 1;
-    show({ ...state, offline: true, checking: true, notice: "인터넷 연결이 끊겼어요. 연결이 돌아오면 다시 확인해요. 일부 신청이 누락될 수 있어요." });
+    show({ ...interruptedState(), offline: true, checking: true, notice: "인터넷 연결이 끊겼어요. 연결이 돌아오면 다시 확인해요. 일부 신청이 누락될 수 있어요." });
   }
   function reconnect() {
+    // A queued MessagePort task can run after the browser's online event.
+    if (offline) enabledAt = Date.now();
     offline = false;
     if (state.offline) show({ ...state, offline: false, notice: "SOOP 접수 상태를 다시 확인하고 있어요." });
     // SOOP continues receiving while the performer is in another tab.
@@ -208,7 +216,7 @@ export function startSoop(book: string, clientId: string, update: (state: SoopSt
       if (data.type === "recovering" && bindingChannel) {
         sdkRecovering = true;
         transportVersion++;
-        show({ ...state, checking: true, recovering: true, notice: recoveryNotice });
+        show({ ...interruptedState(), checking: true, recovering: true, notice: recoveryNotice });
       }
       if (data.type === "restored" && sdkRecovering) {
         if (expired() || data.channelId !== bindingChannel) return fail();
@@ -233,8 +241,11 @@ export function startSoop(book: string, clientId: string, update: (state: SoopSt
         const id = connectionId;
         const { senderId, nickname, message, receivedAt } = data.request;
         if (expired() || receivedAt < enabledAt) return;
-        const sequence = ++latestRequest;
         const version = transportVersion;
+        const key = JSON.stringify([id, version, senderId, receivedAt, message]);
+        if (pendingRequests.has(key)) return;
+        pendingRequests.add(key);
+        const sequence = ++latestRequest;
         const valid = () => current(id) && version === transportVersion;
         // Submissions are not idempotent. A lost response must never replay a song.
         void post(book, "submit", { connectionId: id, senderId, nickname, message, receivedAt },
@@ -247,7 +258,7 @@ export function startSoop(book: string, clientId: string, update: (state: SoopSt
           if (!valid()) return;
           if (!transient(error)) return fail();
           if (sequence === latestRequest) show({ ...state, lastAt: Date.now(), lastResult: chatFeedback("server_error") });
-        });
+        }).finally(() => pendingRequests.delete(key));
       }
     };
     port.postMessage({ clientId, accessToken: token });

@@ -200,6 +200,7 @@ test("CHZZK re-verifies the same channel, ignores the old socket and does not re
   const restored = await status();
   assert.equal(restored.recovering,false);
   assert.equal(restored.accepting,true);
+  assert.equal(restored.last, "interrupted");
   assert.notEqual(sockets.get("one"),old);
   old.emit("CHAT",chat);
   old.emit("disconnect");
@@ -207,8 +208,25 @@ test("CHZZK re-verifies the same channel, ignores the old socket and does not re
   for(let i=0;i<100&&!writes.length;i++) await delay(5);
   assert.equal(writes.length,1);
   assert.ok((await status()).lastAt);
+  assert.notEqual((await status()).last, "interrupted");
   sockets.get("one")!.emit("disconnect");
   await control(a,"disconnect");
   await delay(2100);
   assert.equal((await status()).connected,false);
+});
+
+test("CHZZK repeated delivery cannot submit twice or suppress another viewer", async t => {
+  const { control, link, sockets, writes } = setup();
+  t.after(async () => { await control(a, "disconnect"); });
+  await link(a, "one");
+  await control(a, "enable");
+  const socket = sockets.get("one")!;
+  const event = { ...chat };
+  socket.emit("CHAT", event);
+  socket.emit("CHAT", JSON.stringify(event));
+  socket.emit("CHAT", { ...event, senderChannelId: "another" });
+  socket.emit("CHAT", { ...event, content: "!투표 2" });
+  for (let i = 0; i < 100 && !writes.some(w => w.p_choice); i++) await delay(5);
+  assert.equal(writes.filter(w => w.p_book_id === a).length, 2);
+  assert.equal(writes.at(-1)?.p_choice, 2);
 });
