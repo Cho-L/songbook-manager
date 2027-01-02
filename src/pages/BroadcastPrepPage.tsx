@@ -3,7 +3,7 @@ import { useReadingRevision } from "../hooks/useSongReading";
 import { readingKey, readingDefaults, readSetting, type SongReading } from "../utils/songReading";
 import { ChzzkRequests } from "../components/ChzzkRequests";
 import { soopConnection } from "../services/soopConnection";
-import { chatIntake } from "../utils/chatIntake";
+import { soopIntake } from "../utils/chatIntake";
 import { BroadcastChapters } from "../components/BroadcastChapters";
 import { HistoryPicks } from "../components/HistoryPicks";
 import { SetlistBuilder } from "../components/SetlistBuilder";
@@ -217,9 +217,10 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
   const needsReview = checks.filter((entry) => entry.issues.length > 0);
   const previewSong = selectedSongs[0];
   const canRehearse = !loading && !error && Boolean(previewSong);
+  const songStage = (id: string) => `${book}/songs/${encodeURIComponent(id)}/sing`;
   const stageBase = mode === "playlist" && currentPlaylistId
     ? `${book}/playlists/${encodeURIComponent(currentPlaylistId)}/concert`
-    : `${book}/songs/${encodeURIComponent(previewSong?.id ?? "")}/sing`;
+    : songStage(previewSong?.id ?? "");
   const start = mode === "playlist" && currentPlaylistId && previewSong
     ? new URLSearchParams({ start: previewSong.id }).toString() : "";
   const rehearsalPath = canRehearse ? stageBase + "?rehearsal=1" + (start ? "&" + start : "") : null;
@@ -240,11 +241,13 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
   const matches = useMemo(() => searchSongs(onlySaved ? bookSongs.filter(s=>saved.has(s.id)) : bookSongs, query), [bookSongs, query, onlySaved, saved]);
   const connection = useSyncExternalStore(soopConnection.subscribe, soopConnection.get);
   const soop = connection.book === ownerId ? connection.state : undefined;
-  const soopLabel = soop?.offline ? "오프라인" : soop?.checking || soop?.busy ? "확인 중" : soop?.channelId ? chatIntake(accepting, soop.enabled) : soop?.notice ? "재연결 필요" : "이 탭 미연결";
+  const soopLabel = soop ? soopIntake(accepting, soop) : "이 탭 미연결";
   const results = matches.slice(0, resultLimit);
   const previewConfig = activePreset?.config ?? (overlay && overlay !== "error" ? overlay : defaultStudioConfig("lyrics"));
   const recentChoices = preferences.recent.flatMap((item) => {
-    const label = item.kind === "song" ? songsById.get(item.id)?.title : playlists?.find((playlist) => playlist.id === item.id)?.name;
+    const song = item.kind === "song" ? songsById.get(item.id) : undefined;
+    const label = item.kind === "playlist" ? playlists?.find((playlist) => playlist.id === item.id)?.name
+      : song && [song.title, song.artist].filter(Boolean).join(" · ");
     return label ? [{ ...item, label }] : [];
   });
   const followUps = !loading && !error ? preferences.followUps.flatMap((item) => {
@@ -261,10 +264,10 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
     setParams({}, { replace: true });
   }
 
-  function rememberRehearsal() {
-    if (!currentChoice) return;
+  function rememberRehearsal(choice: RecentRehearsal | null) {
+    if (!choice) return;
     try {
-      setPreferences(rememberBroadcastPrepRehearsal(ownerId, currentChoice));
+      setPreferences(rememberBroadcastPrepRehearsal(ownerId, choice));
     } catch {
       // History is optional and must not prevent opening the rehearsal.
     }
@@ -389,6 +392,24 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
 
         <section className={`${panel} p-4 sm:p-5`} aria-labelledby="prep-songs">
           <h2 ref={songPickerTitle} id="prep-songs" tabIndex={-1} className="mb-3 text-lg font-semibold">오늘 부를 곡</h2>
+          {!loading && !error && !!recentChoices.length && (
+            <div className="mb-3">
+              <h3 className="text-xs font-medium text-[#c5b7d6]">최근 사용 · 선택해서 점검</h3>
+              <div className="mt-1 flex flex-wrap gap-1.5">
+                {recentChoices.map((item) => (
+                  <button key={`${item.kind}-${item.id}`} type="button" className="max-w-full min-h-9 truncate rounded-lg border border-white/10 px-2 text-xs hover:bg-white/5"
+                    onClick={() => {
+                      selectRehearsal(item);
+                      setQuery("");
+                      setResultLimit(RESULT_PAGE_SIZE);
+                      setOnlySaved(false);
+                    }}>
+                    {item.kind === "playlist" ? "목록 · " : "곡 · "}{item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-2" role="group" aria-label="리허설 방식">
             {([{ id: "song", text: "한 곡으로 리허설", Icon: Mic }, { id: "playlist", text: "플레이리스트", Icon: ListMusic }] as const).map(({ id, text, Icon }) => (
               <button key={id} type="button" aria-pressed={mode === id} onClick={() => chooseMode(id)}
@@ -434,26 +455,35 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
                   placeholder="곡 제목이나 가수 검색" />
               </label>
               {!loading && !error && (
-                <ul className="mt-2 max-h-52 space-y-1 overflow-y-auto">
-                  {results.map((song) => (
-                    <li key={song.id}>
-                      <button type="button" aria-pressed={songId === song.id} onClick={() => setParams({ song: song.id }, { replace: true })}
-                        className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-white/5 aria-pressed:bg-[#38264d]">
-                        <span className="min-w-0 truncate">{saved.has(song.id) && <span className="mr-2 text-xs text-[#a5f5de]">저장됨</span>}{song.title}</span>
-                        <span className="max-w-[40%] truncate text-xs text-[#c5b7d6]">{song.artist}</span>
-                      </button>
-                    </li>
-                  ))}
-                  {!results.length && <li className="px-2 py-3 text-sm text-[#c5b7d6]">{onlySaved && !saved.size ? "노래 부르기에서 이 곡만 기억을 켜 보세요." : query ? "검색 결과가 없어요." : "노래책에 등록된 곡이 없어요."}</li>}
-                  {results.length < matches.length && (
-                    <li>
-                      <button type="button" onClick={() => setResultLimit((limit) => limit + RESULT_PAGE_SIZE)}
-                        className="min-h-11 w-full rounded-lg text-sm text-[#ddd0eb] hover:bg-white/5">
-                        더 보기 · {matches.length - results.length}곡
-                      </button>
-                    </li>
-                  )}
-                </ul>
+                <>
+                  <p className="mt-2 text-xs leading-5 text-[#c5b7d6]">제목을 누르면 미리보기, 리허설을 누르면 송출 없이 연습해요.</p>
+                  <ul className="mt-2 max-h-52 space-y-1 overflow-y-auto">
+                    {results.map((song) => (
+                      <li key={song.id} className="flex items-center gap-1.5">
+                        <button type="button" aria-pressed={songId === song.id} onClick={() => setParams({ song: song.id }, { replace: true })}
+                          className="flex min-h-11 min-w-0 flex-1 flex-col justify-center rounded-lg px-2.5 py-1 text-left text-sm hover:bg-white/5 aria-pressed:bg-[#38264d]">
+                          <span className="truncate">{saved.has(song.id) && <span className="mr-2 text-xs text-[#a5f5de]">저장됨</span>}{song.title}</span>
+                          <span className="truncate text-xs text-[#c5b7d6]">{song.artist}</span>
+                        </button>
+                        <Link to={songStage(song.id) + "?rehearsal=1"}
+                          aria-label={`${song.title} ${song.artist || ""} 리허설`}
+                          onClick={() => rememberRehearsal({ kind: "song", id: song.id })}
+                          className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg bg-violet-400/10 px-2.5 text-xs font-semibold text-violet-100 hover:bg-violet-400/25">
+                          <Mic className="size-3.5" aria-hidden="true" /> 리허설
+                        </Link>
+                      </li>
+                    ))}
+                    {!results.length && <li className="px-2 py-3 text-sm text-[#c5b7d6]">{onlySaved && !saved.size ? "노래 부르기에서 이 곡만 기억을 켜 보세요." : query ? "검색 결과가 없어요." : "노래책에 등록된 곡이 없어요."}</li>}
+                    {results.length < matches.length && (
+                      <li>
+                        <button type="button" onClick={() => setResultLimit((limit) => limit + RESULT_PAGE_SIZE)}
+                          className="min-h-11 w-full rounded-lg text-sm text-[#ddd0eb] hover:bg-white/5">
+                          더 보기 · {matches.length - results.length}곡
+                        </button>
+                      </li>
+                    )}
+                  </ul>
+                </>
               )}
             </>
           ) : (
@@ -479,30 +509,18 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
           {!loading && error && <p role="status" className="mt-3 text-sm text-[#f7bfae]">노래책을 불러오지 못했어요.</p>}
           {canRehearse && previewSong && (
             <p className="mt-4 break-words text-sm text-[#ddd0eb]">
-              {mode === "playlist" ? `${selectedSongs.length}곡 · 첫 곡 ` : ""}<strong>{previewSong.title}</strong>
+              {mode === "playlist" ? `${selectedSongs.length}곡 · 첫 곡 ` : "선택한 곡 · "}<strong>{previewSong.title}</strong>
+              {previewSong.artist && <span className="text-[#c5b7d6]"> · {previewSong.artist}</span>}
             </p>
           )}
           {rehearsalPath && (
-            <Link to={rehearsalPath} onClick={rememberRehearsal} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#e2c7ff] px-4 text-sm font-semibold text-[#251536] hover:bg-[#eedcff]">
+            <Link to={rehearsalPath} onClick={() => rememberRehearsal(currentChoice)} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#e2c7ff] px-4 text-sm font-semibold text-[#251536] hover:bg-[#eedcff]">
               리허설 시작 <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
           )}
           {ownsBook && stagePath && previewSong && <div className="mt-3">
             <BroadcastChapters key={ownerId} book={ownerId} songs={bookSongs} stage={{ path: stagePath, title: previewSong.title }}/>
           </div>}
-          {!!recentChoices.length && (
-            <div className="mt-4 border-t border-white/10 pt-3">
-              <h3 className="text-xs font-medium text-[#c5b7d6]">최근 사용</h3>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {recentChoices.map((item) => (
-                  <button key={`${item.kind}-${item.id}`} type="button" className="max-w-full min-h-9 truncate rounded-lg border border-white/10 px-2 text-xs hover:bg-white/5"
-                    onClick={() => selectRehearsal(item)}>
-                    {item.kind === "playlist" ? "목록 · " : "곡 · "}{item.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
         </section>
 
         <section className={`${panel} p-4 sm:p-5`} aria-labelledby="prep-checks">
