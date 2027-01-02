@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Link } from "react-router-dom";
 import { ExternalLink, ListMusic } from "lucide-react";
 import { getBroadcastQueue } from "../../services/songRequestRepository";
@@ -16,12 +16,25 @@ interface Props {
   onSchedule: (item: BroadcastQueueItem) => void;
 }
 
-export function ConcertRequestPanel({ bookId, scheduledId, locked, canSchedule, onSchedule }: Props) {
+// Match the lg:block breakpoint. Unmount hidden mobile lists to abort reads
+// and avoid offering stale requests when the panel is reopened.
+const desktopQuery = "(min-width: 64rem)";
+function subscribeWidth(refresh: () => void) {
+  const desktop = window.matchMedia(desktopQuery);
+  desktop.addEventListener("change", refresh);
+  return () => desktop.removeEventListener("change", refresh);
+}
+
+export function ConcertRequestPanel({ expanded, ...props }: Props & { expanded: boolean }) {
+  const desktop = useSyncExternalStore(subscribeWidth, () => window.matchMedia(desktopQuery).matches);
+  return desktop || expanded ? <RequestList {...props} /> : null;
+}
+
+function RequestList({ bookId, scheduledId, locked, canSchedule, onSchedule }: Props) {
   const [queue, setQueue] = useState<BroadcastQueueItem[] | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    const desktop = window.matchMedia("(min-width: 1024px)");
     let stopped = false;
     let failures = 0;
     let nextPoll: number | undefined;
@@ -29,7 +42,7 @@ export function ConcertRequestPanel({ bookId, scheduledId, locked, canSchedule, 
     let active: AbortController | undefined;
 
     function canPoll() {
-      return !stopped && desktop.matches && document.visibilityState === "visible";
+      return !stopped && document.visibilityState === "visible";
     }
 
     async function load() {
@@ -63,7 +76,6 @@ export function ConcertRequestPanel({ bookId, scheduledId, locked, canSchedule, 
     } catch {
       // Periodic reads still work when BroadcastChannel is unavailable.
     }
-    desktop.addEventListener("change", refresh);
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener("online", refresh);
     refresh();
@@ -74,7 +86,6 @@ export function ConcertRequestPanel({ bookId, scheduledId, locked, canSchedule, 
       window.clearTimeout(deadline);
       active?.abort();
       changes?.close();
-      desktop.removeEventListener("change", refresh);
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("online", refresh);
     };

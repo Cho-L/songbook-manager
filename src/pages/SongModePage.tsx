@@ -79,6 +79,8 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
   const rawSong = songs.find((s) => s.id === id);
   // 저장된 싱크 가사가 없으면 가사를 자동으로 찾아 싱크한 결과를 "song"으로 쓴다 (저장된 데이터는 바뀌지 않고, 이후 흐름은 기존 LRC 경로 그대로)
   const { profile: currentUser } = useAuth();
+  const requestQueue = requestId && ownerId && currentUser?.id === ownerId && !rehearsal && !playlistId
+    ? `/books/${encodeURIComponent(ownerId)}/requests` : null;
   const canSaveLyrics = canManageBook(currentUser, ownerId) && Boolean(onUpdate);
   const saveLyrics = useCallback(
     async (lyrics: string) => {
@@ -277,10 +279,10 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
       >
         <p className={`${tones.base} text-sm`}>곡을 찾을 수 없어요.</p>
         <button
-          onClick={() => navigate(rehearsal ? { pathname: rehearsalLobby } : bookListTarget(ownerId, state), { replace: true })}
+          onClick={() => navigate(requestQueue ?? (rehearsal ? { pathname: rehearsalLobby } : bookListTarget(ownerId, state)), { replace: true })}
           className="mt-3 text-amber-500 text-sm"
         >
-          목록으로 돌아가기
+          {requestQueue ? "신청곡 대기열로 돌아가기" : "목록으로 돌아가기"}
         </button>
       </div>
     );
@@ -305,7 +307,7 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
     >
       <div className="stage-nav">
         <button
-          onClick={() =>
+          onClick={() => requestQueue ? navigate(requestQueue, { replace: true }) :
             navigate(
               rehearsal
                 ? { pathname: rehearsalLobby, search: new URLSearchParams({ song: song.id }).toString() }
@@ -316,10 +318,10 @@ export function SongModePage({ songs, loading, onUpdate }: SongModePageProps) {
             )
           }
           className={`flex items-center text-sm gap-1 shrink-0 ${tones.base}`}
-          aria-label="뒤로가기"
-          title="돌아가기"
+          aria-label={requestQueue ? "신청곡 대기열로 돌아가기" : "뒤로가기"}
+          title={requestQueue ? "신청 상태를 바꾸지 않고 대기열로 돌아가기" : "돌아가기"}
         >
-          <ChevronLeft size={18} /> 돌아가기
+          <ChevronLeft size={18} /> {requestQueue ? "신청곡 대기열" : "돌아가기"}
         </button>
         <div className="concert-tools">
           <span className="solo-meta">{[song.key && "Key " + song.key, song.bpm ? song.bpm + " BPM" : "",
