@@ -1,3 +1,4 @@
+import { BroadcastHeader } from "../components/BroadcastHeader";
 import { ReadingManager } from "../components/song/ReadingManager";
 import { useReadingRevision } from "../hooks/useSongReading";
 import { readingKey, readingDefaults, readSetting, type SongReading } from "../utils/songReading";
@@ -312,27 +313,33 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
 
   return (
     <main className="book-focus mx-auto min-h-screen max-w-6xl px-4 pb-16 pt-6 text-[#f5edf9] sm:px-8">
-      <Link to={book} className="mb-4 inline-flex min-h-10 items-center gap-2 rounded-md text-sm text-[#c5b7d6] hover:text-white">
-        <ArrowLeft className="size-4" aria-hidden="true" /> 노래책으로
-      </Link>
-      <header className="mb-7 flex flex-wrap items-end justify-between gap-3 border-b border-white/10 pb-5">
-        <div>
-          <h1 className="page-title">방송 준비</h1>
-          <p className="mt-2 text-sm leading-relaxed text-[#c5b7d6]">오늘 부를 곡을 점검하고, 송출 없이 리허설해 보세요.</p>
-        </div>
+      <div className="flex flex-wrap items-center gap-3 mb-2">
+        <Link to={book} className="inline-flex min-h-9 items-center gap-2 rounded-md text-sm text-[#c5b7d6] hover:text-white">
+          <ArrowLeft className="size-4" aria-hidden="true" /> 노래책으로
+        </Link>
+        <Link to={book + "/requests"} className="ml-auto inline-flex items-center gap-2 min-h-9 text-sm text-[#e2c7ff] hover:underline">
+          <ListMusic size={16} /> 신청곡 대기열 <ArrowRight size={14} />
+        </Link>
         {!!followUps.length && (
           <a href="#prep-follow-ups" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-white/15 px-3 text-xs font-medium text-[#e2c7ff] hover:bg-white/5">
             <Bookmark className="size-4" aria-hidden="true" /> 다시 확인할 곡 {followUps.length}곡
           </a>
         )}
-      </header>
+      </div>
 
+      <BroadcastHeader title="방송 준비" description="오늘 부를 곡을 고르고 송출 없이 리허설해 보세요.">
+        <button type="button" onClick={() => {
+          songPickerTitle.current?.scrollIntoView({ block: "start" });
+          songPickerTitle.current?.focus({ preventScroll: true });
+        }}><Mic size={16} /> 곡 고르기</button>
+        <Link to={book + "/overlay-studio?kind=lyrics"}><Monitor size={16} /> OBS 스튜디오</Link>
+      </BroadcastHeader>
       {ownsBook && <section aria-label="방송 전 점검" className={panel+" mb-5 p-4"}>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">방송 전 점검</h2>
           <Link to={book+"/requests?panel=settings"} className="text-sm text-[#e2c7ff] underline">접수 설정</Link>
         </div>
-        <div className="mb-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-[#dfd4ee]">
+        <div className="mb-3 flex flex-wrap gap-2 text-sm text-[#dfd4ee] [&>span]:rounded-lg [&>span]:bg-white/5 [&>span]:px-3 [&>span]:py-2 [&>a]:self-center [&>a]:ml-auto">
           <span>전체 접수 · {accepting === undefined ? "확인 중" : accepting === null ? "조회 실패" : accepting ? "켜짐" : "꺼짐"}</span>
           <IntakeContext.Provider value={{ book: ownerId, accepting }}>
             <ChzzkRequests key={ownerId} compact summaryOnly bookId={ownerId}/>
@@ -391,7 +398,7 @@ export function BroadcastPrepPage({ songs, loading, error }: Props) {
         </section>
 
         <section className={`${panel} p-4 sm:p-5`} aria-labelledby="prep-songs">
-          <h2 ref={songPickerTitle} id="prep-songs" tabIndex={-1} className="mb-3 text-lg font-semibold">오늘 부를 곡</h2>
+          <h2 ref={songPickerTitle} id="prep-songs" tabIndex={-1} className="scroll-mt-6 mb-3 text-lg font-semibold">오늘 부를 곡</h2>
           {!loading && !error && !!recentChoices.length && (
             <div className="mb-3">
               <h3 className="text-xs font-medium text-[#c5b7d6]">최근 사용 · 선택해서 점검</h3>

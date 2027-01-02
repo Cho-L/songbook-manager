@@ -1,3 +1,4 @@
+import { BroadcastHeader } from "../components/BroadcastHeader";
 import { finishes, isFinish } from "../utils/studioFinish";
 import { QueueQuickControls } from "../components/overlay/QueueQuickControls";
 import { ShowSets } from "../components/overlay/ShowSets";
@@ -7,7 +8,7 @@ import { decodeTracks, highlightedTrack, trackLabels } from "../utils/lyricTrack
 import { TrackControls } from "../components/overlay/TrackControls";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { Check, ChevronLeft, Copy, ExternalLink, RotateCcw, Save } from "lucide-react";
+import { Check, ChevronLeft, Link2, Mic, Copy, ExternalLink, RotateCcw, Save } from "lucide-react";
 import { OverlayView } from "../components/overlay/OverlayView";
 import { PreviewContrastNotice } from "../components/ui/PreviewContrastNotice";
 import { hasLowTextContrast } from "../utils/color";
@@ -132,6 +133,8 @@ export function OverlayStudioPage() {
   const [longSample, setLongSample] = useState(false);
   const [panelH, setPanelH] = useState(450);
   const [panelW, setPanelW] = useState(560);
+  const addressRef = useRef<HTMLDetailsElement>(null);
+  const [localOnly, setLocalOnly] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
 
   const muted = { color: "var(--book-chrome-muted, rgba(255,255,255,0.55))" } as const;
@@ -149,6 +152,7 @@ export function OverlayStudioPage() {
       .load(ownerId, kind)
       .then((r) => {
         if (!alive) return;
+        setLocalOnly(r.source === "local" && !!r.config);
         const cfg = r.config ?? defaultStudioConfig(kind);
         const preset = kind === "lyrics" ? pendingPreset.current : null;
         if (kind === "lyrics") pendingPreset.current = null;
@@ -185,6 +189,16 @@ export function OverlayStudioPage() {
   }, []);
 
   const dirty = JSON.stringify(toStoredConfig(draft)) !== savedJson;
+  const unsaved = dirty && loadState !== "loading";
+  useEffect(() => {
+    if (!unsaved) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [unsaved]);
   const liveKey = ownerId ? getLiveKey(ownerId) : "";
   const origin = window.location.origin;
   const studioUrl = ownerId ? buildStudioUrl(origin, kind, ownerId, liveKey) : "";
@@ -194,24 +208,39 @@ export function OverlayStudioPage() {
   const patchQueue = useCallback((p: Partial<QueueOverlaySettings>) => setDraft((d) => sanitizeStudioConfig(d.kind, { ...toStoredConfig(d), queue: { ...d.queue, ...p } })), []);
   const patchBox = useCallback((p: Partial<StudioBox>) => setDraft((d) => sanitizeStudioConfig(d.kind, { ...toStoredConfig(d), box: { ...d.box, ...p } })), []);
 
-  async function leave(next?: OverlayKind) {
+  async function leave(next?: OverlayKind | "prep") {
     if (saving || next === kind) return;
-    if (dirty && loadState !== "loading" && !await confirmAsync({
+    if (unsaved && !await confirmAsync({
       title: "편집 중인 설정을 닫을까요?",
       message: "저장하지 않은 변경 사항이 사라져요. 계속 편집하려면 취소하세요.",
       confirmLabel: "저장하지 않고 이동",
       tone: "danger",
     })) return;
-    if (next) setKind(next);
-    else navigate(-1);
+    if (next === "prep") {
+      navigate(`/books/${encodeURIComponent(ownerId ?? "")}/broadcast-prep`);
+    } else if (next) {
+      const params = new URLSearchParams(search);
+      params.set("kind", next);
+      params.delete("sets");
+      navigate({ search: params.toString() }, { replace: true });
+      setKind(next);
+    } else navigate(-1);
   }
 
   async function save() {
     if (!ownerId || saving) return;
+    if (loadState === "error" && !await confirmAsync({
+      title: "기존 OBS 설정을 덮어쓸까요?",
+      message: "기존 설정을 불러오지 못했어요. 저장하면 지금 편집한 설정으로 바뀝니다.",
+      confirmLabel: "덮어쓰기",
+      tone: "danger",
+    })) return;
     setSaving(true);
     try {
       const r = await adminOverlayConfigs.save(ownerId, kind, draft);
       setSaveInfo(r);
+      setLocalOnly(r.source === "local");
+      if (r.source === "server") setLoadState("ready");
       setSavedJson(JSON.stringify(toStoredConfig(draft)));
       notify(r.serverIssue === null ? "서버에 저장했어요. 열린 OBS 소스는 보통 15초 안에 새 설정을 가져와요." : "이 브라우저에 저장했어요 (서버 저장은 안 됨).", r.serverIssue === null ? "success" : "info");
     } catch {
@@ -251,6 +280,7 @@ export function OverlayStudioPage() {
     });
     return () => cancelAnimationFrame(frame);
   }, [draft, panelW, longSample]);
+  const retry = saveInfo?.serverIssue === "error" && !dirty;
   const overlayWarnings = ov.background !== "solid" || kind === "queue" ? [] : [
     ...((kind === "song" || ov.showTitle || ov.showArtist) && hasLowTextContrast(overlayText, overlayBackground) ? ["기본 글자"] : []),
     ...(tracks ? tracks.filter((row) => {
@@ -265,8 +295,16 @@ export function OverlayStudioPage() {
       <button type="button" onClick={() => void leave()} className="inline-flex items-center gap-1 text-[13px] mb-3" style={muted}>
         <ChevronLeft className="h-4 w-4" /> 뒤로
       </button>
-      <h1 className="text-xl font-semibold mb-1">OBS 오버레이 스튜디오</h1>
-      <p className="text-[13px] mb-4" style={muted}>각 화면을 따로 편집하거나 방송 프리셋으로 세 화면을 함께 적용하세요.</p>
+      <BroadcastHeader title="OBS 오버레이 스튜디오" description="화면별로 편집하거나 세 화면에 방송 프리셋을 한 번에 적용하세요.">
+        <button type="button" disabled={loadState === "loading"} onClick={() => {
+          const details = addressRef.current;
+          if (!details) return;
+          details.open = true;
+          details.scrollIntoView({ block: "nearest" });
+          details.querySelector("summary")?.focus({ preventScroll: true });
+        }}><Link2 size={16} /> OBS 주소 보기</button>
+        <button type="button" disabled={saving} onClick={() => void leave("prep")}><Mic size={16} /> 방송 준비</button>
+      </BroadcastHeader>
       {ownerId && <ShowSets key={ownerId} book={ownerId} kind={kind}
         openOnLoad={!initialPreset && new URLSearchParams(search).get("sets") === "1"}
         disabled={dirty || saving || loadState !== "ready"}
@@ -276,6 +314,7 @@ export function OverlayStudioPage() {
           setDraftPresetName(null);
           setSavedJson(JSON.stringify(toStoredConfig(config)));
           setSaveInfo(result);
+          setLocalOnly(result.source === "local");
         }}/>}
 
       <div className="flex flex-wrap gap-2 mb-4" role="tablist" aria-label="오버레이 종류">
@@ -324,7 +363,7 @@ export function OverlayStudioPage() {
           )}
 
           {/* 주소 */}
-          <details key={kind} className="obs-address rounded-xl border px-4 py-3 mt-4" style={box}>
+          <details ref={addressRef} key={kind} className="obs-address rounded-xl border px-4 py-3 mt-4" style={box}>
             <summary className="cursor-pointer text-sm font-semibold">OBS 주소 복사 및 연결 방법</summary>
             <p className="text-[11.5px] mb-2" style={muted}>
               OBS → 소스 추가 → 브라우저 → URL 에 붙여넣고, 너비/높이는 <b>{recommendedSize(draft)}</b> 로 맞추세요. 저장하면 OBS 화면이 다시 열지 않아도 바뀌어요.
@@ -351,18 +390,18 @@ export function OverlayStudioPage() {
         {/* 설정 */}
         <section aria-label="설정" className="obs-options min-w-0 order-2 flex flex-col gap-4" data-testid="studio-controls">
           <div className="obs-save flex flex-wrap items-center gap-2">
-            <button type="button" data-testid="studio-save" disabled={saving || loadState === "loading" || !dirty} onClick={() => void save()} className={`${smallBtn} font-semibold`} style={{ backgroundColor: "var(--book-accent,#fbbf24)", color: "#14161F", borderColor: "transparent" }}>
-              <Save className="h-3.5 w-3.5" /> {saving ? "저장 중…" : "저장"}
+            <button type="button" data-testid="studio-save" disabled={saving || loadState === "loading" || (!dirty && !retry)} onClick={() => void save()} className={`${smallBtn} font-semibold`} style={{ backgroundColor: "var(--book-accent,#fbbf24)", color: "#14161F", borderColor: "transparent" }}>
+              <Save className="h-3.5 w-3.5" /> {saving ? "저장 중…" : retry ? "서버 저장 재시도" : "저장"}
             </button>
             <button type="button" data-testid="studio-reset" disabled={saving || loadState === "loading"} onClick={() => void restore()} className={smallBtn} style={box}><RotateCcw className="h-3.5 w-3.5" /> 기본값 복원</button>
-            <span className="text-[12px]" style={muted} data-testid="studio-dirty">{loadState === "loading" ? "불러오는 중…" : dirty ? "저장 전" : saveInfo?.serverIssue ? "브라우저에만 저장됨" : loadState === "error" ? "불러오기 실패" : "저장됨"}</span>
+            <span className="text-[12px]" style={muted} role="status" data-testid="studio-dirty">{loadState === "loading" ? "불러오는 중…" : dirty ? "저장 전" : loadState === "error" ? "불러오기 실패" : localOnly ? "브라우저에만 저장됨" : "저장됨"}</span>
           </div>
           {draftPresetName && dirty && (
             <p role="status" className="rounded-xl border px-3 py-2 text-[12px]" style={box}>
               방송 준비에서 “{draftPresetName}” 디자인을 불러왔어요. 미리보기를 확인한 뒤 저장하면 OBS에 적용돼요.
             </p>
           )}
-          {saveInfo && (
+          {saveInfo && !dirty && (
             <div role="status" data-testid="studio-save-info" className="rounded-xl border px-3 py-2 text-[12px]" style={box}>
               {saveInfo.serverIssue === null && "서버에 저장했어요. 열린 OBS 소스는 보통 15초 안에 새 설정을 가져와요."}
               {saveInfo.serverIssue === "missing_table" && "서버에 설정 저장 공간이 아직 없어요(마이그레이션 20261013 미적용). 이 브라우저에만 저장했어요. 다른 기기의 OBS 에는 '독립형 주소'를 쓰세요."}

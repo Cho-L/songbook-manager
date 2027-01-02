@@ -1,0 +1,26 @@
+.broadcast-heading {
+  display:flex; align-items:center; gap:1.25rem;
+  padding:1.15rem 1.4rem; margin-bottom:1rem;
+  background:linear-gradient(112deg,#ffc75922,#ae75fb20 48%,transparent),#20202f;
+  border:1px solid #ffffff20; border-radius:1.15rem; color:#faf7ff;
+}
+.broadcast-heading .studio-record { width:4.7rem; --book-accent:#ffcc62; }
+.broadcast-name h1 { word-break:keep-all; text-wrap:balance; font-size:clamp(1.35rem,2.2vw,1.8rem); line-height:1.35; font-weight:750; letter-spacing:-.04em; }
+.broadcast-name p { margin-top:.3rem; font-size:.85rem; color:#dad4e8; word-break:keep-all; }
+.broadcast-heading .broadcast-wave { --book-accent:#ffc760; max-height:4.25rem; }
+.broadcast-shortcuts { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; margin-left:auto; }
+.broadcast-shortcuts :is(a,button) {
+  display:inline-flex; align-items:center; justify-content:center; gap:.45rem; min-height:2.65rem;
+  border-radius:.7rem; padding:.55rem .85rem; border:1px solid #ffffff30; background:#ffffff0b;
+  color:#fff; font-size:.85rem; font-weight:600; white-space:nowrap;
+}
+.broadcast-shortcuts > :first-child { color:#211b11; background:#ffcf66; }
+.broadcast-shortcuts :is(a,button):hover { border-color:white; filter:brightness(1.08); }
+@media(max-width:960px){
+  .broadcast-heading { padding:1rem; gap:.9rem; flex-wrap:wrap; }
+  .broadcast-heading .studio-record { width:3rem; }
+  .broadcast-name { flex:1; min-width:0; }
+  .broadcast-heading .broadcast-wave { display:none; }
+  .broadcast-shortcuts { width:100%; }
+  .broadcast-shortcuts :is(a,button) { flex:auto; padding-inline:.45rem; }
+}

@@ -232,12 +232,6 @@
   overflow-wrap:anywhere;
 }
 .desk-now + .desk-now { border-top:1px solid var(--desk-line); }
-.desk-wave {
-  flex:1; height:6rem; opacity:.42;
-  background:linear-gradient(var(--book-accent),#ba91ff);
-  mask:repeating-linear-gradient(90deg,#000 0 3px,transparent 3px 8px);
-  clip-path:polygon(0 48%,10% 32%,16% 44%,24% 4%,33% 40%,39% 22%,49% 44%,60% 28%,66% 36%,73% 0,82% 42%,90% 30%,100% 48%,100% 52%,90% 70%,82% 58%,73% 100%,66% 64%,60% 72%,49% 56%,39% 78%,33% 60%,24% 96%,16% 56%,10% 68%,0 52%);
-}
 .desk-controls,.desk-options,.desk-monitor button {
   display:flex; align-items:center; flex-wrap:wrap; gap:.5rem;
 }
@@ -286,7 +280,7 @@
   .desk-now { flex-wrap:wrap; gap:.9rem; padding:1rem; }
   .desk-now .desk-disc { width:4rem; }
   .desk-now .desk-disc + div { flex:1; }
-  .desk-wave { display:none; }
+  .desk-now .broadcast-wave { display:none; }
   .desk-now .desk-controls { width:100%; }
   .desk-now .desk-controls > :is(button,a) { flex:auto; justify-content:center; padding-inline:.5rem; }
   .desk-columns .desk-column { padding:.75rem; }
