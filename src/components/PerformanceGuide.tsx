@@ -27,8 +27,8 @@ export function PerformanceGuide({ rows, bookId, now, getPrep }: {
   }
   return (
     <section className="desk-column min-w-0" aria-label="방송 진행 도우미">
-      {waiting > 0 && <>
-        <h2 className="flex items-center gap-2 text-lg font-bold"><ListMusic size={19}/>다음 곡 추천</h2>
+      {waiting > 0 && <details className="desk-picks">
+        <summary className="cursor-pointer font-semibold"><ListMusic size={18} className="mx-2 inline"/>다음 곡 추천</summary>
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="추천 기준">
           {tempos.map(([value, label]) => (
             <button key={value} type="button" aria-pressed={tempo === value} onClick={() => setTempo(value)}
@@ -57,7 +57,7 @@ export function PerformanceGuide({ rows, bookId, now, getPrep }: {
           최근 6시간 내 완료한 곡은 후순위예요.{rows.length >= 500 && " 불러온 500건 기준이에요."} {tempo === "slow" ? "90 BPM 이하 우선. " : tempo === "fast" ? "120 BPM 이상 우선. " : ""}
           대기 순서와 재생은 그대로 유지돼요.
         </p>
-      </>}
+      </details>}
       {setlist.length > 0 && <details className={waiting ? "mt-4 border-t border-[var(--desk-line)] pt-3" : ""}>
         <summary className="cursor-pointer text-sm font-semibold">완료곡 세트리스트 · {setlist.length}곡</summary>
         <p className="mt-2 text-xs text-[var(--book-chrome-muted)]">{scope}</p>
